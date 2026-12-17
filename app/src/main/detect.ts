@@ -23,6 +23,8 @@ const MAC_APPS: CallApp[] = [
   { id: 'com.hnc.Discord', name: 'Discord' },
   { id: 'net.whatsapp.WhatsApp', name: 'WhatsApp' },
   { id: 'WhatsApp', name: 'WhatsApp' }, // legacy desktop app
+  { id: 'org.whispersystems.signal-desktop', name: 'Signal' }, // its Electron helpers are org.whispersystems.signal-desktop.helper…
+  { id: 'org.whispersystems.signal-desktop-beta', name: 'Signal' },
   { id: 'com.google.Chrome', name: 'Chrome', browser: true },
   { id: 'company.thebrowser.Browser', name: 'Arc', browser: true },
   { id: 'com.ardia.browser', name: 'Ardia', browser: true },
@@ -52,12 +54,15 @@ const APPS_BY_OS: Record<string, CallApp[]> = {
     ...named('Zoom', ['zoom.exe']), ...named('Teams', ['ms-teams.exe', 'teams.exe']),
     ...named('Webex', ['webex.exe', 'ciscocollabhost.exe', 'atmgr.exe', 'webexmta.exe']), ...named('Slack', ['slack.exe']),
     ...named('Discord', ['discord.exe']), ...named('WhatsApp', ['whatsapp.exe', 'whatsapp.root.exe']),
+    ...named('Signal', ['signal.exe', 'signal-beta.exe']),
     ...named('Chrome', ['chrome.exe'], true), ...named('Edge', ['msedge.exe'], true), ...named('Firefox', ['firefox.exe'], true),
     ...named('Brave', ['brave.exe'], true), ...named('Arc', ['arc.exe'], true), ...named('Opera', ['opera.exe'], true), ...named('Vivaldi', ['vivaldi.exe'], true),
   ],
   linux: [
     ...named('Zoom', ['zoom', 'us.zoom.Zoom']), ...named('Teams', ['teams-for-linux', 'com.github.IsmaelMartinez.teams_for_linux']),
     ...named('Slack', ['slack', 'com.slack.Slack']), ...named('Discord', ['Discord', 'discord', 'com.discordapp.Discord']), ...named('Webex', ['CiscoCollabHost', 'webex']),
+    // Signal Desktop: the .deb/.rpm program, its beta, and the Flatpak (Flathub's org.signal.Signal)
+    ...named('Signal', ['signal-desktop', 'signal-desktop-beta', 'org.signal.Signal']),
     ...named('Chrome', ['chrome', 'google-chrome', 'com.google.Chrome'], true), ...named('Chromium', ['chromium', 'chromium-browser', 'org.chromium.Chromium'], true),
     ...named('Firefox', ['firefox', 'firefox-bin', 'org.mozilla.firefox'], true), ...named('Brave', ['brave', 'com.brave.Browser'], true),
     ...named('Edge', ['msedge', 'com.microsoft.Edge'], true), ...named('Vivaldi', ['vivaldi-bin'], true), ...named('Opera', ['opera'], true),

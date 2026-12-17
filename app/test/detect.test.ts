@@ -212,6 +212,18 @@ describe('call apps on Windows and Linux', () => {
       expect(decide(sig({ micApps: [{ bundleId: id, name: id }] }), NOW, none)?.app).toBe(name)
     expect(decide(sig({ micApps: [{ bundleId: 'org.mozilla.firefox', name: 'Firefox', title: 'Zoom Meeting — Mozilla Firefox' }] }), NOW, none)?.app).toBe('Firefox')
   }))
+  it('Signal Desktop is a call app on Linux (package and Flatpak), Windows and a Mac (its helper while Signal runs)', () => {
+    on('linux', () => {
+      for (const id of ['signal-desktop', 'signal-desktop-beta', 'org.signal.Signal'])
+        expect(decide(sig({ micApps: [{ bundleId: id, name: 'Signal' }] }), NOW, none)).toMatchObject({ app: 'Signal' })
+      // a look-alike program name is not Signal
+      expect(decide(sig({ micApps: [{ bundleId: 'signal-cli', name: 'signal-cli' }] }), NOW, none)).toBeNull()
+    })
+    on('win32', () => expect(decide(sig({ micApps: [{ bundleId: 'signal.exe', name: 'Signal' }] }), NOW, none)?.app).toBe('Signal'))
+    const helper = { bundleId: 'org.whispersystems.signal-desktop.helper', name: 'Signal Helper' }
+    expect(decide(sig({ micApps: [helper], runningApps: ['org.whispersystems.signal-desktop'] }), NOW, none)?.app).toBe('Signal')
+    expect(decide(sig({ micApps: [helper] }), NOW, none)).toBeNull()
+  })
   it("Yogurt's own recorder on the mic is never a call", () => {
     for (const [p, ids] of [['win32', ['yogurt-audio.exe', 'yogurt.exe']], ['linux', ['yogurt-audio', 'yogurt', 'Yogurt']]] as const) on(p, () => {
       for (const id of ids) {
