@@ -1302,5 +1302,8 @@
   "Download and switch": "डाउनलोड करें और बदलें",
   "Switching downloads {name} ({size}) to this Mac.": "बदलने पर इस Mac पर {name} ({size}) डाउनलोड होगा।",
   "Then {name} ({size}) downloads in the background.": "फिर {name} ({size}) बैकग्राउंड में डाउनलोड होगा।",
-  "Switching downloads {name} ({size}) to this PC.": "बदलने पर इस PC पर {name} ({size}) डाउनलोड होगा।"
+  "Switching downloads {name} ({size}) to this PC.": "बदलने पर इस PC पर {name} ({size}) डाउनलोड होगा।",
+  "Summary instructions": "सारांश के निर्देश",
+  "Used for every summary. A note you add when regenerating one takes precedence.": "हर सारांश में इस्तेमाल होते हैं। सारांश दोबारा बनाते समय जोड़ा गया नोट इनसे ऊपर रहता है।",
+  "For example: Focus on decisions, risks and open questions. Keep it short.": "उदाहरण के लिए: फ़ैसलों, जोखिमों और खुले सवालों पर ध्यान दें। इसे छोटा रखें।"
 }

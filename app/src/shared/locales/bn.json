@@ -1287,5 +1287,8 @@
   "Download and switch": "ডাউনলোড করে বদলান",
   "Switching downloads {name} ({size}) to this Mac.": "বদলালে এই Mac-এ {name} ({size}) ডাউনলোড হবে।",
   "Then {name} ({size}) downloads in the background.": "তারপর {name} ({size}) পেছনে ডাউনলোড হবে।",
-  "Switching downloads {name} ({size}) to this PC.": "বদলালে এই PC-তে {name} ({size}) ডাউনলোড হবে।"
+  "Switching downloads {name} ({size}) to this PC.": "বদলালে এই PC-তে {name} ({size}) ডাউনলোড হবে।",
+  "Summary instructions": "সারাংশের নির্দেশনা",
+  "Used for every summary. A note you add when regenerating one takes precedence.": "প্রতিটি সারাংশে ব্যবহার হয়। সারাংশ আবার তৈরি করার সময় যে নোট যোগ করেন, সেটি অগ্রাধিকার পায়।",
+  "For example: Focus on decisions, risks and open questions. Keep it short.": "যেমন: সিদ্ধান্ত, ঝুঁকি আর খোলা প্রশ্নে মনোযোগ দিন। সংক্ষিপ্ত রাখুন।"
 }

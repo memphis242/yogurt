@@ -1251,5 +1251,8 @@
   "Download and switch": "ダウンロードして切り替える",
   "Switching downloads {name} ({size}) to this Mac.": "切り替えると、{name}（{size}）がこのMacにダウンロードされます。",
   "Then {name} ({size}) downloads in the background.": "その後、{name}（{size}）がバックグラウンドでダウンロードされます。",
-  "Switching downloads {name} ({size}) to this PC.": "切り替えると、{name}（{size}）がこのPCにダウンロードされます。"
+  "Switching downloads {name} ({size}) to this PC.": "切り替えると、{name}（{size}）がこのPCにダウンロードされます。",
+  "Summary instructions": "要約の指示",
+  "Used for every summary. A note you add when regenerating one takes precedence.": "すべての要約に使われます。要約を作り直すときに追加したメモが優先されます。",
+  "For example: Focus on decisions, risks and open questions. Keep it short.": "例: 決定事項、リスク、未解決の質問を中心に。短くまとめる。"
 }

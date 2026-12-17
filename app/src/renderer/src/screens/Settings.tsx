@@ -15,6 +15,7 @@ import { ImportSettings } from '../components/GranolaImport'
 import { AboutYogurt } from '../components/AboutYogurt'
 import { retryToast, toasts } from '../components/TrashToast'
 import { LoadingContent } from '../components/LoadingContent'
+import { SummaryInstructions } from '../components/SummaryInstructions'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { ChevronLeft, Check, Copy, Download, Upload } from '../components/Icons'
 import type { RecordingIndicator, AppVisibility, CalendarStatus, AutoExportState, McpStatus, PermissionKind, PermissionStatus, SetupState, Theme, UpdateStatus } from '../../../shared/types'
@@ -227,6 +228,9 @@ export function Settings({ revision = 0, indexing = false, focus }: { revision?:
           </div>
         </>)}
         {detailPage('recording', 'summary-options', t('Summary options'), () => <>
+          <div className="settings-group">
+            <SummaryInstructions />
+          </div>
           <div className="settings-group">
             <div className="settings-row">
               <div className="settings-row-copy">

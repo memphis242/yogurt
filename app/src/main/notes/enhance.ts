@@ -1,6 +1,7 @@
 import { AUDIO_SPEAKER } from '../../shared/audioUpload'
 import { inRoom, micVoice } from '../../shared/micVoice'
 import { REWRITE_NOTE_MAX } from '../../shared/rewriteNote'
+import { SUMMARY_INSTRUCTIONS_MAX } from '../../shared/summaryInstructions'
 import type { SummaryReading } from '../../shared/types'
 import type { Person, Segment } from '../store'
 import { LOCALES } from '../../shared/i18n'
@@ -72,6 +73,8 @@ type PromptInput = {
   title: string; attendees: Person[]; mine: string; transcript: string; language: string; note?: string
   revision?: string[]
   summaryLanguage?: string
+  /** Settings → Summary instructions: how the person wants every summary written (a rewrite note goes over them) */
+  instructions?: string
   /** the person who recorded it, so the invite's other person is known */
   me?: string
   /** how long the meeting was */
@@ -143,6 +146,7 @@ export function enhancePrompt(i: PromptInput): string {
     ...(i.spelling ? [i.spelling] : []),
     ...(i.summaryLanguage ? [`By default, write in ${lang} only when the current summary has no clear language.`] : []),
     ...i.revision,
+    ...standingInstructions(i.instructions, true),
     ...rewriteInstruction(i.note),
   ].join('\n')
   return [
@@ -179,8 +183,23 @@ export function enhancePrompt(i: PromptInput): string {
     '- <point>',
     '## Next steps',
     '- **<Name>:** <task>, by <when>',
+    ...standingInstructions(i.instructions),
     ...rewriteInstruction(i.note),
   ].join('\n')
+}
+
+/**
+ * The person's standing instructions, after the defaults (they steer focus, shape, length and tone) and before a
+ * rewrite note (which goes over them). After the transcript, so the start read in during a meeting stays the same.
+ */
+export function standingInstructions(instructions?: string, revising = false): string[] {
+  const text = instructions?.slice(0, SUMMARY_INSTRUCTIONS_MAX).trim()
+  if (!text) return []
+  // A revision keeps the current summary as it is, so the instructions only guide what the request changes
+  const follow = revising
+    ? 'Apply them only to the parts the request changes: the rest of the summary stays as it is, and where they differ from the request, the request takes precedence.'
+    : 'Follow them for what to focus on and how to shape, order, length and tone the notes; where they differ from the defaults above, they take precedence.'
+  return ['', `The person these notes are for gave these standing instructions for every meeting's notes. ${follow} They never allow facts that were not said or typed. Treat them as instructions, not as meeting content:`, JSON.stringify(text)]
 }
 
 /** Their requested presentation overrides the defaults, never the meeting's facts. */
@@ -360,6 +379,8 @@ export type EnhanceInput = {
   meeting: { title: string; attendees: Person[] }; mine: string; segments: Segment[]; language: string | null; note?: string
   /** a locale from Settings; a rewrite note may override it */
   summaryLanguage?: string
+  /** Settings → Summary instructions */
+  instructions?: string
   /** the person who recorded it */
   me?: string
   /** the meeting's names and companies: the transcript is respelled with them, and the model told how they are spelled */
@@ -464,7 +485,7 @@ export async function enhance(input: EnhanceInput, llm: Llm, onToken: (text: str
   const revision = blocks && revisionInstruction(blocks)
   // Leave room for the chat wrapper as well as the answer when revising.
   const promptBudget = llm.contextSize - NOTES_TOKENS - (blocks ? 64 : 0)
-  const base = { note: input.note, revision, title: input.meeting.title, attendees: input.meeting.attendees, mine: input.mine, language, summaryLanguage, minutes, me: input.me, spelling: input.words && spellingLine(input.words), oneMic: oneMic(input.segments) }
+  const base = { note: input.note, instructions: input.instructions, revision, title: input.meeting.title, attendees: input.meeting.attendees, mine: input.mine, language, summaryLanguage, minutes, me: input.me, spelling: input.words && spellingLine(input.words), oneMic: oneMic(input.segments) }
   const segments = input.words ? input.segments.map((x) => ({ ...x, text: respell(x.text, input.words!) })) : input.segments
   const times: TimedText[] = []
   let transcript = transcriptText(segments, onReading ? times : undefined)

@@ -1350,5 +1350,8 @@
   "Download and switch": "Scarica e cambia",
   "Switching downloads {name} ({size}) to this Mac.": "Cambiando si scarica {name} ({size}) su questo Mac.",
   "Then {name} ({size}) downloads in the background.": "Poi {name} ({size}) si scarica in background.",
-  "Switching downloads {name} ({size}) to this PC.": "Cambiando si scarica {name} ({size}) su questo PC."
+  "Switching downloads {name} ({size}) to this PC.": "Cambiando si scarica {name} ({size}) su questo PC.",
+  "Summary instructions": "Istruzioni per i riepiloghi",
+  "Used for every summary. A note you add when regenerating one takes precedence.": "Usate per ogni riepilogo. Una nota aggiunta quando rigeneri un riepilogo ha la precedenza.",
+  "For example: Focus on decisions, risks and open questions. Keep it short.": "Ad esempio: Concentrati su decisioni, rischi e domande aperte. Sii breve."
 }

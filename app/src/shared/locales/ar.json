@@ -1410,5 +1410,8 @@
   "Download and switch": "تنزيل والتبديل",
   "Switching downloads {name} ({size}) to this Mac.": "سيؤدي التبديل إلى تنزيل {name} ({size}) على هذا الـ Mac.",
   "Then {name} ({size}) downloads in the background.": "ثم يُنزَّل {name} ({size}) في الخلفية.",
-  "Switching downloads {name} ({size}) to this PC.": "سيؤدي التبديل إلى تنزيل {name} ({size}) على هذا الكمبيوتر."
+  "Switching downloads {name} ({size}) to this PC.": "سيؤدي التبديل إلى تنزيل {name} ({size}) على هذا الكمبيوتر.",
+  "Summary instructions": "تعليمات الملخص",
+  "Used for every summary. A note you add when regenerating one takes precedence.": "تُستخدم في كل ملخص. الملاحظة التي تضيفها عند إعادة إنشاء ملخص لها الأولوية.",
+  "For example: Focus on decisions, risks and open questions. Keep it short.": "مثلًا: ركّز على القرارات والمخاطر والأسئلة المفتوحة. اجعله موجزًا."
 }

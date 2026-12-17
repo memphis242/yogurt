@@ -1281,5 +1281,8 @@
   "Download and switch": "Letöltés és váltás",
   "Switching downloads {name} ({size}) to this Mac.": "Váltáskor a(z) {name} ({size}) letöltődik erre a Macre.",
   "Then {name} ({size}) downloads in the background.": "Utána a(z) {name} ({size}) a háttérben töltődik le.",
-  "Switching downloads {name} ({size}) to this PC.": "Váltáskor a(z) {name} ({size}) letöltődik erre a gépre."
+  "Switching downloads {name} ({size}) to this PC.": "Váltáskor a(z) {name} ({size}) letöltődik erre a gépre.",
+  "Summary instructions": "Összefoglaló-utasítások",
+  "Used for every summary. A note you add when regenerating one takes precedence.": "Minden összefoglalóhoz használja. Az összefoglaló újragenerálásakor megadott megjegyzés elsőbbséget élvez.",
+  "For example: Focus on decisions, risks and open questions. Keep it short.": "Például: Koncentrálj a döntésekre, kockázatokra és nyitott kérdésekre. Legyen rövid."
 }

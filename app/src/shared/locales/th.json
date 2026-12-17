@@ -1251,5 +1251,8 @@
   "Download and switch": "ดาวน์โหลดและสลับ",
   "Switching downloads {name} ({size}) to this Mac.": "การสลับจะดาวน์โหลด {name} ({size}) ลงใน Mac เครื่องนี้",
   "Then {name} ({size}) downloads in the background.": "จากนั้น {name} ({size}) จะดาวน์โหลดอยู่เบื้องหลัง",
-  "Switching downloads {name} ({size}) to this PC.": "การสลับจะดาวน์โหลด {name} ({size}) ลงใน PC เครื่องนี้"
+  "Switching downloads {name} ({size}) to this PC.": "การสลับจะดาวน์โหลด {name} ({size}) ลงใน PC เครื่องนี้",
+  "Summary instructions": "คำสั่งสำหรับสรุป",
+  "Used for every summary. A note you add when regenerating one takes precedence.": "ใช้กับทุกสรุป บันทึกที่คุณเพิ่มตอนสร้างสรุปใหม่จะมีลำดับความสำคัญสูงกว่า",
+  "For example: Focus on decisions, risks and open questions. Keep it short.": "ตัวอย่าง: เน้นการตัดสินใจ ความเสี่ยง และคำถามที่ยังค้างอยู่ เขียนให้สั้น"
 }

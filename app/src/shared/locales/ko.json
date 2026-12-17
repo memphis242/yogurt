@@ -1251,5 +1251,8 @@
   "Download and switch": "다운로드하고 전환",
   "Switching downloads {name} ({size}) to this Mac.": "전환하면 이 Mac에 {name}({size})이(가) 다운로드돼요.",
   "Then {name} ({size}) downloads in the background.": "그다음 {name}({size})이(가) 백그라운드에서 다운로드돼요.",
-  "Switching downloads {name} ({size}) to this PC.": "전환하면 이 PC에 {name}({size})이(가) 다운로드돼요."
+  "Switching downloads {name} ({size}) to this PC.": "전환하면 이 PC에 {name}({size})이(가) 다운로드돼요.",
+  "Summary instructions": "요약 지침",
+  "Used for every summary. A note you add when regenerating one takes precedence.": "모든 요약에 사용됩니다. 요약을 다시 만들 때 추가한 메모가 우선합니다.",
+  "For example: Focus on decisions, risks and open questions. Keep it short.": "예: 결정 사항, 위험, 미해결 질문에 집중하고 짧게 작성하세요."
 }

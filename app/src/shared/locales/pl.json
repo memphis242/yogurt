@@ -1389,5 +1389,8 @@
   "Download and switch": "Pobierz i przełącz",
   "Switching downloads {name} ({size}) to this Mac.": "Przełączenie pobierze {name} ({size}) na ten Mac.",
   "Then {name} ({size}) downloads in the background.": "Potem w tle pobierze się {name} ({size}).",
-  "Switching downloads {name} ({size}) to this PC.": "Przełączenie pobierze {name} ({size}) na ten komputer."
+  "Switching downloads {name} ({size}) to this PC.": "Przełączenie pobierze {name} ({size}) na ten komputer.",
+  "Summary instructions": "Instrukcje do podsumowań",
+  "Used for every summary. A note you add when regenerating one takes precedence.": "Używane w każdym podsumowaniu. Pierwszeństwo ma notatka dodana przy ponownym tworzeniu podsumowania.",
+  "For example: Focus on decisions, risks and open questions. Keep it short.": "Na przykład: Skup się na decyzjach, ryzykach i otwartych pytaniach. Pisz krótko."
 }

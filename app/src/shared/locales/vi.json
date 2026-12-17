@@ -1251,5 +1251,8 @@
   "Download and switch": "Tải xuống và chuyển",
   "Switching downloads {name} ({size}) to this Mac.": "Khi chuyển, {name} ({size}) sẽ được tải xuống máy Mac này.",
   "Then {name} ({size}) downloads in the background.": "Sau đó {name} ({size}) sẽ tải xuống trong nền.",
-  "Switching downloads {name} ({size}) to this PC.": "Khi chuyển, {name} ({size}) sẽ được tải xuống máy tính này."
+  "Switching downloads {name} ({size}) to this PC.": "Khi chuyển, {name} ({size}) sẽ được tải xuống máy tính này.",
+  "Summary instructions": "Hướng dẫn tóm tắt",
+  "Used for every summary. A note you add when regenerating one takes precedence.": "Dùng cho mọi bản tóm tắt. Ghi chú bạn thêm khi tạo lại bản tóm tắt sẽ được ưu tiên.",
+  "For example: Focus on decisions, risks and open questions. Keep it short.": "Ví dụ: Tập trung vào quyết định, rủi ro và câu hỏi còn mở. Viết ngắn gọn."
 }

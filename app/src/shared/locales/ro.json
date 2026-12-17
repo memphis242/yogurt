@@ -1355,5 +1355,8 @@
   "Download and switch": "Descarcă și comută",
   "Switching downloads {name} ({size}) to this Mac.": "Comutarea descarcă {name} ({size}) pe acest Mac.",
   "Then {name} ({size}) downloads in the background.": "Apoi {name} ({size}) se descarcă în fundal.",
-  "Switching downloads {name} ({size}) to this PC.": "Comutarea descarcă {name} ({size}) pe acest PC."
+  "Switching downloads {name} ({size}) to this PC.": "Comutarea descarcă {name} ({size}) pe acest PC.",
+  "Summary instructions": "Instrucțiuni pentru rezumate",
+  "Used for every summary. A note you add when regenerating one takes precedence.": "Folosite pentru fiecare rezumat. O notă adăugată când regenerezi un rezumat are prioritate.",
+  "For example: Focus on decisions, risks and open questions. Keep it short.": "De exemplu: Concentrează-te pe decizii, riscuri și întrebări deschise. Fii concis."
 }

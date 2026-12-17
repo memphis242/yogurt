@@ -1326,5 +1326,8 @@
   "Download and switch": "Download og skift",
   "Switching downloads {name} ({size}) to this Mac.": "Når du skifter, downloades {name} ({size}) til denne Mac.",
   "Then {name} ({size}) downloads in the background.": "Derefter downloades {name} ({size}) i baggrunden.",
-  "Switching downloads {name} ({size}) to this PC.": "Når du skifter, downloades {name} ({size}) til denne pc."
+  "Switching downloads {name} ({size}) to this PC.": "Når du skifter, downloades {name} ({size}) til denne pc.",
+  "Summary instructions": "Instruktioner til resuméer",
+  "Used for every summary. A note you add when regenerating one takes precedence.": "Bruges til alle resuméer. En note, du tilføjer, når du laver et resumé igen, går forud.",
+  "For example: Focus on decisions, risks and open questions. Keep it short.": "For eksempel: Fokuser på beslutninger, risici og åbne spørgsmål. Hold det kort."
 }

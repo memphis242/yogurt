@@ -1379,5 +1379,8 @@
   "Download and switch": "Завантажити й перемкнути",
   "Switching downloads {name} ({size}) to this Mac.": "Перемикання завантажить {name} ({size}) на цей Mac.",
   "Then {name} ({size}) downloads in the background.": "Потім у фоні завантажиться {name} ({size}).",
-  "Switching downloads {name} ({size}) to this PC.": "Перемикання завантажить {name} ({size}) на цей ПК."
+  "Switching downloads {name} ({size}) to this PC.": "Перемикання завантажить {name} ({size}) на цей ПК.",
+  "Summary instructions": "Інструкції для підсумків",
+  "Used for every summary. A note you add when regenerating one takes precedence.": "Використовуються для кожного підсумку. Пріоритет має нотатка, додана під час повторного створення підсумку.",
+  "For example: Focus on decisions, risks and open questions. Keep it short.": "Наприклад: Зосередься на рішеннях, ризиках і відкритих питаннях. Пиши стисло."
 }

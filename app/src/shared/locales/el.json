@@ -1332,5 +1332,8 @@
   "Download and switch": "Λήψη και εναλλαγή",
   "Switching downloads {name} ({size}) to this Mac.": "Με την εναλλαγή γίνεται λήψη του {name} ({size}) σε αυτό το Mac.",
   "Then {name} ({size}) downloads in the background.": "Έπειτα γίνεται λήψη του {name} ({size}) στο παρασκήνιο.",
-  "Switching downloads {name} ({size}) to this PC.": "Με την εναλλαγή γίνεται λήψη του {name} ({size}) σε αυτόν τον υπολογιστή."
+  "Switching downloads {name} ({size}) to this PC.": "Με την εναλλαγή γίνεται λήψη του {name} ({size}) σε αυτόν τον υπολογιστή.",
+  "Summary instructions": "Οδηγίες για τις περιλήψεις",
+  "Used for every summary. A note you add when regenerating one takes precedence.": "Χρησιμοποιούνται σε κάθε περίληψη. Μια σημείωση που προσθέτετε όταν δημιουργείτε ξανά μια περίληψη έχει προτεραιότητα.",
+  "For example: Focus on decisions, risks and open questions. Keep it short.": "Για παράδειγμα: Εστίασε σε αποφάσεις, κινδύνους και ανοιχτά ερωτήματα. Κράτησέ τη σύντομη."
 }

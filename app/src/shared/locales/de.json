@@ -1332,5 +1332,8 @@
   "Download and switch": "Herunterladen und wechseln",
   "Switching downloads {name} ({size}) to this Mac.": "Beim Wechsel wird {name} ({size}) auf diesen Mac geladen.",
   "Then {name} ({size}) downloads in the background.": "Danach wird {name} ({size}) im Hintergrund geladen.",
-  "Switching downloads {name} ({size}) to this PC.": "Beim Wechsel wird {name} ({size}) auf diesen PC geladen."
+  "Switching downloads {name} ({size}) to this PC.": "Beim Wechsel wird {name} ({size}) auf diesen PC geladen.",
+  "Summary instructions": "Anweisungen für Zusammenfassungen",
+  "Used for every summary. A note you add when regenerating one takes precedence.": "Gilt für jede Zusammenfassung. Eine Notiz, die du beim Neuerstellen hinzufügst, hat Vorrang.",
+  "For example: Focus on decisions, risks and open questions. Keep it short.": "Zum Beispiel: Konzentriere dich auf Entscheidungen, Risiken und offene Fragen. Halte es kurz."
 }

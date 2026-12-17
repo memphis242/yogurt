@@ -1347,5 +1347,8 @@
   "Download and switch": "Baixar e trocar",
   "Switching downloads {name} ({size}) to this Mac.": "Ao trocar, {name} ({size}) é baixado para este Mac.",
   "Then {name} ({size}) downloads in the background.": "Depois, {name} ({size}) é baixado em segundo plano.",
-  "Switching downloads {name} ({size}) to this PC.": "Ao trocar, {name} ({size}) é baixado para este PC."
+  "Switching downloads {name} ({size}) to this PC.": "Ao trocar, {name} ({size}) é baixado para este PC.",
+  "Summary instructions": "Instruções para resumos",
+  "Used for every summary. A note you add when regenerating one takes precedence.": "Usadas em todos os resumos. Uma nota adicionada ao gerar um resumo de novo tem prioridade.",
+  "For example: Focus on decisions, risks and open questions. Keep it short.": "Por exemplo: Foque em decisões, riscos e perguntas em aberto. Seja breve."
 }

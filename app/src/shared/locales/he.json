@@ -1341,5 +1341,8 @@
   "Download and switch": "הורדה ומעבר",
   "Switching downloads {name} ({size}) to this Mac.": "המעבר יוריד את {name} ‏({size}) ל-Mac הזה.",
   "Then {name} ({size}) downloads in the background.": "אחר כך {name} ‏({size}) יורד ברקע.",
-  "Switching downloads {name} ({size}) to this PC.": "המעבר יוריד את {name} ‏({size}) למחשב הזה."
+  "Switching downloads {name} ({size}) to this PC.": "המעבר יוריד את {name} ‏({size}) למחשב הזה.",
+  "Summary instructions": "הנחיות לסיכום",
+  "Used for every summary. A note you add when regenerating one takes precedence.": "משמשות בכל סיכום. הערה שמוסיפים כשיוצרים סיכום מחדש קודמת להן.",
+  "For example: Focus on decisions, risks and open questions. Keep it short.": "לדוגמה: להתמקד בהחלטות, בסיכונים ובשאלות פתוחות. לשמור על קיצור."
 }

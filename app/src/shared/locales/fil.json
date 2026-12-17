@@ -1308,5 +1308,8 @@
   "Download and switch": "I-download at lumipat",
   "Switching downloads {name} ({size}) to this Mac.": "Kapag lumipat, mada-download ang {name} ({size}) sa Mac na ito.",
   "Then {name} ({size}) downloads in the background.": "Pagkatapos, mada-download ang {name} ({size}) sa background.",
-  "Switching downloads {name} ({size}) to this PC.": "Kapag lumipat, mada-download ang {name} ({size}) sa PC na ito."
+  "Switching downloads {name} ({size}) to this PC.": "Kapag lumipat, mada-download ang {name} ({size}) sa PC na ito.",
+  "Summary instructions": "Mga tagubilin sa buod",
+  "Used for every summary. A note you add when regenerating one takes precedence.": "Ginagamit sa bawat buod. Mas nangingibabaw ang tala na idinagdag mo kapag gumagawa ulit ng buod.",
+  "For example: Focus on decisions, risks and open questions. Keep it short.": "Halimbawa: Tumutok sa mga desisyon, panganib at bukas na tanong. Panatilihin itong maikli."
 }

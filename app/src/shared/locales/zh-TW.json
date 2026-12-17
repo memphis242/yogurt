@@ -1251,5 +1251,8 @@
   "Download and switch": "下載並切換",
   "Switching downloads {name} ({size}) to this Mac.": "切換會將 {name}（{size}）下載到這台 Mac。",
   "Then {name} ({size}) downloads in the background.": "接著會在背景下載 {name}（{size}）。",
-  "Switching downloads {name} ({size}) to this PC.": "切換會將 {name}（{size}）下載到這台電腦。"
+  "Switching downloads {name} ({size}) to this PC.": "切換會將 {name}（{size}）下載到這台電腦。",
+  "Summary instructions": "摘要說明",
+  "Used for every summary. A note you add when regenerating one takes precedence.": "用於每份摘要。重新產生摘要時加入的備註優先。",
+  "For example: Focus on decisions, risks and open questions. Keep it short.": "例如：重點放在決定、風險和未解決的問題。保持簡短。"
 }

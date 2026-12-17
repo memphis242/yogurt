@@ -1251,5 +1251,8 @@
   "Download and switch": "Unduh dan ganti",
   "Switching downloads {name} ({size}) to this Mac.": "Beralih akan mengunduh {name} ({size}) ke Mac ini.",
   "Then {name} ({size}) downloads in the background.": "Lalu {name} ({size}) diunduh di latar belakang.",
-  "Switching downloads {name} ({size}) to this PC.": "Beralih akan mengunduh {name} ({size}) ke PC ini."
+  "Switching downloads {name} ({size}) to this PC.": "Beralih akan mengunduh {name} ({size}) ke PC ini.",
+  "Summary instructions": "Petunjuk ringkasan",
+  "Used for every summary. A note you add when regenerating one takes precedence.": "Dipakai untuk setiap ringkasan. Catatan yang kamu tambahkan saat membuat ulang ringkasan lebih diutamakan.",
+  "For example: Focus on decisions, risks and open questions. Keep it short.": "Misalnya: Fokus pada keputusan, risiko, dan pertanyaan terbuka. Buat singkat."
 }

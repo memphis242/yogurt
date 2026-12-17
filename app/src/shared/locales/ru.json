@@ -1377,5 +1377,8 @@
   "Download and switch": "Скачать и переключить",
   "Switching downloads {name} ({size}) to this Mac.": "При переключении на этот Mac скачается {name} ({size}).",
   "Then {name} ({size}) downloads in the background.": "Затем в фоне скачается {name} ({size}).",
-  "Switching downloads {name} ({size}) to this PC.": "При переключении на этот ПК скачается {name} ({size})."
+  "Switching downloads {name} ({size}) to this PC.": "При переключении на этот ПК скачается {name} ({size}).",
+  "Summary instructions": "Инструкции для сводок",
+  "Used for every summary. A note you add when regenerating one takes precedence.": "Используются для каждой сводки. Приоритет у заметки, добавленной при повторном создании сводки.",
+  "For example: Focus on decisions, risks and open questions. Keep it short.": "Например: Сосредоточься на решениях, рисках и открытых вопросах. Пиши кратко."
 }

@@ -1281,5 +1281,8 @@
   "Download and switch": "İndir ve geç",
   "Switching downloads {name} ({size}) to this Mac.": "Geçiş, {name} ({size}) modelini bu Mac’e indirir.",
   "Then {name} ({size}) downloads in the background.": "Ardından {name} ({size}) arka planda iner.",
-  "Switching downloads {name} ({size}) to this PC.": "Geçiş, {name} ({size}) modelini bu bilgisayara indirir."
+  "Switching downloads {name} ({size}) to this PC.": "Geçiş, {name} ({size}) modelini bu bilgisayara indirir.",
+  "Summary instructions": "Özet talimatları",
+  "Used for every summary. A note you add when regenerating one takes precedence.": "Her özette kullanılır. Bir özeti yeniden oluştururken eklediğiniz not önceliklidir.",
+  "For example: Focus on decisions, risks and open questions. Keep it short.": "Örneğin: Kararlara, risklere ve açık sorulara odaklan. Kısa tut."
 }

@@ -1388,5 +1388,8 @@
   "Download and switch": "Stáhnout a přepnout",
   "Switching downloads {name} ({size}) to this Mac.": "Přepnutím se do tohoto Macu stáhne {name} ({size}).",
   "Then {name} ({size}) downloads in the background.": "Potom se na pozadí stáhne {name} ({size}).",
-  "Switching downloads {name} ({size}) to this PC.": "Přepnutím se do tohoto počítače stáhne {name} ({size})."
+  "Switching downloads {name} ({size}) to this PC.": "Přepnutím se do tohoto počítače stáhne {name} ({size}).",
+  "Summary instructions": "Pokyny pro shrnutí",
+  "Used for every summary. A note you add when regenerating one takes precedence.": "Použijí se u každého shrnutí. Přednost má poznámka, kterou přidáte při opětovném vytvoření shrnutí.",
+  "For example: Focus on decisions, risks and open questions. Keep it short.": "Například: Zaměř se na rozhodnutí, rizika a otevřené otázky. Buď stručný."
 }

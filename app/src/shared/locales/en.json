@@ -751,5 +751,8 @@
   "In {settings}, set the Globe key to “Do Nothing”.": "In {settings}, set the Globe key to “Do Nothing”.",
   "Keyboard settings": "Keyboard settings",
   "Turn on Yogurt": "Turn on Yogurt",
-  "If it’s missing, drag the icon into the list.": "If it’s missing, drag the icon into the list."
+  "If it’s missing, drag the icon into the list.": "If it’s missing, drag the icon into the list.",
+  "Summary instructions": "Summary instructions",
+  "Used for every summary. A note you add when regenerating one takes precedence.": "Used for every summary. A note you add when regenerating one takes precedence.",
+  "For example: Focus on decisions, risks and open questions. Keep it short.": "For example: Focus on decisions, risks and open questions. Keep it short."
 }
