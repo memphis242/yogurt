@@ -58,7 +58,9 @@ describe('embedding formats', () => {
   it('fills another model\'s placeholders once, leaving braces typed by people as they are', () => {
     expect(queryText('price {text}?', bge)).toBe('Represent this sentence for searching relevant passages: price {text}?')
     expect(docText('{query} review', 'Bo: $& and $1', bge)).toBe('{query} review\nBo: $& and $1')
-    expect(docText('  ', 'x', bge)).toBe('none\nx')
+    expect(docText('  ', 'Bo: hi', bge)).toBe('Bo: hi')
+    expect(docText('', 'Bo: hi')).toBe('title: none | text: Bo: hi')
+    expect(docText('  ', 'x', bge)).toBe('x')
   })
   it('the embedder uses the format and cuts each text at its maxChars', async () => {
     const embed = vi.fn(async (_p: string, texts: string[]) => texts.map(() => [3, 4]))

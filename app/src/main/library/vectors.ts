@@ -19,8 +19,14 @@ const fill = (template: string, values: Record<string, string>) => template.repl
 
 /** a question, as the model wants it */
 export const queryText = (q: string, f: EmbeddingFormat = GEMMA_FORMAT) => fill(f.query, { query: q })
-/** a piece of a meeting, with its meeting's title */
-export const docText = (title: string, text: string, f: EmbeddingFormat = GEMMA_FORMAT) => fill(f.document, { title: title.trim() || 'none', text })
+/**
+ * a piece of a meeting, with its meeting's title. An untitled one: "none" where the template names the title (as
+ * EmbeddingGemma's card asks), else nothing, so BGE's "{title}\n{text}" reads as the text alone
+ */
+export const docText = (title: string, text: string, f: EmbeddingFormat = GEMMA_FORMAT) => {
+  const t = title.trim()
+  return t ? fill(f.document, { title: t, text }) : fill(f.document, { title: /\w\s*:\s*\{title\}/.test(f.document) ? 'none' : '', text }).trim()
+}
 
 /** the first dims (a smaller embedding of their own, by how EmbeddingGemma was trained), at unit length */
 export function toVector(raw: ArrayLike<number>, dims: number): Float32Array {

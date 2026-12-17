@@ -150,7 +150,7 @@ describe('SetupController', () => {
     rec.release()
     await c.idle()
     expect(rec.asked.indexOf(bigUrl)).toBeGreaterThan(rec.asked.indexOf(embedUrl))
-    expect(c.installed()?.embed).toMatch(/embed[\\/]embeddinggemma-300M-Q8_0\.gguf$/)
+    expect(c.installed()?.embed).toMatch(/embed[\\/]bge-small-en-v1\.5-q8_0\.gguf$/)
     expect(arrived).toEqual([c.installed()!.embed])
   })
 
@@ -164,7 +164,7 @@ describe('SetupController', () => {
     await c.start(); await c.idle()
     expect(c.state.phase).toBe('ready')
     expect(c.installed()?.recommendedLlm).toMatch(/gemma-4-26B/)
-    expect(c.installed()?.embed).toMatch(/embeddinggemma/)
+    expect(c.installed()?.embed).toMatch(/bge-small-en/)
     expect(asked.filter((u) => u === embedUrl).length).toBe(6)
   })
 
@@ -368,7 +368,7 @@ describe('SetupController', () => {
     const { c } = setup({ download: { ...inner, freeDiskGB: async () => free } })
     await c.start()
     expect(c.state.phase).toBe('error')
-    expect(c.state.message).toMatch(/The download needs 12 GB more free space/)
+    expect(c.state.message).toMatch(/The download needs 11 GB more free space/)
     free = 500
     await c.retry(); await c.idle()
     expect(c.state.phase).toBe('ready')

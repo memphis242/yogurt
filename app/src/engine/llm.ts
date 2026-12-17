@@ -15,6 +15,16 @@ const toHistory = (messages: EngineMessage[]): ChatHistoryItem[] =>
   messages.map((m) => (m.role === 'system' ? { type: 'system', text: m.content } : m.role === 'user' ? { type: 'user', text: m.content } : { type: 'model', response: [m.content] }))
 
 /** where the engine's own lines go: the worker sends them to main.log (a utility process's console reaches only a terminal) */
+/**
+ * A text for an embedding context of `size` tokens: node-llama-cpp refuses a longer one, so it is cut, a few tokens
+ * short of the size for the ones the model adds itself (BGE's [CLS] and [SEP]). Most chunks fit as they are.
+ */
+export function clipToTokens(model: Pick<LlamaModel, 'tokenize' | 'detokenize'>, text: string, size: number, spare = 8): string {
+  const limit = Math.max(1, size - spare)
+  const tokens = model.tokenize(text)
+  return tokens.length <= limit ? text : model.detokenize(tokens.slice(0, limit))
+}
+
 export type EngineLog = (level: 'info' | 'warn', text: string) => void
 const toConsole: EngineLog = (level, text) => console[level](text)
 
@@ -34,7 +44,7 @@ export function createLlm(o: { platform?: string; log?: EngineLog } = {}) {
   /** One sequence for the model's whole life: a request that starts like the last one only reads what's new */
   let main: LlamaContextSequence | undefined
   /** the embedding model (meaning search across meetings): small, its own context, kept until let go */
-  let embedder: { path: string; model: LlamaModel; context: LlamaEmbeddingContext } | undefined
+  let embedder: { path: string; model: LlamaModel; context: LlamaEmbeddingContext; size: number } | undefined
   // YOGURT_ENGINE_GPU=off: the graphics card crashed the engine before, on Windows or Linux; =vulkan: the default
   // (CUDA) build found no card but Vulkan did (#32). Both come from src/main/engine.ts.
   const gpu = process.env.YOGURT_ENGINE_GPU
@@ -98,11 +108,13 @@ export function createLlm(o: { platform?: string; log?: EngineLog } = {}) {
             continue
           }
           try {
-            // a chunk is about 300 words: well inside the model's own 2,048 tokens
-            const context = await model.createEmbeddingContext({ contextSize: Math.min(2048, model.trainContextSize), ...threads(used) })
+            // the model's own context, up to 2,048 tokens: a chunk is about 300 words (BGE's 512 tokens take most of one;
+            // a longer text is clipped below)
+            const size = Math.min(2048, model.trainContextSize)
+            const context = await model.createEmbeddingContext({ contextSize: size, ...threads(used) })
             // the card can run out only as it first computes (#165)
             try { await context.getEmbeddingFor('Hello') } catch (e) { await context.dispose(); throw e }
-            embedder = { path: modelPath, model, context }
+            embedder = { path: modelPath, model, context, size }
             break
           } catch (e) {
             await model.dispose()
@@ -113,7 +125,7 @@ export function createLlm(o: { platform?: string; log?: EngineLog } = {}) {
         if (!embedder) throw new Error('The embedding model did not load')
       }
       const out: number[][] = []
-      for (const t of texts) out.push(Array.from((await embedder.context.getEmbeddingFor(t)).vector))
+      for (const t of texts) out.push(Array.from((await embedder.context.getEmbeddingFor(clipToTokens(embedder.model, t, embedder.size))).vector))
       return out
     },
     /** gpu: what it runs on (cuda, vulkan, metal, or false: the processor alone), for the log */

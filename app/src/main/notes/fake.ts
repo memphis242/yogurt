@@ -92,8 +92,8 @@ export class FakeEngine implements Engine {
   dispose() {}
 }
 
-/** what an EmbeddingGemma prompt puts before the text */
-const EMBED_PREFIX = /^(?:task: [^|]*\| query: |title: [^|]*\| text: )/
+/** what an EmbeddingGemma or BGE prompt puts before the text */
+const EMBED_PREFIX = /^(?:task: [^|]*\| query: |title: [^|]*\| text: |Represent this sentence for searching relevant passages: )/
 function fakeVector(text: string): number[] {
   const v = new Array<number>(768).fill(0)
   for (const w of text.replace(EMBED_PREFIX, '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((x) => x.length > 2)) {
