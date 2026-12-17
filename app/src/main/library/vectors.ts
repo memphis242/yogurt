@@ -4,10 +4,23 @@
  * of meetings is about 30,000 chunks, a few milliseconds.
  */
 
-/** EmbeddingGemma's prompt for a question */
-export const queryText = (q: string) => `task: search result | query: ${q}`
-/** and for a piece of a meeting */
-export const docText = (title: string, text: string) => `title: ${title.trim() || 'none'} | text: ${text}`
+/**
+ * How an embedding model wants its texts: a question ({query}) and a piece of a meeting ({title}, {text}), and the most
+ * characters it reads of one (well inside its context). From the catalog (catalog.json embedding), so another model is
+ * a catalog change; vectors name the model that made them, so a new one means the library is read again.
+ */
+export type EmbeddingFormat = { query: string; document: string; maxChars: number }
+
+/** EmbeddingGemma's prompts; a chunk of about 300 words is cut well inside its 2,048 tokens */
+export const GEMMA_FORMAT: EmbeddingFormat = { query: 'task: search result | query: {query}', document: 'title: {title} | text: {text}', maxChars: 6000 }
+
+/** placeholders filled in one pass, so a "{text}" typed in a title or question stays as typed */
+const fill = (template: string, values: Record<string, string>) => template.replace(/\{(\w+)\}/g, (all, k: string) => values[k] ?? all)
+
+/** a question, as the model wants it */
+export const queryText = (q: string, f: EmbeddingFormat = GEMMA_FORMAT) => fill(f.query, { query: q })
+/** a piece of a meeting, with its meeting's title */
+export const docText = (title: string, text: string, f: EmbeddingFormat = GEMMA_FORMAT) => fill(f.document, { title: title.trim() || 'none', text })
 
 /** the first dims (a smaller embedding of their own, by how EmbeddingGemma was trained), at unit length */
 export function toVector(raw: ArrayLike<number>, dims: number): Float32Array {

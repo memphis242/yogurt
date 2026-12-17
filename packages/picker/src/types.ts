@@ -69,7 +69,7 @@ export interface CatalogParakeet extends CatalogAsr {
   attribution: string
 }
 
-/** The embedding model for meaning search across meetings: one GGUF file, run by the notes model's worker */
+/** The embedding model for meaning search across meetings: one GGUF file, run in an engine process of its own, on the processor */
 export interface CatalogEmbedding {
   id: string
   name: string
@@ -79,6 +79,12 @@ export interface CatalogEmbedding {
   bytes: number
   /** the vector length kept (EmbeddingGemma's first dims are a smaller embedding of their own) */
   dims: number
+  /** how it wants a question: "{query}" is replaced by it (EmbeddingGemma's when left out) */
+  query?: string
+  /** how it wants a piece of a meeting: "{title}" and "{text}" are replaced */
+  document?: string
+  /** the most characters of one text it reads, well inside its context */
+  maxChars?: number
 }
 
 /** The model that tells speakers apart by voice after a meeting: one ONNX file, run by sherpa-onnx in a process of its own */

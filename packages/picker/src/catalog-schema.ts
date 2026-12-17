@@ -41,10 +41,15 @@ const Asr = z.object({
 /** Parakeet for the languages it covers; languageId is the whisper in `asr` that hears which language a track is in */
 const Parakeet = Asr.extend({ languageId: Id, attribution: z.string().min(1) })
 
-/** the model that turns text into vectors for meaning search across meetings (EmbeddingGemma); dims: the length Yogurt keeps */
+/**
+ * the model that turns text into vectors for meaning search across meetings; dims: the length Yogurt keeps.
+ * query/document: how it wants a question ({query}) and a piece of a meeting ({title}, {text}); maxChars: the most of
+ * one it reads. Left out: EmbeddingGemma's (main/library/vectors.ts).
+ */
 const Embedding = z.object({
   id: Id, name: z.string().min(1), license: z.string().min(1),
   url: z.string().url(), sha256: Sha, bytes: z.number().int().positive(), dims: z.number().int().positive(),
+  query: z.string().includes('{query}').optional(), document: z.string().includes('{text}').optional(), maxChars: z.number().int().positive().optional(),
 })
 
 /** the model that tells speakers apart by voice after a meeting (TitaNet); attribution: the credit its licence asks for */

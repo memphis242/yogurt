@@ -101,10 +101,11 @@ export class UtilityEngine implements Engine {
    * backends (backendOrder): what probe() checks the graphics with until one finds a card; onBackend: the one that did.
    * gpuLayers: the cap kept from an earlier launch; onGpuLayers: a new one, after the card ran out of memory (#165).
    */
-  constructor(private workerPath: string, private opts: { gpuFallback?: boolean; cpuCrashes?: boolean; preload?: string; backends?: Backend[]; onBackend?: (b: Backend) => void; gpuLayers?: GpuLayers; onGpuLayers?: (l: GpuLayers) => void } & Partial<Limits> = {}) {
+  constructor(private workerPath: string, private opts: { /** never the graphics card: a small model next to the notes model (the search engine) */ cpuOnly?: boolean; /** what the process is called in the system's task list */ serviceName?: string; gpuFallback?: boolean; cpuCrashes?: boolean; preload?: string; backends?: Backend[]; onBackend?: (b: Backend) => void; gpuLayers?: GpuLayers; onGpuLayers?: (l: GpuLayers) => void } & Partial<Limits> = {}) {
     this.limits = { ...WATCH, ...opts }
     this.backend = opts.backends?.[0] ?? 'auto'
     this.gpuLayers = opts.gpuLayers
+    this.cpuOnly = !!opts.cpuOnly
   }
 
   /** the cap for this model, if it ran out of memory before */
@@ -173,7 +174,7 @@ export class UtilityEngine implements Engine {
       // off wins: without the card is without it, whichever build
       ...(this.cpuOnly ? { YOGURT_ENGINE_GPU: 'off' } : vulkan ? { YOGURT_ENGINE_GPU: 'vulkan' } : {}),
     } : undefined
-    const proc = utilityProcess.fork(this.workerPath, [], { serviceName: 'Yogurt Notes', ...(env ? { env } : {}) })
+    const proc = utilityProcess.fork(this.workerPath, [], { serviceName: this.opts.serviceName ?? 'Yogurt Notes', ...(env ? { env } : {}) })
     this.loaded = false
     proc.on('message', (e: EngineEvent) => {
       if (e.type === 'log') { console[e.level]('NOTES', e.text); return }

@@ -121,6 +121,8 @@ import { createQueue, isSmallMac, notesMemory } from './notes/queue'
 import type { ContextChip } from '../shared/askContext'
 import { Library } from './library/store'
 import { createEmbedder } from './library/embedder'
+import { GEMMA_FORMAT } from './library/vectors'
+import type { CatalogEmbedding } from '@yogurt/picker'
 import { createIndexer } from './library/indexer'
 import { betaOn } from '../shared/beta'
 import { agentEnabled } from './library/agent'
@@ -1068,8 +1070,12 @@ app.whenReady().then(() => {
   const model = createNotesRouter({ local: localModel, localReady: () => !!setup.notesPath(), saved: () => loadSettings(settingsFile).notesAi, backupContext: memory.contextSize,
     provider: (ai, signal) => notesProvider({ ...ai, ...(ai.key ? { key: openSecret(ai.key) } : {}) }, signal) })
   // first run: the notes model lands after recording already works; jobs wait in the queue for it
-  // the embedding model (meaning search across meetings) runs in the same worker and is let go with the notes model
-  const embedder = createEmbedder({ engine, modelPath: () => setup.installed()?.embed, id: bundledCatalog.embedding.id, dims: bundledCatalog.embedding.dims })
+  // the embedding model (meaning search across meetings) runs in an engine of its own, on the processor: a search never
+  // waits behind a summary or an answer being written, and the graphics card stays the notes model's. Let go when the queue is idle
+  const searchEngine = isFake() ? engine : new UtilityEngine(join(__dirname, 'engine.js'), { cpuOnly: true, serviceName: 'Yogurt Search', ...(shim ? { preload: shim } : {}) })
+  const e: CatalogEmbedding = bundledCatalog.embedding
+  const embedder = createEmbedder({ engine: searchEngine, modelPath: () => setup.installed()?.embed, id: e.id, dims: e.dims,
+    format: { query: e.query ?? GEMMA_FORMAT.query, document: e.document ?? GEMMA_FORMAT.document, maxChars: e.maxChars ?? GEMMA_FORMAT.maxChars } })
   const queue = createQueue({ recording: () => !!activeMeeting(), smallMac, idleMs: () => smallMac ? memory.idleMs : keepMs(modelKeepSetting(loadSettings(settingsFile))), backlogMs: transcriptionBacklogMs, onIdle: async () => { await Promise.all([model.unload().catch(e => console.error('letting the notes model go failed', e)), embedder.unload()]) }, modelReady: () => model.ready(), dictating: () => dictating })
   onDictation = () => queue.dictationChanged()
   // set once the voice model exists, further down
@@ -1558,7 +1564,7 @@ app.whenReady().then(() => {
     return true
   }
   ipcMain.handle('notes:write-again', (_e, id: unknown, note: unknown) => { writeAgain(id, note) })
-  app.on('will-quit', () => { void notes.stopGists(); engine.dispose() })
+  app.on('will-quit', () => { void notes.stopGists(); engine.dispose(); if (searchEngine !== engine) searchEngine.dispose() })
   // an earlier quit or crash may have left parts unjoined: try again now
   const rejoined = rejoinInterrupted(join(userDataDir(), 'meetings'), async dir => {
     const id = basename(dir), meeting = store.meeting(id)
