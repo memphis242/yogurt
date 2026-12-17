@@ -43,7 +43,7 @@ it('keeps all folder labels on filtered pages and the scoped folder on palette r
     return { id, name, icon, color }
   })
   const sales = folders[2]
-  expect(call('search:page', { text: 'sample', folders: [sales.id] })).toMatchObject({
+  expect(await call('search:page', { text: 'sample', folders: [sales.id] })).toMatchObject({
     total: 1, results: [{ meetingId: meeting.id, folders }],
   })
   expect(await call('search:query', 'sample', sales.id)).toMatchObject([{ meetingId: meeting.id, folder: sales }])
@@ -105,7 +105,7 @@ it('caps the palette at five while the full search counts every match and hydrat
   for (const text of ['sample', '']) {
     for (const offset of [0, 50, 100]) {
       const slice = ids.slice(offset, offset + 50)
-      expect(call('search:page', { text, people: [person], offset })).toMatchObject({ total: ids.length, results: slice.map(meetingId => ({ meetingId })) })
+      expect(await call('search:page', { text, people: [person], offset })).toMatchObject({ total: ids.length, results: slice.map(meetingId => ({ meetingId })) })
       if (slice.length) expect(cards.mock.lastCall?.[0].ids).toEqual(slice)
     }
   }
@@ -129,10 +129,10 @@ it('uses title-word prefixes for short palette queries before the limit, then ad
   store.addToFolder(folder.id, transcript.id)
   expect(await call('search:query', 'as', folder.id)).toEqual([])
   expect(await call('search:query', 'ass', folder.id)).toMatchObject([{ meetingId: transcript.id }])
-  expect(call('search:page', { text: 'as' })).toMatchObject({ total: 10 })
+  expect(await call('search:page', { text: 'as' })).toMatchObject({ total: 10 })
 })
 
-it('combines people, company, folder, date and field before ranking and names the matching passage', () => {
+it('combines people, company, folder, date and field before ranking and names the matching passage', async () => {
   const folder = store.createFolder('Fictional studio')
   const notes = make(20), summary = make(30), transcript = make(40), outside = make(50), hidden = make(45), trashed = make(42)
   const title = make(10)
@@ -146,20 +146,20 @@ it('combines people, company, folder, date and field before ranking and names th
     track: 'them', startMs: 0, endMs: 100, speaker: null }])
   const request = { text: 'cobalt', people: [person], companies: ['example.test'], folders: [folder.id], date: { start: 10, end: 50 } }
   const page = (extra: Record<string, unknown>) => call('search:page', { ...request, ...extra })
-  expect(page({})).toMatchObject({ total: 4, results: [title, transcript, summary, notes].map(m => ({ meetingId: m.id })) })
-  expect(page({ newest: true })).toMatchObject({ results: [transcript, summary, notes, title].map(m => ({ meetingId: m.id })) })
+  expect(await page({})).toMatchObject({ total: 4, results: [title, transcript, summary, notes].map(m => ({ meetingId: m.id })) })
+  expect(await page({ newest: true })).toMatchObject({ results: [transcript, summary, notes, title].map(m => ({ meetingId: m.id })) })
   for (const [field, m] of [['title', title], ['mine', notes], ['summary', summary], ['transcript', transcript]] as const) {
-    expect(page({ field })).toMatchObject({ total: 1, results: [{ meetingId: m.id, ...(field === 'title' ? {} : {
+    expect(await page({ field })).toMatchObject({ total: 1, results: [{ meetingId: m.id, ...(field === 'title' ? {} : {
       snippetField: field, parts: expect.arrayContaining([{ text: expect.stringMatching(/cobalt/i), hit: true }]),
     }) }] })
   }
-  expect(page({ text: '算计', field: 'summary' })).toMatchObject({ total: 1, results: [{ meetingId: summary.id, snippetField: 'summary' }] })
-  expect(page({ text: '算计', field: 'mine' })).toEqual({ results: [], total: 0 })
-  expect(page({ companies: ['other.test'] })).toEqual({ results: [], total: 0 })
-  expect(page({ folders: undefined, date: { start: 50, end: 51 } })).toMatchObject({ total: 1, results: [{ meetingId: outside.id }] })
+  expect(await page({ text: '算计', field: 'summary' })).toMatchObject({ total: 1, results: [{ meetingId: summary.id, snippetField: 'summary' }] })
+  expect(await page({ text: '算计', field: 'mine' })).toEqual({ results: [], total: 0 })
+  expect(await page({ companies: ['other.test'] })).toEqual({ results: [], total: 0 })
+  expect(await page({ folders: undefined, date: { start: 50, end: 51 } })).toMatchObject({ total: 1, results: [{ meetingId: outside.id }] })
 })
 
-it('rejects malformed full-search input without widening a restricted search', () => {
+it('rejects malformed full-search input without widening a restricted search', async () => {
   make(1)
   const read = vi.spyOn(store, 'searchPage')
   for (const value of [null, [], { text: 4 }, { text: 'x'.repeat(201) },
@@ -168,7 +168,7 @@ it('rejects malformed full-search input without widening a restricted search', (
       { company: 'example.test' }, { folder: 'legacy' }, { people: [false] },
       { people: [{ name: 'Absent', email: null }] }, { date: { start: 20, end: 20 } }, { date: null },
       { date: { start: NaN, end: 10 } }, { offset: -1 }, { offset: 2.5 }].map(filter => ({ text: '', ...filter }))]) {
-    expect(call('search:page', value)).toEqual({ results: [], total: 0 })
+    expect(await call('search:page', value)).toEqual({ results: [], total: 0 })
   }
   expect(read).not.toHaveBeenCalled()
 })
@@ -189,18 +189,18 @@ it.each(['', 'cobalt'])('requires all picked people, agrees with the palette and
   add(4, [c], [first.id]); add(5, [a], [])
   const trashed = add(6, [a, b], [second.id]); store.trashMeeting(trashed.id)
   const request = { text, people: [a, b], companies: ['alpha.example', 'beta.example'], folders: [first.id, second.id] }
-  expect(call('search:page', request)).toMatchObject({ total: 1, results: [{ meetingId: both.id }] })
-  expect(call('search:page', { ...request, companies: ['alpha.example'] })).toMatchObject({ total: 1, results: [{ meetingId: both.id }] })
-  expect(call('search:page', { ...request, companies: ['gamma.example'] })).toEqual({ total: 0, results: [] })
-  expect(call('search:page', { ...request, folders: ['missing'] })).toEqual({ total: 0, results: [] })
-  expect(call('search:page', { text, people: [a, b] })).toEqual({ total: 1, results: await call('search:query', text, undefined, [a, b]) })
-  expect(call('search:page', { ...request, people: [] })).toMatchObject({ total: 3, results: [both, two, one].map(m => ({ meetingId: m.id })) })
-  expect(call('search:page', { ...request, people: [], companies: ['alpha.example'] })).toMatchObject({ total: 2, results: [both, one].map(m => ({ meetingId: m.id })) })
+  expect(await call('search:page', request)).toMatchObject({ total: 1, results: [{ meetingId: both.id }] })
+  expect(await call('search:page', { ...request, companies: ['alpha.example'] })).toMatchObject({ total: 1, results: [{ meetingId: both.id }] })
+  expect(await call('search:page', { ...request, companies: ['gamma.example'] })).toEqual({ total: 0, results: [] })
+  expect(await call('search:page', { ...request, folders: ['missing'] })).toEqual({ total: 0, results: [] })
+  expect(await call('search:page', { text, people: [a, b] })).toEqual({ total: 1, results: await call('search:query', text, undefined, [a, b]) })
+  expect(await call('search:page', { ...request, people: [] })).toMatchObject({ total: 3, results: [both, two, one].map(m => ({ meetingId: m.id })) })
+  expect(await call('search:page', { ...request, people: [], companies: ['alpha.example'] })).toMatchObject({ total: 2, results: [both, one].map(m => ({ meetingId: m.id })) })
   // The empty-query fast path also unions folders without counting a meeting twice.
-  expect(call('search:page', { text: '', folders: [first.id, second.id] })).toMatchObject({ total: 4 })
+  expect(await call('search:page', { text: '', folders: [first.id, second.id] })).toMatchObject({ total: 4 })
 })
 
-it('counts meetings for people at personal mail providers without offering those domains as companies', () => {
+it('counts meetings for people at personal mail providers without offering those domains as companies', async () => {
   const guest = { name: 'Guest One', email: 'one@GmAiL.com' }
   const other = { name: 'Guest Two', email: 'two@Mail.Yahoo.Co.Uk' }
   const work = { name: 'Guest Three', email: 'three@studio.example' }
@@ -209,10 +209,10 @@ it('counts meetings for people at personal mail providers without offering those
   expect(call('search:companies')).toEqual([{ domain: 'studio.example', count: 2 }])
   const person = { ...guest, email: 'one@gmail.com' }
   expect(call('search:people-with-counts')).toContainEqual({ ...person, count: 3 })
-  expect(call('search:page', { text: '', people: [person] })).toMatchObject({ total: 3 })
-  expect(call('search:page', { text: '', companies: ['studio.example'] })).toMatchObject({ total: 2 })
+  expect(await call('search:page', { text: '', people: [person] })).toMatchObject({ total: 3 })
+  expect(await call('search:page', { text: '', companies: ['studio.example'] })).toMatchObject({ total: 2 })
   for (const domain of ['gmail.com', 'mail.yahoo.co.uk']) {
-    expect(call('search:page', { text: '', companies: [domain] })).toEqual({ total: 0, results: [] })
+    expect(await call('search:page', { text: '', companies: [domain] })).toEqual({ total: 0, results: [] })
   }
 })
 

@@ -85,6 +85,10 @@ export interface CatalogEmbedding {
   document?: string
   /** the most characters of one text it reads, well inside its context */
   maxChars?: number
+  /** search by meaning: the least similarity that counts (cosine, this model's scale) */
+  floor?: number
+  /** search by meaning: how far below the best match still counts */
+  margin?: number
 }
 
 /** The model that tells speakers apart by voice after a meeting: one ONNX file, run by sherpa-onnx in a process of its own */

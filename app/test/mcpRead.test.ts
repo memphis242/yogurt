@@ -136,4 +136,27 @@ describe('live_transcript: what is being said in the meeting recording now', () 
     const { mcp } = live()
     expect(await call(mcp, 'live_transcript')).toMatchObject({ isError: false })
   })
+  it('search_by_meaning gives meetings by meaning with where each was found, scoped to a folder, and says when the model is not in', async () => {
+    let asked: unknown[] = []
+    const chunk = (meetingId: string, kind: 'transcript' | 'summary', text: string) => ({ id: 1, meetingId, startMs: 65_000, endMs: 68_000, text, speakers: [], kind })
+    const { mcp, store, older, newer } = setup({ app: { meaning: async (q, within, limit) => {
+      asked = [q, within && [...within], limit]
+      return [{ meetingId: older.id, score: 0.81234, chunk: chunk(older.id, 'transcript', 'Travel spend is down a little.') },
+        { meetingId: newer.id, score: 0.7, chunk: chunk(newer.id, 'summary', 'Summary:\n## Launch\n- Ship in May.') }].slice(0, limit)
+    } } })
+    expect(await json(mcp, 'search_by_meaning', { query: 'trip costs' })).toEqual([
+      { meeting_id: older.id, link: expect.stringContaining(older.id), title: 'Budget review', start: '2026-11-01T17:00:00.000Z', found_in: 'transcript', at: expect.any(String), score: 0.812, passage: 'Travel spend is down a little.' },
+      { meeting_id: newer.id, link: expect.stringContaining(newer.id), title: 'Launch plan', start: '2026-11-02T16:00:00.000Z', found_in: 'summary', at: null, score: 0.7, passage: '## Launch\n- Ship in May.' },
+    ])
+    expect(asked).toEqual(['trip costs', undefined, 10])
+    const folder = store.createFolder('Finance', { color: 'teal', icon: 'folder' })
+    store.addToFolder(folder.id, older.id)
+    await json(mcp, 'search_by_meaning', { query: 'trip costs', folder: 'Finance', limit: 1 })
+    expect(asked).toEqual(['trip costs', [older.id], 1])
+    store.trashMeeting(newer.id)
+    expect((await json(mcp, 'search_by_meaning', { query: 'trip costs' })).map((r: { meeting_id: string }) => r.meeting_id)).toEqual([older.id])
+    expect((await call(mcp, 'search_by_meaning', {})).isError).toBe(true)
+    const off = setup({ app: { meaning: async () => 'unavailable' as const } })
+    expect(await call(off.mcp, 'search_by_meaning', { query: 'trip costs' })).toMatchObject({ isError: true, text: expect.stringContaining('still downloading') })
+  })
 })

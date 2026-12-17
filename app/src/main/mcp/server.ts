@@ -24,6 +24,8 @@ type Track = 'me' | 'them'
 export type SaveOutcome = 'saved' | 'busy' | 'too-long' | 'failed'
 /** what the app does for AI apps: the functions behind its own buttons (index.ts), so nothing is done twice over */
 export type McpApp = {
+  /** meetings by meaning (the embedding model's search, main/library/meaning.ts); unavailable before its model is in */
+  meaning?(query: string, within: Set<string> | undefined, limit: number): Promise<import('../library/meaning').MeaningHit[] | 'unavailable'>
   ask(question: string, chips: ContextChip[]): Promise<{ unavailable: 'model' | 'recording' } | { answer: string; sources: LibrarySource[]; stopped?: true }>
   comingUp(): Promise<{ status: CalendarStatus; events: CalEvent[] }>
   calendarDay(at: number): Promise<{ status: CalendarStatus; events: CalEvent[] }>
@@ -96,6 +98,8 @@ const readTools = (platform: string): Tool[] => [
     inputSchema: { type: 'object', properties: { since_ms: { type: 'number', description: 'next_since_ms from the last call: only lines that end after it' } } } },
   { name: 'search', description: 'Finds words across every meeting (titles, transcripts, notes): meeting id, the link that opens it in Yogurt, title, start and a snippet with the matched words in **bold**. Optional person keeps only meetings with them.',
     inputSchema: { type: 'object', properties: { query: { type: 'string' }, folder: inFolder, person, limit: { type: 'number', description: 'Most meetings to return (default 20, at most 100)' } }, required: ['query'] } },
+  { name: 'search_by_meaning', description: "Finds meetings by what they are about rather than their exact words: Yogurt's own embedding model, on this computer, compares the query with every meeting's transcript, the person's own notes and the summaries. For each meeting (best first): id, the link that opens it in Yogurt, title, start, where it was found (transcript, notes or summary), the moment for a transcript passage, how close it is (0 to 1) and the passage. Use it when the meetings may say it in other words; use search for exact names, numbers and terms.",
+    inputSchema: { type: 'object', properties: { query: { type: 'string' }, folder: inFolder, limit: { type: 'number', description: 'Most meetings to return (default 10, at most 50)' } }, required: ['query'] } },
   { name: 'ask', description: "Yogurt answers a question from the person's meetings itself, on this computer, with numbered sources ([1], [2]) naming the meeting (with the link that opens it in Yogurt) and the moment. Optional folder or meeting_ids limit what it reads. Slower than search (it writes an answer); use it for questions that need meetings read and put together.",
     inputSchema: { type: 'object', properties: { question: { type: 'string' }, folder: { type: 'string', description: 'Only meetings in this folder' }, meeting_ids: { type: 'array', items: { type: 'string' }, description: 'Only these meetings (at most 40)' } }, required: ['question'] } },
   { name: 'list_people', description: "The people in the person's meetings: name and email (null when the calendar gave none). Pass one as person to list_meetings or search.",
@@ -246,6 +250,22 @@ export function createMcp(d: McpDeps): Mcp {
       return JSON.stringify(searchIn(q, limit, folderOf(a.folder)?.id, personOf(a.person)).slice(0, limit).flatMap((h) => {
         const m = d.store.meeting(h.meetingId)
         return m ? [{ meeting_id: m.id, link: meetingLink(m.id), title: m.title, start: iso(m.startedAt), snippet: h.parts.map((p) => (p.hit ? `**${p.text}**` : p.text)).join('') || h.snippet }] : []
+      }), null, 2)
+    },
+    async search_by_meaning(a) {
+      const q = str(a, 'query', { max: 1000, required: true })!
+      const limit = limitOf(a.limit, 10, 50)
+      const f = folderOf(a.folder)
+      const within = f ? new Set(d.store.folderMeetingIds(f.id)) : undefined
+      const got = d.app.meaning ? await d.app.meaning(q, within, limit) : 'unavailable'
+      if (got === 'unavailable') throw new Refusal("Yogurt's search model is still downloading, so it can't search by meaning yet. Use search instead, or try again later.")
+      const where = { transcript: 'transcript', mine: 'notes', summary: 'summary' } as const
+      return JSON.stringify(got.flatMap((h) => {
+        const m = d.store.meeting(h.meetingId)
+        if (!m || m.trashedAt != null) return []
+        const transcript = h.chunk.kind === 'transcript'
+        return [{ meeting_id: m.id, link: meetingLink(m.id), title: m.title, start: iso(m.startedAt), found_in: where[h.chunk.kind], at: transcript ? clock(h.chunk.startMs) : null,
+          score: Math.round(h.score * 1000) / 1000, passage: (transcript ? h.chunk.text : h.chunk.text.replace(/^[^\n]*\n/, '')).slice(0, 1200) }]
       }), null, 2)
     },
     async ask(a) {

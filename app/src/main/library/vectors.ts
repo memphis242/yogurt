@@ -51,6 +51,11 @@ export class VectorIndex {
 
   /** the k chunks closest to q, closest first; within: only those meetings */
   top(q: Float32Array, k: number, within?: Set<string>): number[] {
+    return this.scored(q, k, within).map((b) => b.id)
+  }
+
+  /** the k chunks closest to q with how close (the dot product of unit vectors: cosine similarity), closest first */
+  scored(q: Float32Array, k: number, within?: Set<string>): Array<{ id: number; s: number }> {
     const best: Array<{ id: number; s: number }> = []
     for (const [meetingId, p] of this.meetings) {
       if (within && !within.has(meetingId)) continue
@@ -68,7 +73,7 @@ export class VectorIndex {
         }
       }
     }
-    return best.sort((a, b) => b.s - a.s).map((b) => b.id)
+    return best.sort((a, b) => b.s - a.s)
   }
 }
 

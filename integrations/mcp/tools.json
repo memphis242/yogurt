@@ -152,6 +152,34 @@
       }
     },
     {
+      "name": "search_by_meaning",
+      "description": "Finds meetings by what they are about rather than their exact words: Yogurt's own embedding model, on this computer, compares the query with every meeting's transcript, the person's own notes and the summaries. For each meeting (best first): id, the link that opens it in Yogurt, title, start, where it was found (transcript, notes or summary), the moment for a transcript passage, how close it is (0 to 1) and the passage. Use it when the meetings may say it in other words; use search for exact names, numbers and terms.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string"
+          },
+          "folder": {
+            "type": "string",
+            "description": "Only meetings in this folder: its id or name, from list_folders"
+          },
+          "limit": {
+            "type": "number",
+            "description": "Most meetings to return (default 10, at most 50)"
+          }
+        },
+        "required": [
+          "query"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
       "name": "ask",
       "description": "Yogurt answers a question from the person's meetings itself, on this computer, with numbered sources ([1], [2]) naming the meeting (with the link that opens it in Yogurt) and the moment. Optional folder or meeting_ids limit what it reads. Slower than search (it writes an answer); use it for questions that need meetings read and put together.",
       "inputSchema": {

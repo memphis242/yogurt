@@ -122,6 +122,7 @@ import type { ContextChip } from '../shared/askContext'
 import { Library } from './library/store'
 import { createEmbedder } from './library/embedder'
 import { GEMMA_FORMAT } from './library/vectors'
+import { createMeaningSearch, MEANING_FLOOR, MEANING_MARGIN } from './library/meaning'
 import type { CatalogEmbedding } from '@yogurt/picker'
 import { createIndexer } from './library/indexer'
 import { betaOn } from '../shared/beta'
@@ -1113,6 +1114,8 @@ app.whenReady().then(() => {
   // chat across meetings: every finished meeting chunked and embedded in the background, last in the queue
   const library = new Library(store.db)
   const indexer = createIndexer({ store, library, embedder, queue })
+  // search by meaning for ⌘K, the search page and AI apps: the search engine answers at once, whatever the notes model is doing
+  const meaning = createMeaningSearch({ embedder, indexer, library, options: { floor: e.floor ?? MEANING_FLOOR, margin: e.margin ?? MEANING_MARGIN } })
   indexerRef = indexer
   // found on disk at every launch: the catch-up's pass covers that (one pass over the library, not two)
   let launchIndexed = false
@@ -1483,6 +1486,7 @@ app.whenReady().then(() => {
   // AI apps change things only through the functions behind the app's own buttons
   const noteSaved = (id: string, r: ReturnType<typeof notes.replace>) => { if (r === 'saved') win?.webContents.send('meetings:changed'); return r }
   const meetingActions: McpApp = {
+    meaning: async (query, within, limit) => (embedder.ready() ? meaning(query, { within, limit }) : 'unavailable'),
     ask: (question, chips) => conversations.askOnce(question, chips),
     comingUp: () => calendarComingUp(),
     calendarDay: (at) => calendarDay(at),
@@ -1903,7 +1907,7 @@ app.whenReady().then(() => {
     }
     return was
   })
-  hookSearch(store, searchThread(join(userDataDir(), 'yogurt.db')))
+  hookSearch(store, searchThread(join(userDataDir(), 'yogurt.db')), meaning)
   // the window's own moves (home, a note from the list): remembered here so a reload stays where it was
   ipcMain.on('nav:go', (_e, r: unknown) => {
     if (!isAppRoute(r)) return
