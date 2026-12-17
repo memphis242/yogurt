@@ -1544,7 +1544,10 @@ app.whenReady().then(() => {
   ipcMain.handle('notes:get', (_e, id: unknown) => (isId(id) ? notes.view(id) : undefined))
   const saveEdit = (id: unknown, side: unknown, md: unknown, revision: unknown): NoteSaveResult => {
     if (!isId(id) || typeof md !== 'string' || !Number.isSafeInteger(revision) || Number(revision) < 1 || (side !== 'mine' && side !== 'enhanced')) return { revision: Number(revision) || 0, status: 'failed', retained: false }
-    return side === 'mine' ? notes.setMine(id, md, Number(revision)) : notes.setEnhanced(id, md, Number(revision))
+    const saved = side === 'mine' ? notes.setMine(id, md, Number(revision)) : notes.setEnhanced(id, md, Number(revision))
+    // notes typed or a summary edited are searched by meaning too: the meeting is looked at again (last in the queue)
+    if (saved.status !== 'failed') void indexer.changed(id)
+    return saved
   }
   ipcMain.handle('notes:set-mine', (_e, id: unknown, md: unknown, revision: unknown) => saveEdit(id, 'mine', md, revision))
   ipcMain.handle('notes:set-enhanced', (_e, id: unknown, md: unknown, revision: unknown) => saveEdit(id, 'enhanced', md, revision))

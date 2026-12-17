@@ -67,7 +67,10 @@ describe('finding what was said across meetings', () => {
   })
   it('dates and people narrow the meetings first', async () => {
     const t = await rig()
-    expect((await t.r('what did we talk about yesterday?')).items.map((i) => i.meetingId)).toEqual([t.pricing.id])
+    const yesterday = await t.r('what did we talk about yesterday?')
+    expect([...new Set(yesterday.items.map((i) => i.meetingId))]).toEqual([t.pricing.id])
+    // its summary is searched too, and cited as the meeting's notes (no time in the recording)
+    expect(yesterday.items).toContainEqual(expect.objectContaining({ meetingId: t.pricing.id, atMs: null, text: expect.stringContaining('Summary:\n## Pricing') }))
     expect(new Set((await t.r('what did Ann say?')).items.map((i) => i.meetingId))).toEqual(new Set([t.hiring.id]))
     // nothing on that day: nothing found, rather than something from another day
     expect((await t.r('what happened on Sunday?')).items).toEqual([])

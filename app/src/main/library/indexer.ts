@@ -3,7 +3,7 @@ import type { Store } from '../store'
 import type { Queue } from '../notes/queue'
 import type { Library, LibraryChunk, LibraryCursor } from './store'
 import type { Embedder } from './embedder'
-import { chunkTranscript } from './chunks'
+import { chunkNotes, chunkTranscript } from './chunks'
 import { VectorIndex } from './vectors'
 
 /** chunks embedded per request: a stop waits for one batch at most (well under a second) */
@@ -26,7 +26,7 @@ const SLICE_MS = 10
  * import and when the embedding model lands (schedule), a few meetings at a time, giving the thread back in between.
  * One job at most waits or runs: what is asked for meanwhile joins it.
  */
-export function createIndexer(o: { store: Pick<Store, 'meeting' | 'segments'>; library: Library; embedder: Embedder; queue: Pick<Queue, 'enqueue'>
+export function createIndexer(o: { store: Pick<Store, 'meeting' | 'segments' | 'notes'>; library: Library; embedder: Embedder; queue: Pick<Queue, 'enqueue'>
   /** how the thread is given back between slices (tests count them) */
   pause?: () => Promise<unknown> }) {
   const index = new VectorIndex()
@@ -53,7 +53,10 @@ export function createIndexer(o: { store: Pick<Store, 'meeting' | 'segments'>; l
   const chunk = (meetingId: string, signature: string, lines?: string) => {
     const m = o.store.meeting(meetingId)
     if (!m) return
-    const chunks = chunkTranscript(o.store.segments(meetingId))
+    const transcript = chunkTranscript(o.store.segments(meetingId))
+    const notes = o.store.notes(meetingId)
+    // the person's notes and the summary are searched by meaning too
+    const chunks = [...transcript, ...chunkNotes(notes.mine, 'mine'), ...chunkNotes(notes.enhanced ?? '', 'summary')]
     const spoke = chunks.flatMap((c) => c.speakers).filter((s) => s !== 'You' && s !== 'Them')
     const people = [...new Set([...m.attendees.map((a) => a.name.trim()).filter(Boolean), ...spoke])]
     o.library.setChunks(meetingId, signature, people, chunks, lines)

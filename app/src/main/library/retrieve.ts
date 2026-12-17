@@ -106,6 +106,8 @@ export async function retrieve(d: Deps, question: string, o: { now: number; scop
   const spelled = (meetingId: string, text: string) => { const m = d.store.meeting(meetingId); return m ? respell(text, meetingWords(m)) : text }
   const chunkItem = (c: typeof ranked[number]): Item => {
     const m = byId.get(c.meetingId)!
+    // a piece of the notes or the summary has no place in the recording: it is cited as the meeting's notes
+    if (c.kind !== 'transcript') return { meetingId: c.meetingId, title: m.title, startedAt: m.startedAt, atMs: null, text: spelled(c.meetingId, c.text) }
     // the line its words were found on, else where it starts
     return { meetingId: c.meetingId, title: m.title, startedAt: m.startedAt, atMs: lineAt.get(c.id) ?? c.startMs, text: spelled(c.meetingId, c.text), transcriptRange: { startMs: c.startMs, endMs: c.endMs } }
   }

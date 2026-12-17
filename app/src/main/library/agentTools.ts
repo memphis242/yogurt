@@ -217,11 +217,13 @@ function tools(d: Deps, o: SearchContext, search: Reads | AskThread) {
       const chunks = d.library.chunks(fuse([words, near])).slice(0, 12)
       const items = chunks.filter(c => within.has(c.meetingId)).flatMap((c): Item[] => {
         const m = within.get(c.meetingId)!
+        // a piece of the notes or the summary: no lines, no time; asked about a speaker's words, it says nothing
+        if (c.kind !== 'transcript') return speakers.length ? [] : [{ meetingId: m.id, title: m.title, startedAt: m.startedAt, atMs: null, text: c.text }]
         const lines = speakers.length ? d.store.segments(m.id).filter(s => s.startMs >= c.startMs && s.startMs < c.endMs && s.speaker !== null && speakers.includes(s.speaker)) : []
         if (speakers.length && !lines.length) return []
         return [{ meetingId: m.id, title: m.title, startedAt: m.startedAt, atMs: lines[0]?.startMs ?? c.startMs, text: speakers.length ? lines.map(s => `${s.speaker}: ${s.text}`).join('\n') : c.text, transcriptRange: { startMs: c.startMs, endMs: c.endMs } }]
       })
-      return { items, step: { kind: 'meaning', query, count: new Set(items.map(c => c.meetingId)).size }, note: 'At most 12 transcript snippets are included.' }
+      return { items, step: { kind: 'meaning', query, count: new Set(items.map(c => c.meetingId)).size }, note: 'At most 12 snippets of transcripts, notes and summaries are included.' }
     },
   }
 }

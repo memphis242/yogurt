@@ -2,7 +2,7 @@ import { attachContext, chipScope, contextKey, type ContextChip, type ContextTar
 import { peopleDirectory, resolvePeople } from '../people'
 import type { DatabaseSync, StatementSync } from 'node:sqlite'
 import { createHash, randomUUID } from 'node:crypto'
-import type { Chunk } from './chunks'
+import type { Chunk, ChunkKind } from './chunks'
 import type { AgentStep } from '../../shared/askAgent'
 import type { LibrarySource } from '../../shared/types'
 
@@ -15,6 +15,7 @@ type Row = Record<string, unknown>
  *   lines clears it), so checking a meeting reads no line until one did; embedded names the model that has read every
  *   chunk of it (new chunks clear it);
  * - library_chunks: the chunks, and each one's vector once the embedding model has read it (vector_model says which);
+ *   kind says what a chunk is from: the transcript, the person's own notes or the summary (notes chunks have no time);
  * - conversations, conversation_turns: the saved chats. Not tied to a meeting, so backup.ts carries them on their own.
  */
 export function libraryTables(db: DatabaseSync) {
@@ -53,7 +54,8 @@ export function libraryTables(db: DatabaseSync) {
   if (!cols.includes('current_key')) db.exec("UPDATE conversations SET current_key = '[]' WHERE id = (SELECT id FROM conversations ORDER BY updated_at DESC, rowid DESC LIMIT 1)")
   if (!(db.prepare('PRAGMA table_info(chat_turns)').all() as Row[]).some(r => r.name === 'unified')) db.exec('ALTER TABLE chat_turns ADD COLUMN unified INTEGER NOT NULL DEFAULT 0')
   const sources = (db.prepare('PRAGMA table_info(library_sources)').all() as Row[]).map(r => r.name)
-  for (const name of ['lines', 'embedded']) if (!sources.includes(name)) db.exec(`ALTER TABLE library_sources ADD COLUMN ${name} TEXT`)
+  for (const name of ['lines', 'embedded', 'titled']) if (!sources.includes(name)) db.exec(`ALTER TABLE library_sources ADD COLUMN ${name} TEXT`)
+  if (!(db.prepare('PRAGMA table_info(library_chunks)').all() as Row[]).some(r => r.name === 'kind')) db.exec("ALTER TABLE library_chunks ADD COLUMN kind TEXT NOT NULL DEFAULT 'transcript'")
   // Triggers, not the code that writes lines and chunks, keep the two columns honest: every way of writing counts (a
   // backup coming in, an older version of the app on the same database). A row that arrives whole is checked before it
   // is trusted, so lines and embedded are only ever set by an update.
@@ -99,11 +101,11 @@ export function migrateMeetingChats(db: DatabaseSync) {
 
 /** where a page of the library ended: the next one starts after it */
 export type LibraryCursor = { startedAt: number; row: number }
-export type LibraryChunk = { id: number; meetingId: string; startMs: number; endMs: number; text: string; speakers: string[] }
+export type LibraryChunk = { id: number; meetingId: string; startMs: number; endMs: number; text: string; speakers: string[]; kind: ChunkKind }
 export type ConversationRow = { id: string; title: string; createdAt: number; updatedAt: number; chips: ContextChip[]; draft: string; draftChips: ContextChip[]; firstChips: ContextChip[] | null }
 export type TurnRow = { id: number; question: string; answer: string; stopped: boolean; waitingModel: boolean; sources: LibrarySource[]; steps?: AgentStep[]; askBeta?: boolean; scope?: ContextTarget[] }
 
-const toChunk = (r: Row): LibraryChunk => ({ id: Number(r.id), meetingId: String(r.meeting_id), startMs: Number(r.start_ms), endMs: Number(r.end_ms), text: String(r.text), speakers: JSON.parse(String(r.speakers)) })
+const toChunk = (r: Row): LibraryChunk => ({ id: Number(r.id), meetingId: String(r.meeting_id), startMs: Number(r.start_ms), endMs: Number(r.end_ms), text: String(r.text), speakers: JSON.parse(String(r.speakers)), kind: r.kind === 'mine' || r.kind === 'summary' ? r.kind : 'transcript' })
 const toConversation = (r: Row): ConversationRow => ({ id: String(r.id), title: String(r.title), createdAt: Number(r.created_at), updatedAt: Number(r.updated_at), chips: JSON.parse(String(r.chips)), draft: String(r.draft), draftChips: JSON.parse(String(r.draft_chips)), firstChips: r.first_chips == null ? null : JSON.parse(String(r.first_chips)) })
 const asVector = (b: unknown) => { const u = b as Uint8Array; return new Float32Array(u.buffer.slice(u.byteOffset, u.byteOffset + u.byteLength)) }
 
@@ -138,7 +140,9 @@ export class Library {
       FROM meetings m LEFT JOIN library_sources ls ON ls.meeting_id = m.id
       WHERE m.id = ? AND m.state IN ('done', 'stopped') AND m.trashed_at IS NULL`).get(meetingId) as Row | undefined
     if (!r) return undefined
-    const rest = `${r.title}:${JSON.stringify(resolvePeople(this.db, JSON.parse(String(r.attendees))))}`
+    // with notes or a summary, what they say too (a meeting with neither signs as it always did)
+    const notes = this.notesSign(meetingId)
+    const rest = `${r.title}:${JSON.stringify(resolvePeople(this.db, JSON.parse(String(r.attendees))))}${notes ? `:${notes}` : ''}`
     const sign = (lines: string) => createHash('sha1').update(`${lines}:${rest}`).digest('hex')
     if (r.lines != null) {
       const signature = sign(String(r.lines))
@@ -150,6 +154,13 @@ export class Library {
     this.each('UPDATE library_sources SET lines = ? WHERE meeting_id = ?').run(lines, meetingId)
     return undefined
   }
+  /** what a meeting's notes chunks depend on: its own notes and its summary (one row, read whole); '' when it has neither */
+  private notesSign(meetingId: string): string {
+    const n = this.each('SELECT mine, enhanced FROM notes WHERE meeting_id = ?').get(meetingId) as Row | undefined
+    if (!n || !String(n.mine).trim() && !String(n.enhanced ?? '').trim()) return ''
+    return createHash('sha1').update(`${String(n.mine)}\u0000${String(n.enhanced ?? '')}`).digest('hex')
+  }
+
   /** the meeting is not finished yet (being recorded, or a note for one to come): search reads it as it is, without a signature */
   unfinished(meetingId: string): boolean {
     return !!this.each("SELECT 1 FROM meetings WHERE id = ? AND state NOT IN ('done', 'stopped')").get(meetingId)
@@ -180,14 +191,27 @@ export class Library {
    * when the chunks are made from the lines as they are now; without it they are counted at the next check.
    */
   setChunks(meetingId: string, signature: string, people: string[], chunks: Chunk[], lines?: string) {
-    const ins = this.db.prepare('INSERT INTO library_chunks (meeting_id, start_ms, end_ms, text, speakers) VALUES (?, ?, ?, ?, ?)')
+    const ins = this.db.prepare('INSERT INTO library_chunks (meeting_id, start_ms, end_ms, text, speakers, kind, vector, vector_model) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+    const title = String((this.db.prepare('SELECT title FROM meetings WHERE id = ?').get(meetingId) as Row | undefined)?.title ?? '')
     this.db.exec('BEGIN')
     try {
+      // A chunk whose words, kind and meeting title are as before keeps its vector: an edited paragraph of the notes,
+      // or a meeting renamed back, is read again on its own, not the whole meeting
+      const had = this.db.prepare('SELECT titled FROM library_sources WHERE meeting_id = ?').get(meetingId) as Row | undefined
+      const kept = new Map<string, { vector: unknown; model: unknown }>()
+      if (had && had.titled === title) {
+        for (const r of this.db.prepare('SELECT kind, text, vector, vector_model FROM library_chunks WHERE meeting_id = ? AND vector IS NOT NULL').all(meetingId) as Row[])
+          kept.set(`${String(r.kind)}\u0000${String(r.text)}`, { vector: r.vector, model: r.vector_model })
+      }
       this.db.prepare('DELETE FROM library_chunks WHERE meeting_id = ?').run(meetingId)
-      for (const c of chunks) ins.run(meetingId, c.startMs, c.endMs, c.text, JSON.stringify(c.speakers))
+      for (const c of chunks) {
+        const kind = c.kind ?? 'transcript'
+        const k = kept.get(`${kind}\u0000${c.text}`)
+        ins.run(meetingId, c.startMs, c.endMs, c.text, JSON.stringify(c.speakers), kind, (k?.vector ?? null) as Uint8Array | null, (k?.model ?? null) as string | null)
+      }
       this.db.prepare('INSERT INTO library_sources (meeting_id, signature, people) VALUES (?, ?, ?) ON CONFLICT(meeting_id) DO UPDATE SET signature = excluded.signature, people = excluded.people')
         .run(meetingId, signature, JSON.stringify(people))
-      this.db.prepare('UPDATE library_sources SET lines = ?, embedded = NULL WHERE meeting_id = ?').run(lines ?? null, meetingId)
+      this.db.prepare('UPDATE library_sources SET lines = ?, embedded = NULL, titled = ? WHERE meeting_id = ?').run(lines ?? null, title, meetingId)
       this.db.exec('COMMIT')
     } catch (e) { this.db.exec('ROLLBACK'); throw e }
   }
@@ -195,7 +219,7 @@ export class Library {
 
   /** a meeting's chunks this model has not read yet, in order; none of a meeting in the Trash */
   unembedded(meetingId: string, model: string): Array<LibraryChunk & { title: string }> {
-    return (this.db.prepare(`SELECT c.id, c.meeting_id, c.start_ms, c.end_ms, c.text, c.speakers, m.title AS title FROM library_chunks c JOIN meetings m ON m.id = c.meeting_id
+    return (this.db.prepare(`SELECT c.id, c.meeting_id, c.start_ms, c.end_ms, c.text, c.speakers, c.kind, m.title AS title FROM library_chunks c JOIN meetings m ON m.id = c.meeting_id
       WHERE c.meeting_id = ? AND (c.vector IS NULL OR c.vector_model IS NOT ?) AND m.trashed_at IS NULL ORDER BY c.start_ms`).all(meetingId, model) as Row[])
       .map((r) => ({ ...toChunk(r), title: String(r.title) }))
   }
@@ -220,9 +244,9 @@ export class Library {
     const get = this.db.prepare('SELECT * FROM library_chunks WHERE id = ?')
     return ids.flatMap((id) => { const r = get.get(id) as Row | undefined; return r ? [toChunk(r)] : [] })
   }
-  /** a meeting's chunks in order */
+  /** a meeting's transcript chunks in order */
   chunksOf(meetingId: string): LibraryChunk[] {
-    return (this.db.prepare('SELECT * FROM library_chunks WHERE meeting_id = ? ORDER BY start_ms').all(meetingId) as Row[]).map(toChunk)
+    return (this.db.prepare("SELECT * FROM library_chunks WHERE meeting_id = ? AND kind = 'transcript' ORDER BY start_ms").all(meetingId) as Row[]).map(toChunk)
   }
 
   /**
@@ -235,7 +259,7 @@ export class Library {
     const within = meetingIds ? ` AND s.meeting_id IN (${meetingIds.map(() => '?').join(', ')})` : ''
     // Limit ranked lines before dropping unindexed lines or repeated chunks.
     const segs = this.db.prepare(`SELECT s.start_ms, (SELECT id FROM library_chunks
-      WHERE meeting_id = s.meeting_id AND start_ms <= s.start_ms ORDER BY start_ms DESC LIMIT 1) AS chunk
+      WHERE meeting_id = s.meeting_id AND kind = 'transcript' AND start_ms <= s.start_ms ORDER BY start_ms DESC LIMIT 1) AS chunk
       FROM segments_fts JOIN segments s ON s.id = segments_fts.rowid
       WHERE segments_fts MATCH ? AND s.hidden = 0${within} ORDER BY segments_fts.rank LIMIT ?`).all(match, ...(meetingIds ?? []), limit) as Row[]
     const out = new Set<number>()
