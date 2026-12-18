@@ -1332,5 +1332,18 @@
   "Switching downloads {name} ({size}) to this PC.": "Overschakelen downloadt {name} ({size}) naar deze pc.",
   "Summary instructions": "Instructies voor samenvattingen",
   "Used for every summary. A note you add when regenerating one takes precedence.": "Gebruikt voor elke samenvatting. Een notitie die je toevoegt bij het opnieuw maken van een samenvatting gaat voor.",
-  "For example: Focus on decisions, risks and open questions. Keep it short.": "Bijvoorbeeld: Focus op besluiten, risico's en open vragen. Houd het kort."
+  "For example: Focus on decisions, risks and open questions. Keep it short.": "Bijvoorbeeld: Focus op besluiten, risico's en open vragen. Houd het kort.",
+  "Read meetings in while recording": "Vergaderingen al tijdens de opname inlezen",
+  "The summary starts seconds after a call instead of a minute. The notes model and transcription then need memory at the same time.": "De samenvatting begint seconden na het gesprek in plaats van na een minuut. Het notitiemodel en de transcriptie hebben dan tegelijk geheugen nodig.",
+  "Automatic": "Automatisch",
+  "Wait for speaker names": "Wachten op namen van sprekers",
+  "How long a summary waits for voices to be told apart. Names that come later still appear in the transcript.": "Hoe lang een samenvatting wacht tot de stemmen uit elkaar zijn gehaald. Namen die later komen, verschijnen nog steeds in het transcript.",
+  "2 minutes": "2 minuten",
+  "30 seconds": "30 seconden",
+  "Don’t wait": "Niet wachten",
+  "Keep the notes model loaded": "Notitiemodel geladen houden",
+  "The next summary or answer starts without loading the model again. It keeps its memory meanwhile.": "De volgende samenvatting of het volgende antwoord begint zonder het model opnieuw te laden. Het houdt intussen zijn geheugen vast.",
+  "10 minutes": "10 minuten",
+  "1 hour": "1 uur",
+  "Until Yogurt quits": "Tot Yogurt stopt"
 }

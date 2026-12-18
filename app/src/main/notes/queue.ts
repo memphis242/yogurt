@@ -68,7 +68,8 @@ export function createQueue(o: {
   backlogMs?: () => number
   /** nothing to do for IDLE_UNLOAD_MS with nothing recording, or a recording started on a small Mac: the model can go */
   onIdle?: () => void | Promise<void>
-  idleMs?: number
+  /** how long it stays with nothing to do; Infinity: until quit. A function: Settings can change it while Yogurt runs */
+  idleMs?: number | (() => number)
   /** a notes model is on the Mac (first run: not until its download lands); nothing runs before */
   modelReady?: () => boolean
   /** someone is dictating: model work waits, so the dictation reads at once (and on a small Mac has the memory) */
@@ -156,7 +157,10 @@ export function createQueue(o: {
   // while a meeting records the model stays (a bigger Mac reads ahead with it); stopping arms this again
   const armIdle = () => {
     if (!o.onIdle || idleTimer || o.recording()) return
-    idleTimer = setTimeout(() => { idleTimer = undefined; if (!running && !waiting.length && !o.recording()) void release() }, o.idleMs ?? IDLE_UNLOAD_MS)
+    const ms = typeof o.idleMs === 'function' ? o.idleMs() : o.idleMs ?? IDLE_UNLOAD_MS
+    // kept until quit (a setTimeout of Infinity would fire at once)
+    if (!Number.isFinite(ms)) return
+    idleTimer = setTimeout(() => { idleTimer = undefined; if (!running && !waiting.length && !o.recording()) void release() }, ms)
   }
   const disarmIdle = () => { if (idleTimer) { clearTimeout(idleTimer); idleTimer = undefined } }
 

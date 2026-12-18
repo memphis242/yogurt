@@ -1254,5 +1254,18 @@
   "Switching downloads {name} ({size}) to this PC.": "Menukar akan memuat turun {name} ({size}) ke PC ini.",
   "Summary instructions": "Arahan ringkasan",
   "Used for every summary. A note you add when regenerating one takes precedence.": "Digunakan untuk setiap ringkasan. Nota yang anda tambah semasa menjana semula ringkasan diutamakan.",
-  "For example: Focus on decisions, risks and open questions. Keep it short.": "Contohnya: Fokus pada keputusan, risiko dan soalan terbuka. Pastikan ringkas."
+  "For example: Focus on decisions, risks and open questions. Keep it short.": "Contohnya: Fokus pada keputusan, risiko dan soalan terbuka. Pastikan ringkas.",
+  "Read meetings in while recording": "Baca mesyuarat semasa merakam",
+  "The summary starts seconds after a call instead of a minute. The notes model and transcription then need memory at the same time.": "Ringkasan bermula beberapa saat selepas panggilan dan bukannya seminit. Model nota dan transkripsi kemudian memerlukan memori pada masa yang sama.",
+  "Automatic": "Automatik",
+  "Wait for speaker names": "Tunggu nama penutur",
+  "How long a summary waits for voices to be told apart. Names that come later still appear in the transcript.": "Berapa lama ringkasan menunggu suara dibezakan. Nama yang tiba kemudian masih dipaparkan dalam transkrip.",
+  "2 minutes": "2 minit",
+  "30 seconds": "30 saat",
+  "Don’t wait": "Jangan tunggu",
+  "Keep the notes model loaded": "Kekalkan model nota dimuatkan",
+  "The next summary or answer starts without loading the model again. It keeps its memory meanwhile.": "Ringkasan atau jawapan seterusnya bermula tanpa memuatkan semula model. Sementara itu ia mengekalkan memorinya.",
+  "10 minutes": "10 minit",
+  "1 hour": "1 jam",
+  "Until Yogurt quits": "Sehingga Yogurt ditutup"
 }

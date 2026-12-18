@@ -1335,5 +1335,18 @@
   "Switching downloads {name} ({size}) to this PC.": "Με την εναλλαγή γίνεται λήψη του {name} ({size}) σε αυτόν τον υπολογιστή.",
   "Summary instructions": "Οδηγίες για τις περιλήψεις",
   "Used for every summary. A note you add when regenerating one takes precedence.": "Χρησιμοποιούνται σε κάθε περίληψη. Μια σημείωση που προσθέτετε όταν δημιουργείτε ξανά μια περίληψη έχει προτεραιότητα.",
-  "For example: Focus on decisions, risks and open questions. Keep it short.": "Για παράδειγμα: Εστίασε σε αποφάσεις, κινδύνους και ανοιχτά ερωτήματα. Κράτησέ τη σύντομη."
+  "For example: Focus on decisions, risks and open questions. Keep it short.": "Για παράδειγμα: Εστίασε σε αποφάσεις, κινδύνους και ανοιχτά ερωτήματα. Κράτησέ τη σύντομη.",
+  "Read meetings in while recording": "Ανάγνωση συσκέψεων κατά την εγγραφή",
+  "The summary starts seconds after a call instead of a minute. The notes model and transcription then need memory at the same time.": "Η σύνοψη ξεκινά δευτερόλεπτα μετά την κλήση αντί για ένα λεπτό. Το μοντέλο σημειώσεων και η μεταγραφή χρειάζονται τότε μνήμη ταυτόχρονα.",
+  "Automatic": "Αυτόματα",
+  "Wait for speaker names": "Αναμονή για ονόματα ομιλητών",
+  "How long a summary waits for voices to be told apart. Names that come later still appear in the transcript.": "Πόσο περιμένει μια σύνοψη να ξεχωρίσουν οι φωνές. Ονόματα που έρχονται αργότερα εμφανίζονται κανονικά στη μεταγραφή.",
+  "2 minutes": "2 λεπτά",
+  "30 seconds": "30 δευτερόλεπτα",
+  "Don’t wait": "Χωρίς αναμονή",
+  "Keep the notes model loaded": "Διατήρηση του μοντέλου σημειώσεων φορτωμένου",
+  "The next summary or answer starts without loading the model again. It keeps its memory meanwhile.": "Η επόμενη σύνοψη ή απάντηση ξεκινά χωρίς νέα φόρτωση του μοντέλου. Ως τότε κρατά τη μνήμη του.",
+  "10 minutes": "10 λεπτά",
+  "1 hour": "1 ώρα",
+  "Until Yogurt quits": "Μέχρι να κλείσει το Yogurt"
 }

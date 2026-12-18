@@ -1284,5 +1284,18 @@
   "Switching downloads {name} ({size}) to this PC.": "Geçiş, {name} ({size}) modelini bu bilgisayara indirir.",
   "Summary instructions": "Özet talimatları",
   "Used for every summary. A note you add when regenerating one takes precedence.": "Her özette kullanılır. Bir özeti yeniden oluştururken eklediğiniz not önceliklidir.",
-  "For example: Focus on decisions, risks and open questions. Keep it short.": "Örneğin: Kararlara, risklere ve açık sorulara odaklan. Kısa tut."
+  "For example: Focus on decisions, risks and open questions. Keep it short.": "Örneğin: Kararlara, risklere ve açık sorulara odaklan. Kısa tut.",
+  "Read meetings in while recording": "Toplantıları kayıt sırasında oku",
+  "The summary starts seconds after a call instead of a minute. The notes model and transcription then need memory at the same time.": "Özet, aramadan bir dakika değil birkaç saniye sonra başlar. Not modeli ve döküm o sırada aynı anda bellek kullanır.",
+  "Automatic": "Otomatik",
+  "Wait for speaker names": "Konuşmacı adlarını bekle",
+  "How long a summary waits for voices to be told apart. Names that come later still appear in the transcript.": "Bir özetin seslerin ayrılmasını ne kadar beklediği. Sonradan gelen adlar dökümde yine görünür.",
+  "2 minutes": "2 dakika",
+  "30 seconds": "30 saniye",
+  "Don’t wait": "Bekleme",
+  "Keep the notes model loaded": "Not modelini yüklü tut",
+  "The next summary or answer starts without loading the model again. It keeps its memory meanwhile.": "Sonraki özet veya yanıt modeli yeniden yüklemeden başlar. Bu sırada belleğini tutar.",
+  "10 minutes": "10 dakika",
+  "1 hour": "1 saat",
+  "Until Yogurt quits": "Yogurt kapanana kadar"
 }

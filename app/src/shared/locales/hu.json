@@ -1284,5 +1284,18 @@
   "Switching downloads {name} ({size}) to this PC.": "Váltáskor a(z) {name} ({size}) letöltődik erre a gépre.",
   "Summary instructions": "Összefoglaló-utasítások",
   "Used for every summary. A note you add when regenerating one takes precedence.": "Minden összefoglalóhoz használja. Az összefoglaló újragenerálásakor megadott megjegyzés elsőbbséget élvez.",
-  "For example: Focus on decisions, risks and open questions. Keep it short.": "Például: Koncentrálj a döntésekre, kockázatokra és nyitott kérdésekre. Legyen rövid."
+  "For example: Focus on decisions, risks and open questions. Keep it short.": "Például: Koncentrálj a döntésekre, kockázatokra és nyitott kérdésekre. Legyen rövid.",
+  "Read meetings in while recording": "Megbeszélések beolvasása már felvétel közben",
+  "The summary starts seconds after a call instead of a minute. The notes model and transcription then need memory at the same time.": "Az összefoglaló a hívás után másodpercekkel indul egy perc helyett. A jegyzetmodellnek és az átírásnak ilyenkor egyszerre kell memória.",
+  "Automatic": "Automatikus",
+  "Wait for speaker names": "Várakozás a beszélők nevére",
+  "How long a summary waits for voices to be told apart. Names that come later still appear in the transcript.": "Mennyi ideig vár az összefoglaló a hangok szétválasztására. A később érkező nevek az átiratban így is megjelennek.",
+  "2 minutes": "2 perc",
+  "30 seconds": "30 másodperc",
+  "Don’t wait": "Ne várjon",
+  "Keep the notes model loaded": "Jegyzetmodell betöltve tartása",
+  "The next summary or answer starts without loading the model again. It keeps its memory meanwhile.": "A következő összefoglaló vagy válasz a modell újratöltése nélkül indul. Addig megtartja a memóriáját.",
+  "10 minutes": "10 perc",
+  "1 hour": "1 óra",
+  "Until Yogurt quits": "Amíg a Yogurt be nem zárul"
 }

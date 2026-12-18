@@ -43,7 +43,8 @@ import { isFake, isPreview, modelsFolder, userDataDir } from './paths'
 import { ensureDesktopEntry } from './linuxDesktopEntry'
 import { linkInArgs, linkRoute, registersLinks } from './meetingLink'
 import { logToFile, watchMainThread } from './log'
-import { beginReminderOnboarding, meetingRemindersSetting, detectsMeetings, includesRecordingCredit, tellsSpeakersApart, loadSettings, localeOf, keepsRecording, recordingReminderOn, spokenSetting, stopsWhenCallEnds, updateSettings, migrateVisibility, visibilityOf, summaryLanguageSetting, summaryInstructionsSetting } from './settings'
+import { beginReminderOnboarding, meetingRemindersSetting, detectsMeetings, includesRecordingCredit, tellsSpeakersApart, loadSettings, localeOf, keepsRecording, recordingReminderOn, spokenSetting, stopsWhenCallEnds, updateSettings, migrateVisibility, visibilityOf, summaryLanguageSetting, summaryInstructionsSetting, readAheadSetting, voicesWaitSetting, modelKeepSetting } from './settings'
+import { keepMs } from '../shared/speed'
 import { CALL_GONE_MS, callOnMic, micPids, useCallApps, watchEveryMs, type MicApp } from './detect'
 import { systemLocale } from './locale'
 import { onLanguage, setLanguage, t } from '../shared/i18n'
@@ -113,7 +114,7 @@ import { voiceModel } from './voices/model'
 import { hookPrecompute } from './voices/precompute'
 import { passedMeetings } from './voices/passed'
 import { embedProcess, voicesProcess } from './voices/process'
-import { hookReadAhead, readAheadAllowed } from './notes/readAhead'
+import { hookReadAhead, readsAheadBy } from './notes/readAhead'
 import { createQueue, isSmallMac, notesMemory } from './notes/queue'
 import type { ContextChip } from '../shared/askContext'
 import { Library } from './library/store'
@@ -1028,7 +1029,8 @@ app.whenReady().then(() => {
     // recording that can't go on ends the meeting, with the notes kept
     stopMeeting: (id) => { stopMeeting(id, 'recorder') } })
   // 32 GB and up: the notes model reads each meeting in as it happens (notes/readAhead.ts)
-  const readsAhead = !isFake() && readAheadAllowed(os.totalmem())
+  // Settings → Speed can turn it on where it is off by default (Linux, Windows) or off, and the setting is read each time
+  const readsAhead = () => !isFake() && readsAheadBy(readAheadSetting(loadSettings(settingsFile)), os.totalmem())
   // the notes model: one job at a time, recording first; loaded when needed, the best one downloaded
   // Linux: the shim that keeps the engine from crashing on the processor (#32); without it, the card is the only way
   const shim = engineShim(process.platform, [process.resourcesPath && join(process.resourcesPath, 'bin', SHIM), join(__dirname, '../../resources/bin', SHIM)].filter((x): x is string => !!x), existsSync)
@@ -1061,7 +1063,7 @@ app.whenReady().then(() => {
   // first run: the notes model lands after recording already works; jobs wait in the queue for it
   // the embedding model (meaning search across meetings) runs in the same worker and is let go with the notes model
   const embedder = createEmbedder({ engine, modelPath: () => setup.installed()?.embed, id: bundledCatalog.embedding.id, dims: bundledCatalog.embedding.dims })
-  const queue = createQueue({ recording: () => !!activeMeeting(), smallMac, idleMs: memory.idleMs, backlogMs: transcriptionBacklogMs, onIdle: async () => { await Promise.all([model.unload().catch(e => console.error('letting the notes model go failed', e)), embedder.unload()]) }, modelReady: () => model.ready(), dictating: () => dictating })
+  const queue = createQueue({ recording: () => !!activeMeeting(), smallMac, idleMs: () => smallMac ? memory.idleMs : keepMs(modelKeepSetting(loadSettings(settingsFile))), backlogMs: transcriptionBacklogMs, onIdle: async () => { await Promise.all([model.unload().catch(e => console.error('letting the notes model go failed', e)), embedder.unload()]) }, modelReady: () => model.ready(), dictating: () => dictating })
   onDictation = () => queue.dictationChanged()
   // set once the voice model exists, further down
   let voiceActivity: (() => { file: string; inUse: boolean; fraction?: number } | undefined) | undefined
@@ -1105,7 +1107,7 @@ app.whenReady().then(() => {
   onMeetingStop(() => queue.recordingChanged())
   // the meeting is read into the model as it happens, so its notes start within seconds of stopping
   const readAhead = hookReadAhead({
-    store, queue, model, live: () => readsAhead && model.local(), backlogMs: transcriptionBacklogMs, language: meetingLanguage,
+    store, queue, model, live: () => readsAhead() && model.local(), backlogMs: transcriptionBacklogMs, language: meetingLanguage,
     transcribed: async (id) => { await recordingFinished(id); await transcriptFinished(id) }, onStart: onMeetingStart, onStop: onMeetingStop,
   })
   const folderSuggestions = createFolderSuggestions({ store, queue, model, changed: () => win?.webContents.send('folders:changed') })
@@ -1147,6 +1149,7 @@ app.whenReady().then(() => {
   })
   const voices = hookVoices({
     early,
+    summaryWaitMs: () => voicesWaitSetting(loadSettings(settingsFile)),
     store, queue, on: speakersApart, model: voicesModel.path, myNames: () => [me(), macName()], off: isFake() && process.env.YOGURT_FAKE_VOICES !== '1', fake: isFake(),
     trackFile: (id, track) => trackFile(meetingDir(id), track, audioKinds),
     passed: passedMeetings(join(userDataDir(), 'voices-passed.json')),
@@ -1335,9 +1338,9 @@ app.whenReady().then(() => {
       if (v.chips.length === 1 && v.chips[0].kind === 'meeting') win?.webContents.send('chat:changed', { ...v, meetingId: v.chips[0].id })
     }, sendList: (l) => win?.webContents.send('conversations:list', l),
     waitsForMeeting, waitsForModel: () => !model.ready(),
-    // a meeting read in ahead during a recording only where reading ahead is allowed (32 GB and up; the fake Mac is big);
+    // a meeting read in ahead during a recording only where reading ahead is allowed (32 GB and up, or Settings → Speed; the fake Mac is big);
     // never for another AI: there is nothing to warm
-    warmAllowed: () => model.local() && (!activeMeeting() || (isFake() ? !smallMac : readAheadAllowed(os.totalmem()))),
+    warmAllowed: () => model.local() && (!activeMeeting() || (isFake() ? !smallMac : readsAhead())),
   })
   // Settings → Models → AI model
   const notesAi = createNotesAiSettings({

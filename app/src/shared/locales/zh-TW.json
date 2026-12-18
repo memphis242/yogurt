@@ -1254,5 +1254,18 @@
   "Switching downloads {name} ({size}) to this PC.": "切換會將 {name}（{size}）下載到這台電腦。",
   "Summary instructions": "摘要說明",
   "Used for every summary. A note you add when regenerating one takes precedence.": "用於每份摘要。重新產生摘要時加入的備註優先。",
-  "For example: Focus on decisions, risks and open questions. Keep it short.": "例如：重點放在決定、風險和未解決的問題。保持簡短。"
+  "For example: Focus on decisions, risks and open questions. Keep it short.": "例如：重點放在決定、風險和未解決的問題。保持簡短。",
+  "Read meetings in while recording": "錄音時預先讀取會議",
+  "The summary starts seconds after a call instead of a minute. The notes model and transcription then need memory at the same time.": "通話結束後幾秒就開始產生摘要，而不是一分鐘後。屆時筆記模型與轉錄需要同時使用記憶體。",
+  "Automatic": "自動",
+  "Wait for speaker names": "等待發言者名稱",
+  "How long a summary waits for voices to be told apart. Names that come later still appear in the transcript.": "摘要等待區分聲音的時間。之後才得出的名稱仍會顯示在轉錄中。",
+  "2 minutes": "2 分鐘",
+  "30 seconds": "30 秒",
+  "Don’t wait": "不等待",
+  "Keep the notes model loaded": "讓筆記模型保持載入",
+  "The next summary or answer starts without loading the model again. It keeps its memory meanwhile.": "下一份摘要或回答無需重新載入模型即可開始。在此期間它會持續佔用記憶體。",
+  "10 minutes": "10 分鐘",
+  "1 hour": "1 小時",
+  "Until Yogurt quits": "直到結束 Yogurt"
 }

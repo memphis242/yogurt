@@ -34,6 +34,7 @@ import { VoiceModelStatus } from '../components/VoiceModelStatus'
 import { CalendarSettings } from '../components/CalendarSettings'
 import { PhoneSettings } from '../components/PhoneSettings'
 import { supportedKinds } from '../../../shared/platform'
+import type { ModelKeep, ReadAheadChoice, VoicesWaitMs } from '../../../shared/speed'
 import { Swap, SwapText } from '../components/Swap'
 import { spokenLanguageName } from '../../../shared/spoken'
 import { cornerLinks } from '../components/cornerMenuModel'
@@ -249,6 +250,38 @@ export function Settings({ revision = 0, indexing = false, focus }: { revision?:
             </div>
             <NotesModel reveal={focus === 'notes-model'} />
           </div>
+          <div className="settings-group"><LoadingContent pending={!prefs}>
+            <div className="settings-row">
+              <div className="settings-row-copy">
+                <SettingsLabel htmlFor="settings-read-ahead" className="settings-label">{t('Read meetings in while recording')}</SettingsLabel>
+                <SettingsInfo id="read-ahead-description">{t('The summary starts seconds after a call instead of a minute. The notes model and transcription then need memory at the same time.')}</SettingsInfo>
+              </div>
+              <SettingsSelect id="settings-read-ahead" data-testid="settings-read-ahead" aria-describedby="read-ahead-description" value={prefs?.readAhead ?? 'auto'} disabled={!prefs || general.busy('read-ahead-retry')} onValueChange={next => {
+                  const value = next as ReadAheadChoice
+                  void general.save(async () => { await window.yogurt.settings.setReadAhead(value); setPrefs(p => p && { ...p, readAhead: value }) }, 'read-ahead-retry')
+                }} items={[{ value: 'auto', label: t('Automatic') }, { value: 'on', label: t('On') }, { value: 'off', label: t('Off') }]} />
+            </div>
+            <div className="settings-row">
+              <div className="settings-row-copy">
+                <SettingsLabel htmlFor="settings-voices-wait" className="settings-label">{t('Wait for speaker names')}</SettingsLabel>
+                <SettingsInfo id="voices-wait-description">{t('How long a summary waits for voices to be told apart. Names that come later still appear in the transcript.')}</SettingsInfo>
+              </div>
+              <SettingsSelect id="settings-voices-wait" data-testid="settings-voices-wait" aria-describedby="voices-wait-description" value={String(prefs?.voicesWaitMs ?? 120_000)} disabled={!prefs || general.busy('voices-wait-retry')} onValueChange={next => {
+                  const value = Number(next) as VoicesWaitMs
+                  void general.save(async () => { await window.yogurt.settings.setVoicesWait(value); setPrefs(p => p && { ...p, voicesWaitMs: value }) }, 'voices-wait-retry')
+                }} items={[{ value: '120000', label: t('2 minutes') }, { value: '30000', label: t('30 seconds') }, { value: '0', label: t('Don’t wait') }]} />
+            </div>
+            <div className="settings-row">
+              <div className="settings-row-copy">
+                <SettingsLabel htmlFor="settings-model-keep" className="settings-label">{t('Keep the notes model loaded')}</SettingsLabel>
+                <SettingsInfo id="model-keep-description">{t('The next summary or answer starts without loading the model again. It keeps its memory meanwhile.')}</SettingsInfo>
+              </div>
+              <SettingsSelect id="settings-model-keep" data-testid="settings-model-keep" aria-describedby="model-keep-description" value={String(prefs?.notesModelKeep ?? 600_000)} disabled={!prefs || general.busy('model-keep-retry')} onValueChange={next => {
+                  const value: ModelKeep = next === 'quit' ? 'quit' : Number(next) as ModelKeep
+                  void general.save(async () => { await window.yogurt.settings.setNotesModelKeep(value); setPrefs(p => p && { ...p, notesModelKeep: value }) }, 'model-keep-retry')
+                }} items={[{ value: '600000', label: t('10 minutes') }, { value: '3600000', label: t('1 hour') }, { value: 'quit', label: t('Until Yogurt quits') }]} />
+            </div>
+          </LoadingContent></div>
         </>)}
         {detailPage('dictation', 'dictation-options', t('Dictation options'), () => <DictationSettings page="options" />)}
         {detailPage('connections', 'calendars', t('Calendars'), () => window.yogurt.capabilities.calendar && <CalendarSettings heading={false} connect={focus === 'calendar'} access={perms?.calendar} onAccessChanged={reload} />)}

@@ -1413,5 +1413,18 @@
   "Switching downloads {name} ({size}) to this PC.": "سيؤدي التبديل إلى تنزيل {name} ({size}) على هذا الكمبيوتر.",
   "Summary instructions": "تعليمات الملخص",
   "Used for every summary. A note you add when regenerating one takes precedence.": "تُستخدم في كل ملخص. الملاحظة التي تضيفها عند إعادة إنشاء ملخص لها الأولوية.",
-  "For example: Focus on decisions, risks and open questions. Keep it short.": "مثلًا: ركّز على القرارات والمخاطر والأسئلة المفتوحة. اجعله موجزًا."
+  "For example: Focus on decisions, risks and open questions. Keep it short.": "مثلًا: ركّز على القرارات والمخاطر والأسئلة المفتوحة. اجعله موجزًا.",
+  "Read meetings in while recording": "قراءة الاجتماعات أثناء التسجيل",
+  "The summary starts seconds after a call instead of a minute. The notes model and transcription then need memory at the same time.": "يبدأ الملخص بعد المكالمة بثوانٍ بدلًا من دقيقة. ويحتاج نموذج الملاحظات والنسخ عندها إلى الذاكرة في الوقت نفسه.",
+  "Automatic": "تلقائي",
+  "Wait for speaker names": "انتظار أسماء المتحدثين",
+  "How long a summary waits for voices to be told apart. Names that come later still appear in the transcript.": "المدة التي ينتظرها الملخص لتمييز الأصوات. الأسماء التي تصل لاحقًا تظهر في النص المكتوب.",
+  "2 minutes": "دقيقتان",
+  "30 seconds": "30 ثانية",
+  "Don’t wait": "بدون انتظار",
+  "Keep the notes model loaded": "إبقاء نموذج الملاحظات محمّلًا",
+  "The next summary or answer starts without loading the model again. It keeps its memory meanwhile.": "يبدأ الملخص أو الإجابة التالية دون تحميل النموذج من جديد. ويبقى محتفظًا بذاكرته في الأثناء.",
+  "10 minutes": "10 دقائق",
+  "1 hour": "ساعة واحدة",
+  "Until Yogurt quits": "حتى إغلاق Yogurt"
 }

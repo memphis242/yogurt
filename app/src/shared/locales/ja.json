@@ -1254,5 +1254,18 @@
   "Switching downloads {name} ({size}) to this PC.": "切り替えると、{name}（{size}）がこのPCにダウンロードされます。",
   "Summary instructions": "要約の指示",
   "Used for every summary. A note you add when regenerating one takes precedence.": "すべての要約に使われます。要約を作り直すときに追加したメモが優先されます。",
-  "For example: Focus on decisions, risks and open questions. Keep it short.": "例: 決定事項、リスク、未解決の質問を中心に。短くまとめる。"
+  "For example: Focus on decisions, risks and open questions. Keep it short.": "例: 決定事項、リスク、未解決の質問を中心に。短くまとめる。",
+  "Read meetings in while recording": "録音中に会議を読み込む",
+  "The summary starts seconds after a call instead of a minute. The notes model and transcription then need memory at the same time.": "通話後1分ではなく数秒で要約が始まります。その間、ノートモデルと文字起こしが同時にメモリを使います。",
+  "Automatic": "自動",
+  "Wait for speaker names": "話者名を待つ",
+  "How long a summary waits for voices to be told apart. Names that come later still appear in the transcript.": "声の聞き分けを要約が待つ時間です。後から分かった名前も文字起こしには表示されます。",
+  "2 minutes": "2分",
+  "30 seconds": "30秒",
+  "Don’t wait": "待たない",
+  "Keep the notes model loaded": "ノートモデルを読み込んだままにする",
+  "The next summary or answer starts without loading the model again. It keeps its memory meanwhile.": "次の要約や回答がモデルを読み込み直さずに始まります。その間もメモリを使い続けます。",
+  "10 minutes": "10分",
+  "1 hour": "1時間",
+  "Until Yogurt quits": "Yogurtを終了するまで"
 }

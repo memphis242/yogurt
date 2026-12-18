@@ -1311,5 +1311,18 @@
   "Switching downloads {name} ({size}) to this PC.": "Kapag lumipat, mada-download ang {name} ({size}) sa PC na ito.",
   "Summary instructions": "Mga tagubilin sa buod",
   "Used for every summary. A note you add when regenerating one takes precedence.": "Ginagamit sa bawat buod. Mas nangingibabaw ang tala na idinagdag mo kapag gumagawa ulit ng buod.",
-  "For example: Focus on decisions, risks and open questions. Keep it short.": "Halimbawa: Tumutok sa mga desisyon, panganib at bukas na tanong. Panatilihin itong maikli."
+  "For example: Focus on decisions, risks and open questions. Keep it short.": "Halimbawa: Tumutok sa mga desisyon, panganib at bukas na tanong. Panatilihin itong maikli.",
+  "Read meetings in while recording": "Basahin ang mga meeting habang nagre-record",
+  "The summary starts seconds after a call instead of a minute. The notes model and transcription then need memory at the same time.": "Magsisimula ang buod ilang segundo pagkatapos ng tawag sa halip na isang minuto. Sabay na kakailanganin ng notes model at ng transcription ang memory.",
+  "Automatic": "Awtomatiko",
+  "Wait for speaker names": "Hintayin ang mga pangalan ng nagsasalita",
+  "How long a summary waits for voices to be told apart. Names that come later still appear in the transcript.": "Gaano katagal maghihintay ang buod na makilala ang mga boses. Lalabas pa rin sa transcript ang mga pangalang darating mamaya.",
+  "2 minutes": "2 minuto",
+  "30 seconds": "30 segundo",
+  "Don’t wait": "Huwag maghintay",
+  "Keep the notes model loaded": "Panatilihing naka-load ang notes model",
+  "The next summary or answer starts without loading the model again. It keeps its memory meanwhile.": "Magsisimula ang susunod na buod o sagot nang hindi muling nilo-load ang model. Hawak nito ang memory nito habang naghihintay.",
+  "10 minutes": "10 minuto",
+  "1 hour": "1 oras",
+  "Until Yogurt quits": "Hanggang isara ang Yogurt"
 }

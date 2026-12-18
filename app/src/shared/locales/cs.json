@@ -1391,5 +1391,18 @@
   "Switching downloads {name} ({size}) to this PC.": "Přepnutím se do tohoto počítače stáhne {name} ({size}).",
   "Summary instructions": "Pokyny pro shrnutí",
   "Used for every summary. A note you add when regenerating one takes precedence.": "Použijí se u každého shrnutí. Přednost má poznámka, kterou přidáte při opětovném vytvoření shrnutí.",
-  "For example: Focus on decisions, risks and open questions. Keep it short.": "Například: Zaměř se na rozhodnutí, rizika a otevřené otázky. Buď stručný."
+  "For example: Focus on decisions, risks and open questions. Keep it short.": "Například: Zaměř se na rozhodnutí, rizika a otevřené otázky. Buď stručný.",
+  "Read meetings in while recording": "Načítat schůzky už během nahrávání",
+  "The summary starts seconds after a call instead of a minute. The notes model and transcription then need memory at the same time.": "Shrnutí začne pár sekund po hovoru místo za minutu. Model poznámek a přepis pak potřebují paměť současně.",
+  "Automatic": "Automaticky",
+  "Wait for speaker names": "Čekat na jména řečníků",
+  "How long a summary waits for voices to be told apart. Names that come later still appear in the transcript.": "Jak dlouho shrnutí čeká na rozlišení hlasů. Jména, která přijdou později, se v přepisu i tak objeví.",
+  "2 minutes": "2 minuty",
+  "30 seconds": "30 sekund",
+  "Don’t wait": "Nečekat",
+  "Keep the notes model loaded": "Ponechat model poznámek načtený",
+  "The next summary or answer starts without loading the model again. It keeps its memory meanwhile.": "Další shrnutí nebo odpověď začne bez nového načítání modelu. Do té doby si drží svou paměť.",
+  "10 minutes": "10 minut",
+  "1 hour": "1 hodina",
+  "Until Yogurt quits": "Dokud se Yogurt neukončí"
 }

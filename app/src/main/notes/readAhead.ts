@@ -1,4 +1,5 @@
 import type { RecordingStart } from '../meeting'
+import type { ReadAheadChoice } from '../../shared/speed'
 import { micVoice } from '../../shared/micVoice'
 import type { Meeting, Segment, Store } from '../store'
 import type { NotesModel } from './model'
@@ -23,6 +24,9 @@ import { cutTurn, languageName, partBudget, reusable, summaryHead, summaryPrompt
  * card flat out and could freeze the computer (#37).
  */
 export const readAheadAllowed = (totalBytes: number, platform: string = process.platform): boolean => platform === 'darwin' && totalBytes >= 32 * 2 ** 30
+/** Settings → Speed: On reads ahead on any computer (its owner knows it has the room), Off never, Automatic as above */
+export const readsAheadBy = (choice: ReadAheadChoice, totalBytes: number, platform: string = process.platform): boolean =>
+  choice === 'on' ? true : choice === 'off' ? false : readAheadAllowed(totalBytes, platform)
 
 /** read in once this much more transcript has settled */
 export const READ_EVERY_MS = 3 * 60_000
@@ -125,7 +129,7 @@ export function hookReadAhead(p: {
   store: Pick<Store, 'segments' | 'meeting'>
   queue: Queue
   model: Pick<NotesModel, 'llm'>
-  /** reading ahead is allowed on this Mac (readAheadAllowed), and this computer's model writes the notes (not another AI) */
+  /** reading ahead is allowed (readAheadAllowed, or Settings → Speed; read each time), and this computer's model writes the notes (not another AI) */
   live: () => boolean
   /** audio waiting for transcription, in ms */
   backlogMs: () => number

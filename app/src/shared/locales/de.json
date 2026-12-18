@@ -1335,5 +1335,18 @@
   "Switching downloads {name} ({size}) to this PC.": "Beim Wechsel wird {name} ({size}) auf diesen PC geladen.",
   "Summary instructions": "Anweisungen für Zusammenfassungen",
   "Used for every summary. A note you add when regenerating one takes precedence.": "Gilt für jede Zusammenfassung. Eine Notiz, die du beim Neuerstellen hinzufügst, hat Vorrang.",
-  "For example: Focus on decisions, risks and open questions. Keep it short.": "Zum Beispiel: Konzentriere dich auf Entscheidungen, Risiken und offene Fragen. Halte es kurz."
+  "For example: Focus on decisions, risks and open questions. Keep it short.": "Zum Beispiel: Konzentriere dich auf Entscheidungen, Risiken und offene Fragen. Halte es kurz.",
+  "Read meetings in while recording": "Besprechungen schon während der Aufnahme einlesen",
+  "The summary starts seconds after a call instead of a minute. The notes model and transcription then need memory at the same time.": "Die Zusammenfassung beginnt Sekunden nach dem Anruf statt nach einer Minute. Notizmodell und Transkription brauchen dann gleichzeitig Arbeitsspeicher.",
+  "Automatic": "Automatisch",
+  "Wait for speaker names": "Auf Sprechernamen warten",
+  "How long a summary waits for voices to be told apart. Names that come later still appear in the transcript.": "Wie lange eine Zusammenfassung wartet, bis die Stimmen unterschieden sind. Später erkannte Namen erscheinen trotzdem im Transkript.",
+  "2 minutes": "2 Minuten",
+  "30 seconds": "30 Sekunden",
+  "Don’t wait": "Nicht warten",
+  "Keep the notes model loaded": "Notizmodell geladen lassen",
+  "The next summary or answer starts without loading the model again. It keeps its memory meanwhile.": "Die nächste Zusammenfassung oder Antwort beginnt, ohne das Modell neu zu laden. Es belegt so lange seinen Speicher.",
+  "10 minutes": "10 Minuten",
+  "1 hour": "1 Stunde",
+  "Until Yogurt quits": "Bis Yogurt beendet wird"
 }

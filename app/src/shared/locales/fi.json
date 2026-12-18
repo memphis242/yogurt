@@ -1335,5 +1335,18 @@
   "Switching downloads {name} ({size}) to this PC.": "Vaihto lataa tälle tietokoneelle mallin {name} ({size}).",
   "Summary instructions": "Yhteenvetojen ohjeet",
   "Used for every summary. A note you add when regenerating one takes precedence.": "Käytetään jokaisessa yhteenvedossa. Yhteenvetoa uudelleen luodessa lisäämäsi huomautus menee näiden edelle.",
-  "For example: Focus on decisions, risks and open questions. Keep it short.": "Esimerkiksi: Keskity päätöksiin, riskeihin ja avoimiin kysymyksiin. Pidä se lyhyenä."
+  "For example: Focus on decisions, risks and open questions. Keep it short.": "Esimerkiksi: Keskity päätöksiin, riskeihin ja avoimiin kysymyksiin. Pidä se lyhyenä.",
+  "Read meetings in while recording": "Lue kokouksia jo tallennuksen aikana",
+  "The summary starts seconds after a call instead of a minute. The notes model and transcription then need memory at the same time.": "Yhteenveto alkaa sekunteja puhelun jälkeen minuutin sijaan. Muistiinpanomalli ja litterointi tarvitsevat silloin muistia yhtä aikaa.",
+  "Automatic": "Automaattinen",
+  "Wait for speaker names": "Odota puhujien nimiä",
+  "How long a summary waits for voices to be told apart. Names that come later still appear in the transcript.": "Kuinka kauan yhteenveto odottaa, että äänet erotellaan. Myöhemmin tulevat nimet näkyvät silti litteroinnissa.",
+  "2 minutes": "2 minuuttia",
+  "30 seconds": "30 sekuntia",
+  "Don’t wait": "Älä odota",
+  "Keep the notes model loaded": "Pidä muistiinpanomalli ladattuna",
+  "The next summary or answer starts without loading the model again. It keeps its memory meanwhile.": "Seuraava yhteenveto tai vastaus alkaa lataamatta mallia uudelleen. Se varaa muistinsa sillä välin.",
+  "10 minutes": "10 minuuttia",
+  "1 hour": "1 tunti",
+  "Until Yogurt quits": "Kunnes Yogurt suljetaan"
 }

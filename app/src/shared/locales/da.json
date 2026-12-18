@@ -1329,5 +1329,18 @@
   "Switching downloads {name} ({size}) to this PC.": "Når du skifter, downloades {name} ({size}) til denne pc.",
   "Summary instructions": "Instruktioner til resuméer",
   "Used for every summary. A note you add when regenerating one takes precedence.": "Bruges til alle resuméer. En note, du tilføjer, når du laver et resumé igen, går forud.",
-  "For example: Focus on decisions, risks and open questions. Keep it short.": "For eksempel: Fokuser på beslutninger, risici og åbne spørgsmål. Hold det kort."
+  "For example: Focus on decisions, risks and open questions. Keep it short.": "For eksempel: Fokuser på beslutninger, risici og åbne spørgsmål. Hold det kort.",
+  "Read meetings in while recording": "Indlæs møder under optagelsen",
+  "The summary starts seconds after a call instead of a minute. The notes model and transcription then need memory at the same time.": "Resuméet starter sekunder efter et opkald i stedet for et minut. Notemodellen og transskriptionen skal så bruge hukommelse samtidig.",
+  "Automatic": "Automatisk",
+  "Wait for speaker names": "Vent på talernavne",
+  "How long a summary waits for voices to be told apart. Names that come later still appear in the transcript.": "Hvor længe et resumé venter på, at stemmerne bliver skilt ad. Navne, der kommer senere, vises stadig i transskriptionen.",
+  "2 minutes": "2 minutter",
+  "30 seconds": "30 sekunder",
+  "Don’t wait": "Vent ikke",
+  "Keep the notes model loaded": "Hold notemodellen indlæst",
+  "The next summary or answer starts without loading the model again. It keeps its memory meanwhile.": "Det næste resumé eller svar starter uden at indlæse modellen igen. Den beholder sin hukommelse imens.",
+  "10 minutes": "10 minutter",
+  "1 hour": "1 time",
+  "Until Yogurt quits": "Indtil Yogurt lukkes"
 }

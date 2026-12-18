@@ -1392,5 +1392,18 @@
   "Switching downloads {name} ({size}) to this PC.": "Przełączenie pobierze {name} ({size}) na ten komputer.",
   "Summary instructions": "Instrukcje do podsumowań",
   "Used for every summary. A note you add when regenerating one takes precedence.": "Używane w każdym podsumowaniu. Pierwszeństwo ma notatka dodana przy ponownym tworzeniu podsumowania.",
-  "For example: Focus on decisions, risks and open questions. Keep it short.": "Na przykład: Skup się na decyzjach, ryzykach i otwartych pytaniach. Pisz krótko."
+  "For example: Focus on decisions, risks and open questions. Keep it short.": "Na przykład: Skup się na decyzjach, ryzykach i otwartych pytaniach. Pisz krótko.",
+  "Read meetings in while recording": "Wczytuj spotkania już podczas nagrywania",
+  "The summary starts seconds after a call instead of a minute. The notes model and transcription then need memory at the same time.": "Podsumowanie zaczyna się kilka sekund po rozmowie zamiast po minucie. Model notatek i transkrypcja potrzebują wtedy pamięci jednocześnie.",
+  "Automatic": "Automatycznie",
+  "Wait for speaker names": "Czekaj na imiona mówców",
+  "How long a summary waits for voices to be told apart. Names that come later still appear in the transcript.": "Jak długo podsumowanie czeka na rozróżnienie głosów. Imiona, które pojawią się później, i tak trafią do transkrypcji.",
+  "2 minutes": "2 minuty",
+  "30 seconds": "30 sekund",
+  "Don’t wait": "Nie czekaj",
+  "Keep the notes model loaded": "Trzymaj model notatek w pamięci",
+  "The next summary or answer starts without loading the model again. It keeps its memory meanwhile.": "Kolejne podsumowanie lub odpowiedź zaczyna się bez ponownego wczytywania modelu. Do tego czasu zajmuje on swoją pamięć.",
+  "10 minutes": "10 minut",
+  "1 hour": "1 godzina",
+  "Until Yogurt quits": "Do zamknięcia Yogurt"
 }

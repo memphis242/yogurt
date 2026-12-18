@@ -1290,5 +1290,18 @@
   "Switching downloads {name} ({size}) to this PC.": "বদলালে এই PC-তে {name} ({size}) ডাউনলোড হবে।",
   "Summary instructions": "সারাংশের নির্দেশনা",
   "Used for every summary. A note you add when regenerating one takes precedence.": "প্রতিটি সারাংশে ব্যবহার হয়। সারাংশ আবার তৈরি করার সময় যে নোট যোগ করেন, সেটি অগ্রাধিকার পায়।",
-  "For example: Focus on decisions, risks and open questions. Keep it short.": "যেমন: সিদ্ধান্ত, ঝুঁকি আর খোলা প্রশ্নে মনোযোগ দিন। সংক্ষিপ্ত রাখুন।"
+  "For example: Focus on decisions, risks and open questions. Keep it short.": "যেমন: সিদ্ধান্ত, ঝুঁকি আর খোলা প্রশ্নে মনোযোগ দিন। সংক্ষিপ্ত রাখুন।",
+  "Read meetings in while recording": "রেকর্ড করার সময় মিটিং পড়ে রাখুন",
+  "The summary starts seconds after a call instead of a minute. The notes model and transcription then need memory at the same time.": "কল শেষ হওয়ার এক মিনিট নয়, কয়েক সেকেন্ডের মধ্যে সারাংশ শুরু হয়। তখন নোট মডেল ও ট্রান্সক্রিপশন একই সময়ে মেমরি নেয়।",
+  "Automatic": "স্বয়ংক্রিয়",
+  "Wait for speaker names": "বক্তার নামের জন্য অপেক্ষা",
+  "How long a summary waits for voices to be told apart. Names that come later still appear in the transcript.": "কণ্ঠ আলাদা করার জন্য সারাংশ কতক্ষণ অপেক্ষা করবে। পরে আসা নাম ট্রান্সক্রিপ্টে দেখা যাবে।",
+  "2 minutes": "২ মিনিট",
+  "30 seconds": "৩০ সেকেন্ড",
+  "Don’t wait": "অপেক্ষা করবেন না",
+  "Keep the notes model loaded": "নোট মডেল লোড রাখুন",
+  "The next summary or answer starts without loading the model again. It keeps its memory meanwhile.": "পরের সারাংশ বা উত্তর মডেল আবার লোড না করেই শুরু হয়। ততক্ষণ এটি মেমরি ধরে রাখে।",
+  "10 minutes": "১০ মিনিট",
+  "1 hour": "১ ঘণ্টা",
+  "Until Yogurt quits": "Yogurt বন্ধ না হওয়া পর্যন্ত"
 }

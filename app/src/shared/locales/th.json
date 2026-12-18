@@ -1254,5 +1254,18 @@
   "Switching downloads {name} ({size}) to this PC.": "การสลับจะดาวน์โหลด {name} ({size}) ลงใน PC เครื่องนี้",
   "Summary instructions": "คำสั่งสำหรับสรุป",
   "Used for every summary. A note you add when regenerating one takes precedence.": "ใช้กับทุกสรุป บันทึกที่คุณเพิ่มตอนสร้างสรุปใหม่จะมีลำดับความสำคัญสูงกว่า",
-  "For example: Focus on decisions, risks and open questions. Keep it short.": "ตัวอย่าง: เน้นการตัดสินใจ ความเสี่ยง และคำถามที่ยังค้างอยู่ เขียนให้สั้น"
+  "For example: Focus on decisions, risks and open questions. Keep it short.": "ตัวอย่าง: เน้นการตัดสินใจ ความเสี่ยง และคำถามที่ยังค้างอยู่ เขียนให้สั้น",
+  "Read meetings in while recording": "อ่านการประชุมระหว่างบันทึก",
+  "The summary starts seconds after a call instead of a minute. The notes model and transcription then need memory at the same time.": "สรุปจะเริ่มในไม่กี่วินาทีหลังจบการโทรแทนที่จะเป็นหนึ่งนาที แต่โมเดลบันทึกและการถอดเสียงจะต้องใช้หน่วยความจำพร้อมกัน",
+  "Automatic": "อัตโนมัติ",
+  "Wait for speaker names": "รอชื่อผู้พูด",
+  "How long a summary waits for voices to be told apart. Names that come later still appear in the transcript.": "ระยะเวลาที่สรุปจะรอให้แยกเสียงได้ ชื่อที่มาทีหลังยังคงแสดงในบทถอดเสียง",
+  "2 minutes": "2 นาที",
+  "30 seconds": "30 วินาที",
+  "Don’t wait": "ไม่ต้องรอ",
+  "Keep the notes model loaded": "โหลดโมเดลบันทึกค้างไว้",
+  "The next summary or answer starts without loading the model again. It keeps its memory meanwhile.": "สรุปหรือคำตอบถัดไปจะเริ่มโดยไม่ต้องโหลดโมเดลใหม่ ระหว่างนั้นโมเดลจะใช้หน่วยความจำไว้",
+  "10 minutes": "10 นาที",
+  "1 hour": "1 ชั่วโมง",
+  "Until Yogurt quits": "จนกว่าจะปิด Yogurt"
 }

@@ -86,7 +86,8 @@ export function hookVoices(p: {
   /** a test's stand-in for the model: no download, no worker; each line of the other side another voice, in turn,
    * with the same naming and refresh as the real thing */
   fake?: boolean
-  summaryWaitMs?: number
+  /** a function: Settings → Speed can change it while Yogurt runs */
+  summaryWaitMs?: number | (() => number)
   log?: (msg: string) => void
 }) {
   const log = p.log ?? ((s: string) => console.info(s))
@@ -316,7 +317,7 @@ export function hookVoices(p: {
     async forSummary(id: string): Promise<void> {
       const job = run(id)
       let timer: NodeJS.Timeout | undefined
-      const late = await Promise.race([job.then(() => false), new Promise<boolean>(r => { timer = setTimeout(() => r(true), p.summaryWaitMs ?? VOICES_WAIT_MS) })])
+      const late = await Promise.race([job.then(() => false), new Promise<boolean>(r => { timer = setTimeout(() => r(true), typeof p.summaryWaitMs === 'function' ? p.summaryWaitMs() : p.summaryWaitMs ?? VOICES_WAIT_MS) })])
       clearTimeout(timer)
       if (late) { log('voices: the summary goes first, the voices are told apart after it'); p.queue.later(id, 'voices') }
     },

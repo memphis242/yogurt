@@ -1254,5 +1254,18 @@
   "Switching downloads {name} ({size}) to this PC.": "Khi chuyển, {name} ({size}) sẽ được tải xuống máy tính này.",
   "Summary instructions": "Hướng dẫn tóm tắt",
   "Used for every summary. A note you add when regenerating one takes precedence.": "Dùng cho mọi bản tóm tắt. Ghi chú bạn thêm khi tạo lại bản tóm tắt sẽ được ưu tiên.",
-  "For example: Focus on decisions, risks and open questions. Keep it short.": "Ví dụ: Tập trung vào quyết định, rủi ro và câu hỏi còn mở. Viết ngắn gọn."
+  "For example: Focus on decisions, risks and open questions. Keep it short.": "Ví dụ: Tập trung vào quyết định, rủi ro và câu hỏi còn mở. Viết ngắn gọn.",
+  "Read meetings in while recording": "Đọc cuộc họp ngay khi đang ghi âm",
+  "The summary starts seconds after a call instead of a minute. The notes model and transcription then need memory at the same time.": "Bản tóm tắt bắt đầu vài giây sau cuộc gọi thay vì một phút. Khi đó mô hình ghi chú và việc chép lời cần bộ nhớ cùng lúc.",
+  "Automatic": "Tự động",
+  "Wait for speaker names": "Chờ tên người nói",
+  "How long a summary waits for voices to be told apart. Names that come later still appear in the transcript.": "Thời gian bản tóm tắt chờ để phân biệt các giọng nói. Tên có sau vẫn hiện trong bản chép lời.",
+  "2 minutes": "2 phút",
+  "30 seconds": "30 giây",
+  "Don’t wait": "Không chờ",
+  "Keep the notes model loaded": "Giữ mô hình ghi chú đã tải",
+  "The next summary or answer starts without loading the model again. It keeps its memory meanwhile.": "Bản tóm tắt hoặc câu trả lời tiếp theo bắt đầu mà không cần tải lại mô hình. Trong lúc đó mô hình vẫn giữ bộ nhớ.",
+  "10 minutes": "10 phút",
+  "1 hour": "1 giờ",
+  "Until Yogurt quits": "Cho đến khi thoát Yogurt"
 }

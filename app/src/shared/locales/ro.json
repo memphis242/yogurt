@@ -1358,5 +1358,18 @@
   "Switching downloads {name} ({size}) to this PC.": "Comutarea descarcă {name} ({size}) pe acest PC.",
   "Summary instructions": "Instrucțiuni pentru rezumate",
   "Used for every summary. A note you add when regenerating one takes precedence.": "Folosite pentru fiecare rezumat. O notă adăugată când regenerezi un rezumat are prioritate.",
-  "For example: Focus on decisions, risks and open questions. Keep it short.": "De exemplu: Concentrează-te pe decizii, riscuri și întrebări deschise. Fii concis."
+  "For example: Focus on decisions, risks and open questions. Keep it short.": "De exemplu: Concentrează-te pe decizii, riscuri și întrebări deschise. Fii concis.",
+  "Read meetings in while recording": "Citește întâlnirile în timpul înregistrării",
+  "The summary starts seconds after a call instead of a minute. The notes model and transcription then need memory at the same time.": "Rezumatul începe la câteva secunde după apel, nu după un minut. Modelul de notițe și transcrierea au atunci nevoie de memorie în același timp.",
+  "Automatic": "Automat",
+  "Wait for speaker names": "Așteaptă numele vorbitorilor",
+  "How long a summary waits for voices to be told apart. Names that come later still appear in the transcript.": "Cât așteaptă un rezumat ca vocile să fie deosebite. Numele care vin mai târziu apar oricum în transcriere.",
+  "2 minutes": "2 minute",
+  "30 seconds": "30 de secunde",
+  "Don’t wait": "Nu aștepta",
+  "Keep the notes model loaded": "Păstrează modelul de notițe încărcat",
+  "The next summary or answer starts without loading the model again. It keeps its memory meanwhile.": "Următorul rezumat sau răspuns începe fără a reîncărca modelul. Între timp își păstrează memoria.",
+  "10 minutes": "10 minute",
+  "1 hour": "1 oră",
+  "Until Yogurt quits": "Până la închiderea Yogurt"
 }

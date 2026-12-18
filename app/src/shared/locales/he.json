@@ -1344,5 +1344,18 @@
   "Switching downloads {name} ({size}) to this PC.": "המעבר יוריד את {name} ‏({size}) למחשב הזה.",
   "Summary instructions": "הנחיות לסיכום",
   "Used for every summary. A note you add when regenerating one takes precedence.": "משמשות בכל סיכום. הערה שמוסיפים כשיוצרים סיכום מחדש קודמת להן.",
-  "For example: Focus on decisions, risks and open questions. Keep it short.": "לדוגמה: להתמקד בהחלטות, בסיכונים ובשאלות פתוחות. לשמור על קיצור."
+  "For example: Focus on decisions, risks and open questions. Keep it short.": "לדוגמה: להתמקד בהחלטות, בסיכונים ובשאלות פתוחות. לשמור על קיצור.",
+  "Read meetings in while recording": "קריאת פגישות כבר בזמן ההקלטה",
+  "The summary starts seconds after a call instead of a minute. The notes model and transcription then need memory at the same time.": "הסיכום מתחיל שניות אחרי השיחה במקום דקה. מודל ההערות והתמלול צריכים אז זיכרון באותו זמן.",
+  "Automatic": "אוטומטי",
+  "Wait for speaker names": "המתנה לשמות הדוברים",
+  "How long a summary waits for voices to be told apart. Names that come later still appear in the transcript.": "כמה זמן סיכום ממתין להפרדת הקולות. שמות שמגיעים מאוחר יותר עדיין יופיעו בתמליל.",
+  "2 minutes": "2 דקות",
+  "30 seconds": "30 שניות",
+  "Don’t wait": "בלי המתנה",
+  "Keep the notes model loaded": "השארת מודל ההערות טעון",
+  "The next summary or answer starts without loading the model again. It keeps its memory meanwhile.": "הסיכום או התשובה הבאים מתחילים בלי לטעון את המודל מחדש. בינתיים הוא שומר על הזיכרון שלו.",
+  "10 minutes": "10 דקות",
+  "1 hour": "שעה",
+  "Until Yogurt quits": "עד ש־Yogurt נסגר"
 }

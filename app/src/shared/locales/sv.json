@@ -1332,5 +1332,18 @@
   "Switching downloads {name} ({size}) to this PC.": "Bytet laddar ned {name} ({size}) till den här datorn.",
   "Summary instructions": "Instruktioner för sammanfattningar",
   "Used for every summary. A note you add when regenerating one takes precedence.": "Används för varje sammanfattning. En anteckning du lägger till när du skapar om en sammanfattning går före.",
-  "For example: Focus on decisions, risks and open questions. Keep it short.": "Till exempel: Fokusera på beslut, risker och öppna frågor. Håll det kort."
+  "For example: Focus on decisions, risks and open questions. Keep it short.": "Till exempel: Fokusera på beslut, risker och öppna frågor. Håll det kort.",
+  "Read meetings in while recording": "Läs in möten redan under inspelningen",
+  "The summary starts seconds after a call instead of a minute. The notes model and transcription then need memory at the same time.": "Sammanfattningen börjar sekunder efter samtalet i stället för en minut. Anteckningsmodellen och transkriberingen behöver då minne samtidigt.",
+  "Automatic": "Automatiskt",
+  "Wait for speaker names": "Vänta på talarnas namn",
+  "How long a summary waits for voices to be told apart. Names that come later still appear in the transcript.": "Hur länge en sammanfattning väntar på att rösterna skiljs åt. Namn som kommer senare visas ändå i transkriptionen.",
+  "2 minutes": "2 minuter",
+  "30 seconds": "30 sekunder",
+  "Don’t wait": "Vänta inte",
+  "Keep the notes model loaded": "Håll anteckningsmodellen inläst",
+  "The next summary or answer starts without loading the model again. It keeps its memory meanwhile.": "Nästa sammanfattning eller svar börjar utan att modellen läses in igen. Den behåller sitt minne under tiden.",
+  "10 minutes": "10 minuter",
+  "1 hour": "1 timme",
+  "Until Yogurt quits": "Tills Yogurt avslutas"
 }

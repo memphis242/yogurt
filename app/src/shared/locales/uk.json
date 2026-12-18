@@ -1382,5 +1382,18 @@
   "Switching downloads {name} ({size}) to this PC.": "Перемикання завантажить {name} ({size}) на цей ПК.",
   "Summary instructions": "Інструкції для підсумків",
   "Used for every summary. A note you add when regenerating one takes precedence.": "Використовуються для кожного підсумку. Пріоритет має нотатка, додана під час повторного створення підсумку.",
-  "For example: Focus on decisions, risks and open questions. Keep it short.": "Наприклад: Зосередься на рішеннях, ризиках і відкритих питаннях. Пиши стисло."
+  "For example: Focus on decisions, risks and open questions. Keep it short.": "Наприклад: Зосередься на рішеннях, ризиках і відкритих питаннях. Пиши стисло.",
+  "Read meetings in while recording": "Читати зустрічі вже під час запису",
+  "The summary starts seconds after a call instead of a minute. The notes model and transcription then need memory at the same time.": "Підсумок починається за кілька секунд після дзвінка, а не за хвилину. Моделі нотаток і транскрипції тоді одночасно потрібна пам’ять.",
+  "Automatic": "Автоматично",
+  "Wait for speaker names": "Чекати на імена мовців",
+  "How long a summary waits for voices to be told apart. Names that come later still appear in the transcript.": "Скільки підсумок чекає, доки голоси буде розрізнено. Імена, знайдені пізніше, усе одно з’являться в транскрипції.",
+  "2 minutes": "2 хвилини",
+  "30 seconds": "30 секунд",
+  "Don’t wait": "Не чекати",
+  "Keep the notes model loaded": "Тримати модель нотаток завантаженою",
+  "The next summary or answer starts without loading the model again. It keeps its memory meanwhile.": "Наступний підсумок або відповідь починається без повторного завантаження моделі. Увесь цей час вона займає свою пам’ять.",
+  "10 minutes": "10 хвилин",
+  "1 hour": "1 година",
+  "Until Yogurt quits": "Доки Yogurt не закриється"
 }

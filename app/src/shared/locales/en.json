@@ -754,5 +754,18 @@
   "If it’s missing, drag the icon into the list.": "If it’s missing, drag the icon into the list.",
   "Summary instructions": "Summary instructions",
   "Used for every summary. A note you add when regenerating one takes precedence.": "Used for every summary. A note you add when regenerating one takes precedence.",
-  "For example: Focus on decisions, risks and open questions. Keep it short.": "For example: Focus on decisions, risks and open questions. Keep it short."
+  "For example: Focus on decisions, risks and open questions. Keep it short.": "For example: Focus on decisions, risks and open questions. Keep it short.",
+  "Read meetings in while recording": "Read meetings in while recording",
+  "The summary starts seconds after a call instead of a minute. The notes model and transcription then need memory at the same time.": "The summary starts seconds after a call instead of a minute. The notes model and transcription then need memory at the same time.",
+  "Automatic": "Automatic",
+  "Wait for speaker names": "Wait for speaker names",
+  "How long a summary waits for voices to be told apart. Names that come later still appear in the transcript.": "How long a summary waits for voices to be told apart. Names that come later still appear in the transcript.",
+  "2 minutes": "2 minutes",
+  "30 seconds": "30 seconds",
+  "Don’t wait": "Don’t wait",
+  "Keep the notes model loaded": "Keep the notes model loaded",
+  "The next summary or answer starts without loading the model again. It keeps its memory meanwhile.": "The next summary or answer starts without loading the model again. It keeps its memory meanwhile.",
+  "10 minutes": "10 minutes",
+  "1 hour": "1 hour",
+  "Until Yogurt quits": "Until Yogurt quits"
 }

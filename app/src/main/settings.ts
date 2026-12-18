@@ -1,3 +1,4 @@
+import { isModelKeep, isVoicesWait, type ModelKeep, type ReadAheadChoice, type VoicesWaitMs } from '../shared/speed'
 import type { AppIcon } from '../shared/appIcon'
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -74,6 +75,10 @@ export type Settings = { theme?: 'light' | 'dark'; language?: string; /** what t
   liveTranscript?: boolean
   transcriptionTiming?: TranscriptionTiming
   summaryTiming?: SummaryTiming
+  /** Speed (shared/speed.ts): left out for the defaults (Automatic, 2 minutes, 10 minutes) */
+  readAhead?: 'on' | 'off'
+  voicesWaitMs?: number
+  notesModelKeep?: number | 'quit'
   /** beta (shared/beta.ts): after a meeting the speakers are told apart by voice (voices/); off unless turned on */
   tellSpeakersApart?: boolean
   /** Beta Ask, off unless enabled in Settings. */
@@ -131,6 +136,10 @@ export const spokenSetting = (s: Settings): Spoken => spokenOf(s.spoken)
 export const transcriptionTimingSetting = (s: Settings): TranscriptionTiming =>
   s.transcriptionTiming === 'manual' || s.transcriptionTiming === 'after-call' || s.transcriptionTiming === 'live' ? s.transcriptionTiming : s.liveTranscript === false ? 'after-call' : 'live'
 export const summaryTimingSetting = (s: Settings): SummaryTiming => s.summaryTiming === 'manual' ? 'manual' : 'after-call'
+
+export const readAheadSetting = (s: Settings): ReadAheadChoice => s.readAhead === 'on' || s.readAhead === 'off' ? s.readAhead : 'auto'
+export const voicesWaitSetting = (s: Settings): VoicesWaitMs => isVoicesWait(s.voicesWaitMs) ? s.voicesWaitMs : 120_000
+export const modelKeepSetting = (s: Settings): ModelKeep => isModelKeep(s.notesModelKeep) ? s.notesModelKeep : 600_000
 
 export const summaryLanguageSetting = (s: Settings): string => isLocale(s.summaryLanguage) ? s.summaryLanguage : ''
 export const summaryInstructionsSetting = (s: Settings): string => cleanSummaryInstructions(s.summaryInstructions) ?? ''

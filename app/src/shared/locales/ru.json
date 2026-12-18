@@ -1380,5 +1380,18 @@
   "Switching downloads {name} ({size}) to this PC.": "При переключении на этот ПК скачается {name} ({size}).",
   "Summary instructions": "Инструкции для сводок",
   "Used for every summary. A note you add when regenerating one takes precedence.": "Используются для каждой сводки. Приоритет у заметки, добавленной при повторном создании сводки.",
-  "For example: Focus on decisions, risks and open questions. Keep it short.": "Например: Сосредоточься на решениях, рисках и открытых вопросах. Пиши кратко."
+  "For example: Focus on decisions, risks and open questions. Keep it short.": "Например: Сосредоточься на решениях, рисках и открытых вопросах. Пиши кратко.",
+  "Read meetings in while recording": "Читать встречи уже во время записи",
+  "The summary starts seconds after a call instead of a minute. The notes model and transcription then need memory at the same time.": "Резюме начинается через несколько секунд после звонка, а не через минуту. Модели заметок и расшифровке тогда одновременно нужна память.",
+  "Automatic": "Автоматически",
+  "Wait for speaker names": "Ждать имена говорящих",
+  "How long a summary waits for voices to be told apart. Names that come later still appear in the transcript.": "Сколько резюме ждёт, пока голоса будут различены. Имена, найденные позже, всё равно появятся в расшифровке.",
+  "2 minutes": "2 минуты",
+  "30 seconds": "30 секунд",
+  "Don’t wait": "Не ждать",
+  "Keep the notes model loaded": "Держать модель заметок загруженной",
+  "The next summary or answer starts without loading the model again. It keeps its memory meanwhile.": "Следующее резюме или ответ начинается без повторной загрузки модели. Всё это время она занимает свою память.",
+  "10 minutes": "10 минут",
+  "1 hour": "1 час",
+  "Until Yogurt quits": "Пока Yogurt не закроется"
 }
