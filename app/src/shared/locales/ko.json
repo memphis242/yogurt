@@ -1267,5 +1267,16 @@
   "The next summary or answer starts without loading the model again. It keeps its memory meanwhile.": "다음 요약이나 답변이 모델을 다시 불러오지 않고 시작됩니다. 그동안 메모리를 계속 사용합니다.",
   "10 minutes": "10분",
   "1 hour": "1시간",
-  "Until Yogurt quits": "Yogurt를 종료할 때까지"
+  "Until Yogurt quits": "Yogurt를 종료할 때까지",
+  "Remove a part…": "일부 제거…",
+  "Keep only notes…": "노트만 남기기…",
+  "Yogurt can’t make part of this recording silent. Delete the audio to remove it.": "Yogurt는 이 녹음의 일부를 무음으로 만들 수 없습니다. 제거하려면 오디오를 삭제하세요.",
+  "Yogurt couldn’t change this meeting.": "Yogurt가 이 회의를 변경하지 못했습니다.",
+  "Remove a part?": "일부를 제거할까요?",
+  "The lines in this stretch are deleted for good and the recording is silent there. Your notes and summary stay as they are.": "이 구간의 줄은 영구적으로 삭제되고 녹음은 그 부분이 무음이 됩니다. 노트와 요약은 그대로 유지됩니다.",
+  "From": "시작",
+  "To": "끝",
+  "Keep only notes?": "노트만 남길까요?",
+  "The audio and the transcript are deleted for good. Your notes and summary stay.": "오디오와 전사가 영구적으로 삭제됩니다. 노트와 요약은 유지됩니다.",
+  "Delete audio and transcript": "오디오와 전사 삭제"
 }

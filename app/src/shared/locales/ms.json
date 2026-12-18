@@ -1267,5 +1267,16 @@
   "The next summary or answer starts without loading the model again. It keeps its memory meanwhile.": "Ringkasan atau jawapan seterusnya bermula tanpa memuatkan semula model. Sementara itu ia mengekalkan memorinya.",
   "10 minutes": "10 minit",
   "1 hour": "1 jam",
-  "Until Yogurt quits": "Sehingga Yogurt ditutup"
+  "Until Yogurt quits": "Sehingga Yogurt ditutup",
+  "Remove a part…": "Buang satu bahagian…",
+  "Keep only notes…": "Simpan nota sahaja…",
+  "Yogurt can’t make part of this recording silent. Delete the audio to remove it.": "Yogurt tidak dapat menyenyapkan sebahagian rakaman ini. Padam audio untuk membuangnya.",
+  "Yogurt couldn’t change this meeting.": "Yogurt tidak dapat mengubah mesyuarat ini.",
+  "Remove a part?": "Buang satu bahagian?",
+  "The lines in this stretch are deleted for good and the recording is silent there. Your notes and summary stay as they are.": "Baris dalam bahagian ini dipadam selama-lamanya dan rakaman senyap di situ. Nota dan ringkasan anda kekal seperti sedia ada.",
+  "From": "Dari",
+  "To": "Hingga",
+  "Keep only notes?": "Simpan nota sahaja?",
+  "The audio and the transcript are deleted for good. Your notes and summary stay.": "Audio dan transkrip dipadam selama-lamanya. Nota dan ringkasan anda kekal.",
+  "Delete audio and transcript": "Padam audio dan transkrip"
 }

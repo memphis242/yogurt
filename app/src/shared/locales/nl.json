@@ -1345,5 +1345,16 @@
   "The next summary or answer starts without loading the model again. It keeps its memory meanwhile.": "De volgende samenvatting of het volgende antwoord begint zonder het model opnieuw te laden. Het houdt intussen zijn geheugen vast.",
   "10 minutes": "10 minuten",
   "1 hour": "1 uur",
-  "Until Yogurt quits": "Tot Yogurt stopt"
+  "Until Yogurt quits": "Tot Yogurt stopt",
+  "Remove a part…": "Een deel verwijderen…",
+  "Keep only notes…": "Alleen notities bewaren…",
+  "Yogurt can’t make part of this recording silent. Delete the audio to remove it.": "Yogurt kan een deel van deze opname niet stil maken. Verwijder de audio om het te verwijderen.",
+  "Yogurt couldn’t change this meeting.": "Yogurt kon deze vergadering niet wijzigen.",
+  "Remove a part?": "Een deel verwijderen?",
+  "The lines in this stretch are deleted for good and the recording is silent there. Your notes and summary stay as they are.": "De regels in dit stuk worden definitief verwijderd en de opname is daar stil. Je notities en samenvatting blijven zoals ze zijn.",
+  "From": "Van",
+  "To": "Tot",
+  "Keep only notes?": "Alleen notities bewaren?",
+  "The audio and the transcript are deleted for good. Your notes and summary stay.": "De audio en het transcript worden definitief verwijderd. Je notities en samenvatting blijven.",
+  "Delete audio and transcript": "Audio en transcript verwijderen"
 }

@@ -168,7 +168,7 @@ const Row = memo(function Row({ line: l, focused, name, playing, playable, focus
   if (window.yogurt.fake) (window as unknown as { __rowRenders?: number }).__rowRenders = ((window as unknown as { __rowRenders?: number }).__rowRenders ?? 0) + 1
   const k = key(l), time = clock(l.startMs)
   return (
-    <span data-key={k} data-testid="transcript-line" data-track={l.track} data-start={l.startMs} data-playing={playing || undefined}
+    <span data-key={k} data-testid="transcript-line" data-track={l.track} data-start={l.startMs} data-end={l.endMs} data-playing={playing || undefined}
       role={playable ? 'button' : undefined} aria-label={playable ? t('Play from {time}, {name}: {text}', { time, name, text: l.text }) : undefined}
       tabIndex={playable ? (focusable ? 0 : -1) : undefined} onFocus={(e) => { if (e.target === e.currentTarget) onFocusLine(k) }}
       onClick={(e) => onPlay(l, e)} title={time}

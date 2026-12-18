@@ -1360,5 +1360,16 @@
   "The next summary or answer starts without loading the model again. It keeps its memory meanwhile.": "El siguiente resumen o respuesta empieza sin volver a cargar el modelo. Mientras tanto conserva su memoria.",
   "10 minutes": "10 minutos",
   "1 hour": "1 hora",
-  "Until Yogurt quits": "Hasta cerrar Yogurt"
+  "Until Yogurt quits": "Hasta cerrar Yogurt",
+  "Remove a part…": "Quitar una parte…",
+  "Keep only notes…": "Conservar solo las notas…",
+  "Yogurt can’t make part of this recording silent. Delete the audio to remove it.": "Yogurt no puede silenciar parte de esta grabación. Elimina el audio para quitarla.",
+  "Yogurt couldn’t change this meeting.": "Yogurt no pudo cambiar esta reunión.",
+  "Remove a part?": "¿Quitar una parte?",
+  "The lines in this stretch are deleted for good and the recording is silent there. Your notes and summary stay as they are.": "Las líneas de este tramo se eliminan para siempre y la grabación queda en silencio ahí. Tus notas y tu resumen se quedan como están.",
+  "From": "Desde",
+  "To": "Hasta",
+  "Keep only notes?": "¿Conservar solo las notas?",
+  "The audio and the transcript are deleted for good. Your notes and summary stay.": "El audio y la transcripción se eliminan para siempre. Tus notas y tu resumen se quedan.",
+  "Delete audio and transcript": "Eliminar audio y transcripción"
 }

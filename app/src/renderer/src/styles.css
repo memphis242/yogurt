@@ -1448,3 +1448,9 @@ html.main-window, .main-window body, .main-window #root { overscroll-behavior-x:
 
 /* Small floating surfaces use the original Player elevation. Panels retain --shadow. */
 :root.main-window :is(.transcript-player,.note-floating-ask>.chat-trigger,[data-testid=transcript-latest],[data-testid=transcript-follow],.note-latest,.note-notice,.app-toast,.meeting-selection-bar) { box-shadow:0 2px 8px #0000000D; }
+/* Remove a part (Player.tsx): the stretch, from and to, in the transcript's times */
+.trim-fields { display:flex;gap:12px;margin:0 19px 16px; }
+.trim-field { display:flex;flex-direction:column;gap:4px;flex:1;min-width:0;color:var(--muted);font-size:12px; }
+.trim-input { height:32px;padding:0 8px;border:1px solid var(--line);border-radius:6px;background:transparent;color:var(--ink);font-size:13px;font-variant-numeric:tabular-nums; }
+.trim-input:focus-visible { outline:2px solid var(--focus);outline-offset:-1px; }
+.trim-input[aria-invalid] { border-color:var(--danger); }

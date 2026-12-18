@@ -204,6 +204,8 @@ const api: YogurtApi = {
   audioUpload,
   audio: {
     delete: (id) => ipcRenderer.invoke('audio:delete', id),
+    trim: (id, fromMs, toMs) => ipcRenderer.invoke('audio:trim', id, fromMs, toMs),
+    keepOnlyNotes: (id) => ipcRenderer.invoke('audio:keep-only-notes', id),
     onDeleted: (cb) => {
       const on = (_e: Electron.IpcRendererEvent, id: string) => cb(id)
       ipcRenderer.on('audio:deleted', on)

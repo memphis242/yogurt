@@ -1267,5 +1267,16 @@
   "The next summary or answer starts without loading the model again. It keeps its memory meanwhile.": "สรุปหรือคำตอบถัดไปจะเริ่มโดยไม่ต้องโหลดโมเดลใหม่ ระหว่างนั้นโมเดลจะใช้หน่วยความจำไว้",
   "10 minutes": "10 นาที",
   "1 hour": "1 ชั่วโมง",
-  "Until Yogurt quits": "จนกว่าจะปิด Yogurt"
+  "Until Yogurt quits": "จนกว่าจะปิด Yogurt",
+  "Remove a part…": "ลบบางส่วน…",
+  "Keep only notes…": "เก็บไว้เฉพาะโน้ต…",
+  "Yogurt can’t make part of this recording silent. Delete the audio to remove it.": "Yogurt ไม่สามารถทำให้บางส่วนของการบันทึกนี้เงียบได้ ลบเสียงเพื่อเอาส่วนนั้นออก",
+  "Yogurt couldn’t change this meeting.": "Yogurt เปลี่ยนการประชุมนี้ไม่ได้",
+  "Remove a part?": "ลบบางส่วนหรือไม่",
+  "The lines in this stretch are deleted for good and the recording is silent there. Your notes and summary stay as they are.": "บรรทัดในช่วงนี้จะถูกลบถาวร และการบันทึกจะเงียบในช่วงนั้น โน้ตและสรุปของคุณยังคงเหมือนเดิม",
+  "From": "จาก",
+  "To": "ถึง",
+  "Keep only notes?": "เก็บไว้เฉพาะโน้ตหรือไม่",
+  "The audio and the transcript are deleted for good. Your notes and summary stay.": "เสียงและบทถอดเสียงจะถูกลบถาวร โน้ตและสรุปของคุณยังอยู่",
+  "Delete audio and transcript": "ลบเสียงและบทถอดเสียง"
 }

@@ -767,5 +767,16 @@
   "The next summary or answer starts without loading the model again. It keeps its memory meanwhile.": "The next summary or answer starts without loading the model again. It keeps its memory meanwhile.",
   "10 minutes": "10 minutes",
   "1 hour": "1 hour",
-  "Until Yogurt quits": "Until Yogurt quits"
+  "Until Yogurt quits": "Until Yogurt quits",
+  "Remove a part…": "Remove a part…",
+  "Keep only notes…": "Keep only notes…",
+  "Yogurt can’t make part of this recording silent. Delete the audio to remove it.": "Yogurt can’t make part of this recording silent. Delete the audio to remove it.",
+  "Yogurt couldn’t change this meeting.": "Yogurt couldn’t change this meeting.",
+  "Remove a part?": "Remove a part?",
+  "The lines in this stretch are deleted for good and the recording is silent there. Your notes and summary stay as they are.": "The lines in this stretch are deleted for good and the recording is silent there. Your notes and summary stay as they are.",
+  "From": "From",
+  "To": "To",
+  "Keep only notes?": "Keep only notes?",
+  "The audio and the transcript are deleted for good. Your notes and summary stay.": "The audio and the transcript are deleted for good. Your notes and summary stay.",
+  "Delete audio and transcript": "Delete audio and transcript"
 }

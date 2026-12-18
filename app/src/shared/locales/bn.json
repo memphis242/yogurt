@@ -1303,5 +1303,16 @@
   "The next summary or answer starts without loading the model again. It keeps its memory meanwhile.": "পরের সারাংশ বা উত্তর মডেল আবার লোড না করেই শুরু হয়। ততক্ষণ এটি মেমরি ধরে রাখে।",
   "10 minutes": "১০ মিনিট",
   "1 hour": "১ ঘণ্টা",
-  "Until Yogurt quits": "Yogurt বন্ধ না হওয়া পর্যন্ত"
+  "Until Yogurt quits": "Yogurt বন্ধ না হওয়া পর্যন্ত",
+  "Remove a part…": "একটি অংশ সরান…",
+  "Keep only notes…": "শুধু নোট রাখুন…",
+  "Yogurt can’t make part of this recording silent. Delete the audio to remove it.": "Yogurt এই রেকর্ডিংয়ের অংশ নীরব করতে পারে না। সরাতে অডিও মুছুন।",
+  "Yogurt couldn’t change this meeting.": "Yogurt এই মিটিং বদলাতে পারেনি।",
+  "Remove a part?": "একটি অংশ সরাবেন?",
+  "The lines in this stretch are deleted for good and the recording is silent there. Your notes and summary stay as they are.": "এই অংশের লাইনগুলো স্থায়ীভাবে মুছে যাবে এবং সেখানে রেকর্ডিং নীরব থাকবে। আপনার নোট ও সারাংশ যেমন আছে তেমন থাকবে।",
+  "From": "থেকে",
+  "To": "পর্যন্ত",
+  "Keep only notes?": "শুধু নোট রাখবেন?",
+  "The audio and the transcript are deleted for good. Your notes and summary stay.": "অডিও ও ট্রান্সক্রিপ্ট স্থায়ীভাবে মুছে যাবে। আপনার নোট ও সারাংশ থাকবে।",
+  "Delete audio and transcript": "অডিও ও ট্রান্সক্রিপ্ট মুছুন"
 }

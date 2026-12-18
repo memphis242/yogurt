@@ -82,6 +82,7 @@ import { deleteMeeting } from './deleteMeeting'
 import { emptyTrash, moveToTrash, purgeTrash } from './trash'
 import { createFinishingPass } from './finishingPass'
 import { createScrubber } from './scrub'
+import { keepOnlyNotes, trimMeeting } from './trimMeeting'
 import { isId, text, rewriteNote, notesAiInput } from './ipcArgs'
 import { hookMics } from './mics'
 import { activeCapture, audioHelperPath, hookCapture, joinParts, onCaptureStart, onRecordingEvent, prepareAppend, recordingFinished, recordingPaused, recordingSettled, rejoinInterrupted, setMicMuted, setRecordingPaused, settleRecording, tell, type WarnCode } from './capture'
@@ -1434,6 +1435,20 @@ app.whenReady().then(() => {
   const finishedMeeting = (id: string) => { const m = store.meeting(id); return !!m && m.state !== 'recording' }
   protocol.handle(AUDIO_SCHEME, createAudioHandler({ dirOf: meetingDir, known: finishedMeeting, ready: async (id) => { await rejoined; await recordingSettled(id); if (isFake()) await waitForFakeAudioMetadata() }, exts: audioKinds }))
   ipcMain.handle('audio:delete', (_e, id: unknown) => isId(id) ? removeRecording(id) : 'missing')
+  // Remove a part / Only keep notes (trimMeeting.ts): the transcript and search change, what went is scrubbed from the database
+  const trimDeps = (audioGone: boolean) => ({
+    store, dirOf: (id: string) => join(userDataDir(), 'meetings', id),
+    busy: (id: string) => resumingId === id || stopSavePending(id),
+    settle: async (id: string) => { await rejoined; await recordingFinished(id); await transcriptFinished(id); await voices.settled(id) },
+    changed: (id: string) => {
+      void indexer.changed(id)
+      scrubber.soon()
+      for (const w of BrowserWindow.getAllWindows()) { w.webContents.send('transcript:replaced', id); if (audioGone) w.webContents.send('audio:deleted', id) }
+      win?.webContents.send('meetings:changed')
+    },
+  })
+  ipcMain.handle('audio:trim', (_e, id: unknown, fromMs: unknown, toMs: unknown) => trimMeeting(id, fromMs, toMs, trimDeps(false)))
+  ipcMain.handle('audio:keep-only-notes', (_e, id: unknown) => keepOnlyNotes(id, trimDeps(true)))
   ipcMain.handle('audio:tracks', async (_e, id: unknown) => {
     if (!isId(id) || !finishedMeeting(id)) return []
     // a join (after the meeting, or left over from a crash and redone at launch) rewrites the files: wait for it, 30 s at most

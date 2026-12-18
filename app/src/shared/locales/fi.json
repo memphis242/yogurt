@@ -1348,5 +1348,16 @@
   "The next summary or answer starts without loading the model again. It keeps its memory meanwhile.": "Seuraava yhteenveto tai vastaus alkaa lataamatta mallia uudelleen. Se varaa muistinsa sillä välin.",
   "10 minutes": "10 minuuttia",
   "1 hour": "1 tunti",
-  "Until Yogurt quits": "Kunnes Yogurt suljetaan"
+  "Until Yogurt quits": "Kunnes Yogurt suljetaan",
+  "Remove a part…": "Poista osa…",
+  "Keep only notes…": "Säilytä vain muistiinpanot…",
+  "Yogurt can’t make part of this recording silent. Delete the audio to remove it.": "Yogurt ei voi vaientaa osaa tästä tallenteesta. Poista se poistamalla ääni.",
+  "Yogurt couldn’t change this meeting.": "Yogurt ei voinut muuttaa tätä kokousta.",
+  "Remove a part?": "Poistetaanko osa?",
+  "The lines in this stretch are deleted for good and the recording is silent there. Your notes and summary stay as they are.": "Tämän jakson rivit poistetaan pysyvästi ja tallenne on siinä hiljainen. Muistiinpanosi ja yhteenvetosi pysyvät ennallaan.",
+  "From": "Alkaen",
+  "To": "Asti",
+  "Keep only notes?": "Säilytetäänkö vain muistiinpanot?",
+  "The audio and the transcript are deleted for good. Your notes and summary stay.": "Ääni ja litterointi poistetaan pysyvästi. Muistiinpanosi ja yhteenvetosi säilyvät.",
+  "Delete audio and transcript": "Poista ääni ja litterointi"
 }

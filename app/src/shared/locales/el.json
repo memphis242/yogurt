@@ -1348,5 +1348,16 @@
   "The next summary or answer starts without loading the model again. It keeps its memory meanwhile.": "Η επόμενη σύνοψη ή απάντηση ξεκινά χωρίς νέα φόρτωση του μοντέλου. Ως τότε κρατά τη μνήμη του.",
   "10 minutes": "10 λεπτά",
   "1 hour": "1 ώρα",
-  "Until Yogurt quits": "Μέχρι να κλείσει το Yogurt"
+  "Until Yogurt quits": "Μέχρι να κλείσει το Yogurt",
+  "Remove a part…": "Αφαίρεση τμήματος…",
+  "Keep only notes…": "Διατήρηση μόνο σημειώσεων…",
+  "Yogurt can’t make part of this recording silent. Delete the audio to remove it.": "Το Yogurt δεν μπορεί να κάνει σιωπηλό μέρος αυτής της εγγραφής. Διαγράψτε τον ήχο για να το αφαιρέσετε.",
+  "Yogurt couldn’t change this meeting.": "Το Yogurt δεν μπόρεσε να αλλάξει αυτή τη σύσκεψη.",
+  "Remove a part?": "Αφαίρεση τμήματος;",
+  "The lines in this stretch are deleted for good and the recording is silent there. Your notes and summary stay as they are.": "Οι γραμμές αυτού του τμήματος διαγράφονται οριστικά και η εγγραφή είναι σιωπηλή εκεί. Οι σημειώσεις και η σύνοψή σας μένουν ως έχουν.",
+  "From": "Από",
+  "To": "Έως",
+  "Keep only notes?": "Διατήρηση μόνο σημειώσεων;",
+  "The audio and the transcript are deleted for good. Your notes and summary stay.": "Ο ήχος και η μεταγραφή διαγράφονται οριστικά. Οι σημειώσεις και η σύνοψή σας μένουν.",
+  "Delete audio and transcript": "Διαγραφή ήχου και μεταγραφής"
 }

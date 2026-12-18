@@ -1297,5 +1297,16 @@
   "The next summary or answer starts without loading the model again. It keeps its memory meanwhile.": "A következő összefoglaló vagy válasz a modell újratöltése nélkül indul. Addig megtartja a memóriáját.",
   "10 minutes": "10 perc",
   "1 hour": "1 óra",
-  "Until Yogurt quits": "Amíg a Yogurt be nem zárul"
+  "Until Yogurt quits": "Amíg a Yogurt be nem zárul",
+  "Remove a part…": "Rész eltávolítása…",
+  "Keep only notes…": "Csak a jegyzetek megtartása…",
+  "Yogurt can’t make part of this recording silent. Delete the audio to remove it.": "A Yogurt nem tudja elnémítani a felvétel egy részét. Az eltávolításhoz törölje a hangot.",
+  "Yogurt couldn’t change this meeting.": "A Yogurt nem tudta módosítani ezt a megbeszélést.",
+  "Remove a part?": "Eltávolít egy részt?",
+  "The lines in this stretch are deleted for good and the recording is silent there. Your notes and summary stay as they are.": "A szakasz sorai végleg törlődnek, és ott a felvétel néma lesz. A jegyzetei és az összefoglaló változatlanok maradnak.",
+  "From": "Ettől",
+  "To": "Eddig",
+  "Keep only notes?": "Csak a jegyzeteket tartja meg?",
+  "The audio and the transcript are deleted for good. Your notes and summary stay.": "A hang és az átirat végleg törlődik. A jegyzetei és az összefoglaló megmaradnak.",
+  "Delete audio and transcript": "Hang és átirat törlése"
 }

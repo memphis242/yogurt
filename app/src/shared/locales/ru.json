@@ -1393,5 +1393,16 @@
   "The next summary or answer starts without loading the model again. It keeps its memory meanwhile.": "Следующее резюме или ответ начинается без повторной загрузки модели. Всё это время она занимает свою память.",
   "10 minutes": "10 минут",
   "1 hour": "1 час",
-  "Until Yogurt quits": "Пока Yogurt не закроется"
+  "Until Yogurt quits": "Пока Yogurt не закроется",
+  "Remove a part…": "Удалить часть…",
+  "Keep only notes…": "Оставить только заметки…",
+  "Yogurt can’t make part of this recording silent. Delete the audio to remove it.": "Yogurt не может заглушить часть этой записи. Чтобы убрать её, удалите аудио.",
+  "Yogurt couldn’t change this meeting.": "Yogurt не удалось изменить эту встречу.",
+  "Remove a part?": "Удалить часть?",
+  "The lines in this stretch are deleted for good and the recording is silent there. Your notes and summary stay as they are.": "Строки этого отрезка удаляются навсегда, а запись там становится беззвучной. Ваши заметки и резюме остаются как есть.",
+  "From": "С",
+  "To": "До",
+  "Keep only notes?": "Оставить только заметки?",
+  "The audio and the transcript are deleted for good. Your notes and summary stay.": "Аудио и расшифровка удаляются навсегда. Ваши заметки и резюме остаются.",
+  "Delete audio and transcript": "Удалить аудио и расшифровку"
 }

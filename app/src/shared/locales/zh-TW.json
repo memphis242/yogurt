@@ -1267,5 +1267,16 @@
   "The next summary or answer starts without loading the model again. It keeps its memory meanwhile.": "下一份摘要或回答無需重新載入模型即可開始。在此期間它會持續佔用記憶體。",
   "10 minutes": "10 分鐘",
   "1 hour": "1 小時",
-  "Until Yogurt quits": "直到結束 Yogurt"
+  "Until Yogurt quits": "直到結束 Yogurt",
+  "Remove a part…": "移除一段…",
+  "Keep only notes…": "只保留筆記…",
+  "Yogurt can’t make part of this recording silent. Delete the audio to remove it.": "Yogurt 無法將此錄音的部分內容靜音。請刪除音訊來移除它。",
+  "Yogurt couldn’t change this meeting.": "Yogurt 無法變更此會議。",
+  "Remove a part?": "要移除一段嗎？",
+  "The lines in this stretch are deleted for good and the recording is silent there. Your notes and summary stay as they are.": "這一段的文字會被永久刪除，錄音在此處會變成靜音。你的筆記和摘要保持不變。",
+  "From": "從",
+  "To": "到",
+  "Keep only notes?": "只保留筆記？",
+  "The audio and the transcript are deleted for good. Your notes and summary stay.": "音訊和轉錄會被永久刪除。你的筆記和摘要會保留。",
+  "Delete audio and transcript": "刪除音訊和轉錄"
 }

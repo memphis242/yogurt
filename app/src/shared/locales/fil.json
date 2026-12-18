@@ -1324,5 +1324,16 @@
   "The next summary or answer starts without loading the model again. It keeps its memory meanwhile.": "Magsisimula ang susunod na buod o sagot nang hindi muling nilo-load ang model. Hawak nito ang memory nito habang naghihintay.",
   "10 minutes": "10 minuto",
   "1 hour": "1 oras",
-  "Until Yogurt quits": "Hanggang isara ang Yogurt"
+  "Until Yogurt quits": "Hanggang isara ang Yogurt",
+  "Remove a part…": "Mag-alis ng bahagi…",
+  "Keep only notes…": "Itago lang ang mga tala…",
+  "Yogurt can’t make part of this recording silent. Delete the audio to remove it.": "Hindi kayang patahimikin ng Yogurt ang bahagi ng recording na ito. Burahin ang audio para alisin ito.",
+  "Yogurt couldn’t change this meeting.": "Hindi mabago ng Yogurt ang meeting na ito.",
+  "Remove a part?": "Mag-alis ng bahagi?",
+  "The lines in this stretch are deleted for good and the recording is silent there. Your notes and summary stay as they are.": "Permanenteng mabubura ang mga linya sa bahaging ito at tahimik doon ang recording. Mananatili ang iyong mga tala at buod.",
+  "From": "Mula",
+  "To": "Hanggang",
+  "Keep only notes?": "Itago lang ang mga tala?",
+  "The audio and the transcript are deleted for good. Your notes and summary stay.": "Permanenteng mabubura ang audio at transcript. Mananatili ang iyong mga tala at buod.",
+  "Delete audio and transcript": "Burahin ang audio at transcript"
 }

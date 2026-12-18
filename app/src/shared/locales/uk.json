@@ -1395,5 +1395,16 @@
   "The next summary or answer starts without loading the model again. It keeps its memory meanwhile.": "Наступний підсумок або відповідь починається без повторного завантаження моделі. Увесь цей час вона займає свою пам’ять.",
   "10 minutes": "10 хвилин",
   "1 hour": "1 година",
-  "Until Yogurt quits": "Доки Yogurt не закриється"
+  "Until Yogurt quits": "Доки Yogurt не закриється",
+  "Remove a part…": "Вилучити частину…",
+  "Keep only notes…": "Залишити лише нотатки…",
+  "Yogurt can’t make part of this recording silent. Delete the audio to remove it.": "Yogurt не може зробити частину цього запису беззвучною. Щоб прибрати її, видаліть аудіо.",
+  "Yogurt couldn’t change this meeting.": "Yogurt не вдалося змінити цю зустріч.",
+  "Remove a part?": "Вилучити частину?",
+  "The lines in this stretch are deleted for good and the recording is silent there. Your notes and summary stay as they are.": "Рядки цього відрізка видаляються назавжди, а запис там стає беззвучним. Ваші нотатки й підсумок залишаються як є.",
+  "From": "Від",
+  "To": "До",
+  "Keep only notes?": "Залишити лише нотатки?",
+  "The audio and the transcript are deleted for good. Your notes and summary stay.": "Аудіо й транскрипцію буде видалено назавжди. Ваші нотатки й підсумок залишаться.",
+  "Delete audio and transcript": "Видалити аудіо й транскрипцію"
 }

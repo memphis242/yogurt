@@ -1345,5 +1345,16 @@
   "The next summary or answer starts without loading the model again. It keeps its memory meanwhile.": "Nästa sammanfattning eller svar börjar utan att modellen läses in igen. Den behåller sitt minne under tiden.",
   "10 minutes": "10 minuter",
   "1 hour": "1 timme",
-  "Until Yogurt quits": "Tills Yogurt avslutas"
+  "Until Yogurt quits": "Tills Yogurt avslutas",
+  "Remove a part…": "Ta bort en del…",
+  "Keep only notes…": "Behåll bara anteckningar…",
+  "Yogurt can’t make part of this recording silent. Delete the audio to remove it.": "Yogurt kan inte tysta en del av den här inspelningen. Radera ljudet för att ta bort den.",
+  "Yogurt couldn’t change this meeting.": "Yogurt kunde inte ändra det här mötet.",
+  "Remove a part?": "Ta bort en del?",
+  "The lines in this stretch are deleted for good and the recording is silent there. Your notes and summary stay as they are.": "Raderna i den här delen raderas permanent och inspelningen är tyst där. Dina anteckningar och din sammanfattning blir kvar som de är.",
+  "From": "Från",
+  "To": "Till",
+  "Keep only notes?": "Behåll bara anteckningar?",
+  "The audio and the transcript are deleted for good. Your notes and summary stay.": "Ljudet och transkriptionen raderas permanent. Dina anteckningar och din sammanfattning blir kvar.",
+  "Delete audio and transcript": "Radera ljud och transkription"
 }

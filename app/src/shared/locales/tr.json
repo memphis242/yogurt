@@ -1297,5 +1297,16 @@
   "The next summary or answer starts without loading the model again. It keeps its memory meanwhile.": "Sonraki özet veya yanıt modeli yeniden yüklemeden başlar. Bu sırada belleğini tutar.",
   "10 minutes": "10 dakika",
   "1 hour": "1 saat",
-  "Until Yogurt quits": "Yogurt kapanana kadar"
+  "Until Yogurt quits": "Yogurt kapanana kadar",
+  "Remove a part…": "Bir bölümü kaldır…",
+  "Keep only notes…": "Yalnızca notları tut…",
+  "Yogurt can’t make part of this recording silent. Delete the audio to remove it.": "Yogurt bu kaydın bir bölümünü sessiz yapamıyor. Kaldırmak için sesi silin.",
+  "Yogurt couldn’t change this meeting.": "Yogurt bu toplantıyı değiştiremedi.",
+  "Remove a part?": "Bir bölüm kaldırılsın mı?",
+  "The lines in this stretch are deleted for good and the recording is silent there. Your notes and summary stay as they are.": "Bu aralıktaki satırlar kalıcı olarak silinir ve kayıt orada sessiz olur. Notlarınız ve özetiniz olduğu gibi kalır.",
+  "From": "Başlangıç",
+  "To": "Bitiş",
+  "Keep only notes?": "Yalnızca notlar tutulsun mu?",
+  "The audio and the transcript are deleted for good. Your notes and summary stay.": "Ses ve döküm kalıcı olarak silinir. Notlarınız ve özetiniz kalır.",
+  "Delete audio and transcript": "Sesi ve dökümü sil"
 }

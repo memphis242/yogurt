@@ -29,6 +29,16 @@ export function clock(ms: number): string {
   return h ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`
 }
 
+/** A time typed as clock() writes it (m:ss or h:mm:ss, or plain seconds), in ms; null for anything else */
+export function parseClock(text: string): number | null {
+  const t = text.trim()
+  if (!/^\d+(:\d{1,2}){0,2}$/.test(t)) return null
+  // "75" is seconds, "1:15" minutes and seconds, "1:02:15" hours too; past the first, each part is under 60
+  const parts = t.split(':').map(Number)
+  if (parts.slice(1).some((p) => p >= 60)) return null
+  return parts.reduce((total, p) => total * 60 + p, 0) * 1000
+}
+
 /** Lines in a row from the same voice, so each turn shows its name and time once */
 export function turns<L extends Pick<Said, 'track' | 'startMs' | 'speaker'> & { endMs?: number }>(lines: L[]): L[][] {
   const out: L[][] = []

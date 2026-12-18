@@ -1357,5 +1357,16 @@
   "The next summary or answer starts without loading the model again. It keeps its memory meanwhile.": "הסיכום או התשובה הבאים מתחילים בלי לטעון את המודל מחדש. בינתיים הוא שומר על הזיכרון שלו.",
   "10 minutes": "10 דקות",
   "1 hour": "שעה",
-  "Until Yogurt quits": "עד ש־Yogurt נסגר"
+  "Until Yogurt quits": "עד ש־Yogurt נסגר",
+  "Remove a part…": "הסרת קטע…",
+  "Keep only notes…": "השארת ההערות בלבד…",
+  "Yogurt can’t make part of this recording silent. Delete the audio to remove it.": "Yogurt לא יכול להשתיק חלק מההקלטה הזו. כדי להסיר אותו, מחקו את השמע.",
+  "Yogurt couldn’t change this meeting.": "Yogurt לא הצליח לשנות את הפגישה הזו.",
+  "Remove a part?": "להסיר קטע?",
+  "The lines in this stretch are deleted for good and the recording is silent there. Your notes and summary stay as they are.": "השורות בקטע הזה יימחקו לצמיתות וההקלטה תהיה שקטה שם. ההערות והסיכום שלכם יישארו כמו שהם.",
+  "From": "מ־",
+  "To": "עד",
+  "Keep only notes?": "להשאיר את ההערות בלבד?",
+  "The audio and the transcript are deleted for good. Your notes and summary stay.": "השמע והתמליל יימחקו לצמיתות. ההערות והסיכום שלכם יישארו.",
+  "Delete audio and transcript": "מחיקת השמע והתמליל"
 }

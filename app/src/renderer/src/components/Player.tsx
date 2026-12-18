@@ -3,9 +3,9 @@ import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'reac
 import { Menu } from '@base-ui/react/menu'
 import { Modal, ModalClose } from './Modal'
 import { InlineError } from './InlineError'
-import { Ellipsis, Pause, Play, Trash2 } from './Icons'
+import { Ellipsis, FileText, Pause, Play, Scissors, Trash2 } from './Icons'
 import { language, t } from '../../../shared/i18n'
-import { clock } from '../../../shared/transcript'
+import { clock, parseClock } from '../../../shared/transcript'
 import { Swap } from './Swap'
 import { recordingDeletedToast } from './TrashToast'
 
@@ -28,6 +28,12 @@ type PlayerProps = { id: string; tracks: Track[]; openTranscript?: () => void; r
 export function Player(props: PlayerProps) { return props.tracks.length ? <MeetingPlayer key={props.id} {...props} /> : null }
 function MeetingPlayer({ id, tracks, openTranscript, ref, onTime, onPlaying, onBusy }: PlayerProps) {
   const [confirm, setConfirm] = useState(false)
+  /** Remove a part: the stretch it opens with (the lines selected in the transcript, or from where it is playing) */
+  const [trim, setTrim] = useState<{ fromMs: number; toMs: number }>()
+  const [keepNotes, setKeepNotes] = useState(false)
+  const selected = useRef<{ fromMs: number; toMs: number }>(undefined)
+  /** a new version of the files after a part was made silent: the elements load them again */
+  const [version, setVersion] = useState(0)
   const [menuOpen, setMenuOpen] = useState(false)
   const [deleted, setDeleted] = useState(false)
   const menuButton = useRef<HTMLButtonElement>(null)
@@ -125,10 +131,18 @@ function MeetingPlayer({ id, tracks, openTranscript, ref, onTime, onPlaying, onB
   const more = (
     <Menu.Root modal={false} onOpenChange={setMenuOpen}>
       <ActionTooltip><Menu.Trigger ref={menuButton} data-testid="recording-menu" aria-label={t('More')}
+        // a click collapses the selection before the menu opens: the lines selected are read as the pointer goes down
+        onPointerDown={() => { selected.current = selectedStretch() }} onKeyDown={() => { selected.current = selectedStretch() }}
         className="ghost-btn workspace-icon ms-auto"><Ellipsis size={17} aria-hidden="true" /></Menu.Trigger></ActionTooltip>
       <Menu.Portal>
         <Menu.Positioner side="top" align="end" sideOffset={6} className="ask-menu-positioner">
           <Menu.Popup className="menu-entry ask-actions-menu player-audio-menu" aria-label={t('More')} finalFocus={confirm ? false : menuButton} onKeyDown={e => { if (e.key === 'Escape') e.stopPropagation() }}>
+            <Menu.Item data-testid="recording-trim" onClick={() => { pause(); menuButton.current?.focus(); setTrim(selected.current ?? selectedStretch() ?? { fromMs: Math.floor(time) * 1000, toMs: Math.floor(time) * 1000 + 60_000 }) }}>
+              <Scissors size={14} aria-hidden="true" />{t('Remove a part…')}
+            </Menu.Item>
+            <Menu.Item data-testid="recording-keep-notes" className="text-danger" onClick={() => { pause(); menuButton.current?.focus(); setKeepNotes(true) }}>
+              <FileText size={14} aria-hidden="true" />{t('Keep only notes…')}
+            </Menu.Item>
             <Menu.Item data-testid="recording-delete" className="text-danger" onClick={() => { pause(); menuButton.current?.focus(); setConfirm(true) }}>
               <Trash2 size={14} aria-hidden="true" />{t('Delete audio')}
             </Menu.Item>
@@ -140,7 +154,7 @@ function MeetingPlayer({ id, tracks, openTranscript, ref, onTime, onPlaying, onB
   return (
     <div data-testid="player" className="transcript-player text-xs text-muted">
       {shown.map((tr) => (
-        <audio key={tr} data-testid={`player-audio-${tr}`} data-track={tr} preload="metadata" src={`yogurt-audio://${id}/${tr}`}
+        <audio key={tr} data-testid={`player-audio-${tr}`} data-track={tr} preload="metadata" src={`yogurt-audio://${id}/${tr}${version ? `?v=${version}` : ''}`}
           ref={(a) => { if (a) { els.current[tr] = a; owned.current.add(a) } else delete els.current[tr] }}
           onLoadedMetadata={e => {
             const track = e.currentTarget
@@ -181,6 +195,11 @@ function MeetingPlayer({ id, tracks, openTranscript, ref, onTime, onPlaying, onB
         </button>
         {more}
       </div>}
+      {trim && <TrimPart id={id} initial={trim} onCancel={() => { setTrim(undefined); menuButton.current?.focus() }} onDone={() => { setTrim(undefined); setVersion((v) => v + 1) }} />}
+      {keepNotes && <KeepOnlyNotes id={id} onCancel={() => { setKeepNotes(false); menuButton.current?.focus() }} onDone={() => {
+        for (const a of owned.current) { a.pause(); a.removeAttribute('src'); a.load() }
+        setKeepNotes(false); setDeleted(true); setPlaying(false); onTimeRef.current?.(null); onPlayingRef.current?.(false)
+      }} />}
       {confirm && <DeleteRecording id={id} onCancel={() => { setConfirm(false); menuButton.current?.focus() }} onDeleted={() => {
         for (const a of owned.current) { a.pause(); a.removeAttribute('src'); a.load() }
         setConfirm(false); setDeleted(true); setPlaying(false); onTimeRef.current?.(null); onPlayingRef.current?.(false)
@@ -208,6 +227,78 @@ export function DeleteRecording({ id, onCancel, onDeleted }: { id: string; onCan
     <div className="modal-actions">
       <button data-testid="recording-delete-yes" className="modal-button danger" disabled={busy} onClick={() => void yes()}>{t('Delete audio')}</button>
       <ModalClose data-testid="recording-delete-cancel" data-dialog-cancel className="workspace-button" disabled={busy}>{t('Cancel')}</ModalClose>
+    </div>
+  </Modal>
+}
+
+/** the transcript lines the selection touches, as a stretch: what Remove a part opens with */
+function selectedStretch(): { fromMs: number; toMs: number } | undefined {
+  const sel = window.getSelection()
+  if (!sel || sel.isCollapsed || !sel.rangeCount) return undefined
+  const range = sel.getRangeAt(0)
+  const lines = [...document.querySelectorAll<HTMLElement>('[data-testid="transcript-line"]')].filter((el) => range.intersectsNode(el))
+  const starts = lines.map((el) => Number(el.dataset.start)).filter(Number.isFinite)
+  const ends = lines.map((el) => Number(el.dataset.end)).filter(Number.isFinite)
+  return starts.length && ends.length ? { fromMs: Math.min(...starts), toMs: Math.max(...ends) } : undefined
+}
+
+const trimError = (r: string) => r === 'recording' ? t('Stop the recording first.')
+  : r === 'audio-format' ? t('Yogurt can’t make part of this recording silent. Delete the audio to remove it.')
+    : t('Yogurt couldn’t change this meeting.')
+
+/**
+ * Remove a part: the lines from one time to another go, and the recording is silent there. The times are the
+ * transcript's (m:ss); what the summary says about that part stays until the summary is written again.
+ */
+export function TrimPart({ id, initial, onCancel, onDone }: { id: string; initial: { fromMs: number; toMs: number }; onCancel: () => void; onDone: () => void }) {
+  const [from, setFrom] = useState(clock(initial.fromMs))
+  // whole seconds, outward: the stretch shown covers all of the lines it opened with, their audio too
+  const [to, setTo] = useState(clock(Math.ceil(Math.max(initial.toMs, initial.fromMs + 1000) / 1000) * 1000))
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState<string>()
+  const fromMs = parseClock(from), toMs = parseClock(to)
+  const valid = fromMs !== null && toMs !== null && toMs > fromMs
+  const yes = async () => {
+    if (busy || !valid) return
+    setBusy(true); setFailed(undefined)
+    const r = await window.yogurt.audio.trim(id, fromMs, toMs).catch(() => ({ result: 'failed' as const }))
+    setBusy(false)
+    if (r.result === 'trimmed') { onDone(); return }
+    if (r.result === 'missing') { onCancel(); return }
+    setFailed(trimError(r.result))
+  }
+  return <Modal testId="recording-trim-confirm" role="alertdialog" title={t('Remove a part?')}
+    description={t('The lines in this stretch are deleted for good and the recording is silent there. Your notes and summary stay as they are.')} busy={busy} onCancel={onCancel}>
+    <div className="trim-fields">
+      <label className="trim-field">{t('From')}<input data-testid="recording-trim-from" className="trim-input" inputMode="numeric" value={from} onChange={(e) => setFrom(e.target.value)} aria-invalid={fromMs === null || undefined} /></label>
+      <label className="trim-field">{t('To')}<input data-testid="recording-trim-to" className="trim-input" inputMode="numeric" value={to} onChange={(e) => setTo(e.target.value)} aria-invalid={toMs === null || (fromMs !== null && toMs !== null && toMs <= fromMs) || undefined} /></label>
+    </div>
+    {failed && <InlineError testId="recording-trim-failed" className="inline-error-in-dialog"><span>{failed}</span></InlineError>}
+    <div className="modal-actions">
+      <button data-testid="recording-trim-yes" className="modal-button danger" disabled={busy || !valid} onClick={() => void yes()}>{t('Remove')}</button>
+      <ModalClose data-testid="recording-trim-cancel" data-dialog-cancel className="workspace-button" disabled={busy}>{t('Cancel')}</ModalClose>
+    </div>
+  </Modal>
+}
+
+/** Keep only notes: the recording and the transcript are deleted for good; the person's notes and the summary stay */
+export function KeepOnlyNotes({ id, onCancel, onDone }: { id: string; onCancel: () => void; onDone: () => void }) {
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState<string>()
+  const yes = async () => {
+    if (busy) return
+    setBusy(true); setFailed(undefined)
+    const r = await window.yogurt.audio.keepOnlyNotes(id).catch(() => ({ result: 'failed' as const }))
+    setBusy(false)
+    if (r.result === 'trimmed' || r.result === 'missing') { onDone(); return }
+    setFailed(trimError(r.result))
+  }
+  return <Modal testId="recording-keep-notes-confirm" role="alertdialog" title={t('Keep only notes?')}
+    description={t('The audio and the transcript are deleted for good. Your notes and summary stay.')} busy={busy} onCancel={onCancel}>
+    {failed && <InlineError testId="recording-keep-notes-failed" className="inline-error-in-dialog"><span>{failed}</span></InlineError>}
+    <div className="modal-actions">
+      <button data-testid="recording-keep-notes-yes" className="modal-button danger" disabled={busy} onClick={() => void yes()}>{t('Delete audio and transcript')}</button>
+      <ModalClose data-testid="recording-keep-notes-cancel" data-dialog-cancel className="workspace-button" disabled={busy}>{t('Cancel')}</ModalClose>
     </div>
   </Modal>
 }

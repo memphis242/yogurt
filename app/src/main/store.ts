@@ -755,6 +755,16 @@ export class Store {
   }
   /** the meeting's lines in order; hidden echo lines left out unless asked for */
   /** last: only the latest lines (the recorder's hover reads a recent tail, however long the meeting runs) */
+  /**
+   * A meeting's lines that overlap [fromMs, toMs), hidden ones too, gone (their words leave the search index by
+   * trigger); without a range, every line. Returns how many went.
+   */
+  removeSegments(meetingId: string, range?: { fromMs: number; toMs: number }): number {
+    const r = range
+      ? this.db.prepare('DELETE FROM segments WHERE meeting_id = ? AND start_ms < ? AND end_ms > ?').run(meetingId, range.toMs, range.fromMs)
+      : this.db.prepare('DELETE FROM segments WHERE meeting_id = ?').run(meetingId)
+    return Number(r.changes)
+  }
   segments(meetingId: string, o: { hidden?: boolean; last?: number } = {}): Segment[] {
     const where = o.hidden ? 'meeting_id = ?' : 'meeting_id = ? AND hidden = 0'
     if (o.last) return (this.db.prepare(`SELECT * FROM (SELECT * FROM segments WHERE ${where} ORDER BY start_ms DESC, id DESC LIMIT ?) ORDER BY start_ms, id`).all(meetingId, o.last) as Row[]).map(toSegment)

@@ -1267,5 +1267,16 @@
   "The next summary or answer starts without loading the model again. It keeps its memory meanwhile.": "次の要約や回答がモデルを読み込み直さずに始まります。その間もメモリを使い続けます。",
   "10 minutes": "10分",
   "1 hour": "1時間",
-  "Until Yogurt quits": "Yogurtを終了するまで"
+  "Until Yogurt quits": "Yogurtを終了するまで",
+  "Remove a part…": "一部を削除…",
+  "Keep only notes…": "メモだけ残す…",
+  "Yogurt can’t make part of this recording silent. Delete the audio to remove it.": "Yogurtはこの録音の一部を無音にできません。削除するには音声を削除してください。",
+  "Yogurt couldn’t change this meeting.": "Yogurtはこの会議を変更できませんでした。",
+  "Remove a part?": "一部を削除しますか？",
+  "The lines in this stretch are deleted for good and the recording is silent there. Your notes and summary stay as they are.": "この区間の行は完全に削除され、録音のその部分は無音になります。メモと要約はそのまま残ります。",
+  "From": "開始",
+  "To": "終了",
+  "Keep only notes?": "メモだけ残しますか？",
+  "The audio and the transcript are deleted for good. Your notes and summary stay.": "音声と文字起こしは完全に削除されます。メモと要約は残ります。",
+  "Delete audio and transcript": "音声と文字起こしを削除"
 }

@@ -1371,5 +1371,16 @@
   "The next summary or answer starts without loading the model again. It keeps its memory meanwhile.": "Următorul rezumat sau răspuns începe fără a reîncărca modelul. Între timp își păstrează memoria.",
   "10 minutes": "10 minute",
   "1 hour": "1 oră",
-  "Until Yogurt quits": "Până la închiderea Yogurt"
+  "Until Yogurt quits": "Până la închiderea Yogurt",
+  "Remove a part…": "Elimină o parte…",
+  "Keep only notes…": "Păstrează doar notițele…",
+  "Yogurt can’t make part of this recording silent. Delete the audio to remove it.": "Yogurt nu poate face silențioasă o parte din această înregistrare. Șterge sunetul ca s-o elimini.",
+  "Yogurt couldn’t change this meeting.": "Yogurt nu a putut modifica această întâlnire.",
+  "Remove a part?": "Elimini o parte?",
+  "The lines in this stretch are deleted for good and the recording is silent there. Your notes and summary stay as they are.": "Rândurile din această porțiune se șterg definitiv, iar înregistrarea e silențioasă acolo. Notițele și rezumatul tău rămân cum sunt.",
+  "From": "De la",
+  "To": "Până la",
+  "Keep only notes?": "Păstrezi doar notițele?",
+  "The audio and the transcript are deleted for good. Your notes and summary stay.": "Sunetul și transcrierea se șterg definitiv. Notițele și rezumatul tău rămân.",
+  "Delete audio and transcript": "Șterge sunetul și transcrierea"
 }

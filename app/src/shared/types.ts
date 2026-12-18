@@ -30,6 +30,8 @@ export type OnboardingPlan = { granola?: boolean; intro: boolean; steps: Onboard
 /** a permission still off after the first run, for home's Finish setup */
 export type MissingPermission = { kind: PermissionKind; status: Access; essential: boolean }
 export type DeleteRecordingResult = 'deleted' | 'missing' | 'recording' | 'not-transcribed' | 'kept' | 'failed'
+/** Remove a part / Only keep notes (main/trimMeeting.ts): how many lines went and how many tracks were changed */
+export type TrimResult = { result: 'trimmed'; lines: number; tracks: number } | { result: 'missing' | 'recording' | 'audio-format' | 'failed' }
 
 export type Theme = 'light' | 'dark' | 'system'
 export type RecordingIndicator = 'pill' | 'notch' | 'off'
@@ -347,6 +349,10 @@ export type YogurtApi = {
   }
   audio: {
     delete(id: string): Promise<DeleteRecordingResult>
+    /** a stretch of the meeting gone: its lines, and the audio there made silent */
+    trim(id: string, fromMs: number, toMs: number): Promise<TrimResult>
+    /** the recording and the transcript gone; the notes and summary stay */
+    keepOnlyNotes(id: string): Promise<TrimResult>
     onDeleted(cb: (id: string) => void): () => void
     /** the tracks there are to play, once the recording is finished (none while it records) */
     tracks(meetingId: string): Promise<Array<'me' | 'them'>>

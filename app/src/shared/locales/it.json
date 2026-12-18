@@ -1366,5 +1366,16 @@
   "The next summary or answer starts without loading the model again. It keeps its memory meanwhile.": "Il riepilogo o la risposta successivi partono senza ricaricare il modello. Nel frattempo mantiene la sua memoria.",
   "10 minutes": "10 minuti",
   "1 hour": "1 ora",
-  "Until Yogurt quits": "Finché Yogurt non viene chiuso"
+  "Until Yogurt quits": "Finché Yogurt non viene chiuso",
+  "Remove a part…": "Rimuovi una parte…",
+  "Keep only notes…": "Mantieni solo le note…",
+  "Yogurt can’t make part of this recording silent. Delete the audio to remove it.": "Yogurt non può rendere muta una parte di questa registrazione. Elimina l’audio per rimuoverla.",
+  "Yogurt couldn’t change this meeting.": "Yogurt non è riuscito a modificare questa riunione.",
+  "Remove a part?": "Rimuovere una parte?",
+  "The lines in this stretch are deleted for good and the recording is silent there. Your notes and summary stay as they are.": "Le righe di questo tratto vengono eliminate per sempre e lì la registrazione è muta. Le tue note e il riepilogo restano come sono.",
+  "From": "Da",
+  "To": "A",
+  "Keep only notes?": "Mantenere solo le note?",
+  "The audio and the transcript are deleted for good. Your notes and summary stay.": "L’audio e la trascrizione vengono eliminati per sempre. Le tue note e il riepilogo restano.",
+  "Delete audio and transcript": "Elimina audio e trascrizione"
 }
