@@ -302,6 +302,8 @@ export class Store {
     this.db.exec(`
       PRAGMA journal_mode = WAL;
       PRAGMA foreign_keys = ON;
+      -- what is deleted or overwritten is zeroed in the file, not left in free pages (scrub() does the rest)
+      PRAGMA secure_delete = ON;
       CREATE TABLE IF NOT EXISTS own_emails (email TEXT PRIMARY KEY);
       -- Kept after meeting deletion so its owner can still stop sharing. Credentials are sealed by safeStorage.
       CREATE TABLE IF NOT EXISTS meeting_shares (id TEXT PRIMARY KEY, meeting_id TEXT NOT NULL, payload TEXT NOT NULL);
@@ -440,6 +442,16 @@ export class Store {
       this.db.exec(`UPDATE meetings SET transcription_pending = 1 WHERE state IN ('stopped', 'done') AND trashed_at IS NULL
         AND NOT EXISTS (SELECT 1 FROM segments s WHERE s.meeting_id = meetings.id)`)
       this.db.exec('PRAGMA user_version = 2')
+    }
+    // the search tables drop a deleted line's words from their index at once, rather than marking them deleted
+    // (SQLite 3.44+); a setting kept in the database, so set on every open is a no-op after the first
+    for (const t of ['segments_fts', 'notes_fts']) {
+      try { this.db.prepare(`INSERT INTO ${t}(${t}, rank) VALUES ('secure-delete', 1)`).run() } catch (e) { console.warn(`${t}: secure-delete not available`, e) }
+    }
+    // Version 3: secure_delete is on from here; what was deleted before still sits in free pages until a first VACUUM
+    if (Number((this.db.prepare('PRAGMA user_version').get() as Row).user_version) < 3) {
+      this.firstScrub = true
+      this.db.exec('PRAGMA user_version = 3')
     }
     // A note saved with one person twice (a call's name beside the invite's bare address) is one row again; cheap, so every open.
     try {
@@ -603,6 +615,24 @@ export class Store {
     return removed
   }
   deleteMeeting(id: string) { this.db.prepare('DELETE FROM meetings WHERE id = ?').run(id) }
+  /** set when this database was opened for the first time with secure_delete: its old free pages want a VACUUM */
+  firstScrub = false
+  /**
+   * After something is deleted for good: the write-ahead log, which still holds the pages as they were before, is
+   * written into the database and cut to nothing; the search indexes are merged so no old segment keeps a deleted
+   * word; and the file is rewritten (VACUUM) when asked or when a quarter of it is free pages. secure_delete already
+   * zeroes what is deleted, so the VACUUM is for the size and for what was deleted before it was on.
+   * busy: a reader (⌘K's thread) held the log, so it was not all cut; the next scrub tries again.
+   */
+  scrub(o: { vacuum?: boolean } = {}): { vacuumed: boolean; busy: boolean } {
+    for (const t of ['segments_fts', 'notes_fts']) this.db.prepare(`INSERT INTO ${t}(${t}) VALUES ('optimize')`).run()
+    const pages = Number((this.db.prepare('PRAGMA page_count').get() as Row).page_count)
+    const free = Number((this.db.prepare('PRAGMA freelist_count').get() as Row).freelist_count)
+    const vacuumed = !!o.vacuum || this.firstScrub || (pages > 0 && free * 4 >= pages && free > 0)
+    if (vacuumed) { this.db.exec('VACUUM'); this.firstScrub = false }
+    const r = this.db.prepare('PRAGMA wal_checkpoint(TRUNCATE)').get() as Row
+    return { vacuumed, busy: Number(r.busy) !== 0 }
+  }
   /**
    * Moved to the Trash: everything of it stays (lines, notes, audio, its places in folders) so a restore puts it back
    * as it was, but every list, search and chat leaves it out. Never while it records. false: it wasn't moved.

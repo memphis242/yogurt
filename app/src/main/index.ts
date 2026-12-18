@@ -81,6 +81,7 @@ import { activeMeeting, bindMeetingApp, changeAttendee, getMeeting, initMeetings
 import { deleteMeeting } from './deleteMeeting'
 import { emptyTrash, moveToTrash, purgeTrash } from './trash'
 import { createFinishingPass } from './finishingPass'
+import { createScrubber } from './scrub'
 import { isId, text, rewriteNote, notesAiInput } from './ipcArgs'
 import { hookMics } from './mics'
 import { activeCapture, audioHelperPath, hookCapture, joinParts, onCaptureStart, onRecordingEvent, prepareAppend, recordingFinished, recordingPaused, recordingSettled, rejoinInterrupted, setMicMuted, setRecordingPaused, settleRecording, tell, type WarnCode } from './capture'
@@ -910,6 +911,11 @@ app.whenReady().then(() => {
   ipcMain.handle('setup:download-upgrade', () => setup.downloadUpgrade())
   const store = openStore(join(userDataDir(), 'yogurt.db'))
   storeRef = store
+  // after a permanent delete: the log cut and the search indexes merged, so what was deleted is not left in the files
+  const scrubber = createScrubber(store)
+  app.on('will-quit', () => scrubber.flush())
+  // a database from before secure_delete: its old free pages rewritten once, a minute in so launch isn't slowed
+  if (store.firstScrub) setTimeout(() => scrubber.soon({ vacuum: true }), 60_000).unref()
   store.markInterrupted(Date.now(), (id) => lastRecordedAt(join(userDataDir(), 'meetings', id)))
   if (isPreview()) {
     // a made-up library to look at; a first run stays as a new person finds it, empty
@@ -1702,6 +1708,7 @@ app.whenReady().then(() => {
     // Actual writer completion: deleteMeeting refuses deletion if this wait times out.
     settle: async (id) => { await Promise.all([recordingFinished(id), transcriptFinished(id)]) },
     removed: (id) => {
+      scrubber.soon()
       notes.forgetDrafts(id)
       // Empty Trash, Delete forever and the 30-day purge: a link left live (a failed stop, or trashed by an older version) stops
       void links.end(id)
@@ -1745,6 +1752,7 @@ app.whenReady().then(() => {
       const discussed = new Set(library.conversations().filter(c => c.draft || c.draftChips.length || library.turns(c.id).length)
         .flatMap(c => [...c.chips, ...c.draftChips, ...(c.firstChips ?? [])].filter(chip => chip.kind === 'meeting').map(chip => chip.id)))
       if (store.tidyPrepared(Date.now(), id => route === `/note/${id}` || existsSync(meetingDir(id)) || discussed.has(id) || links.live(id))) {
+        scrubber.soon()
         win?.webContents.send('meetings:changed'); win?.webContents.send('folders:changed')
       }
     } catch (e) { console.warn('tidying prepared notes failed', e) }
