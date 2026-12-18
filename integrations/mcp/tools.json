@@ -8,7 +8,7 @@
   "tools": [
     {
       "name": "list_folders",
-      "description": "The folders the person files meetings in: id, name and how many meetings each holds. Pass a folder to list_meetings or search to read only its meetings.",
+      "description": "The folders the person files meetings in, as a tree: id, name, parent (the id of the folder it is in, null at the top level), path (\"Work / Clients / Acme\") and how many meetings each holds, those in its subfolders too. Pass a folder to list_meetings or search to read only its meetings (its subfolders included).",
       "inputSchema": {
         "type": "object",
         "properties": {}
@@ -30,7 +30,7 @@
           },
           "folder": {
             "type": "string",
-            "description": "Only meetings in this folder: its id or name, from list_folders"
+            "description": "Only meetings in this folder and the folders inside it: its id, name or path, from list_folders"
           },
           "person": {
             "type": "string",
@@ -54,7 +54,7 @@
     },
     {
       "name": "get_meeting",
-      "description": "One meeting: its details, the link that opens it in Yogurt, its attendees with their emails, the calendar event it is linked to (calendar_event: title, start, end, calendar; null when none), the folder Yogurt suggests for it (suggested_folder, null when none), the notes the person typed (myNotes) and Yogurt's written summary (Markdown).",
+      "description": "One meeting: its details, the link that opens it in Yogurt, its attendees with their emails, the calendar event it is linked to (calendar_event: title, start, end, calendar; null when none), the folder Yogurt suggests for it (suggested_folder: id, name and path, or a new folder Yogurt proposes making, with new: true and no id; null when none), the notes the person typed (myNotes) and Yogurt's written summary (Markdown).",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -130,7 +130,7 @@
           },
           "folder": {
             "type": "string",
-            "description": "Only meetings in this folder: its id or name, from list_folders"
+            "description": "Only meetings in this folder and the folders inside it: its id, name or path, from list_folders"
           },
           "person": {
             "type": "string",
@@ -162,7 +162,7 @@
           },
           "folder": {
             "type": "string",
-            "description": "Only meetings in this folder: its id or name, from list_folders"
+            "description": "Only meetings in this folder and the folders inside it: its id, name or path, from list_folders"
           },
           "limit": {
             "type": "number",

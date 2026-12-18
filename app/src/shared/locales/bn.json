@@ -1320,5 +1320,19 @@
   "Searching by words only - search by meaning failed": "শুধু শব্দ দিয়ে খোঁজা হচ্ছে - অর্থ দিয়ে খোঁজা ব্যর্থ হয়েছে",
   "{error} - details are in the log at {path}": "{error} - বিস্তারিত লগে আছে: {path}",
   "Searching by words only - search by meaning took too long": "শুধু শব্দ দিয়ে খোঁজা হচ্ছে - অর্থ দিয়ে খুঁজতে অনেক সময় লেগেছে",
-  "Details": "বিস্তারিত"
+  "Details": "বিস্তারিত",
+  "New folder in “{name}”": "“{name}”-এ নতুন ফোল্ডার",
+  "Only the folder is deleted. Its meetings stay in Meetings, and the folders inside it move up a level.": "শুধু ফোল্ডারটি মুছে যায়। এর মিটিংগুলো মিটিং-এ থেকে যায়। এর ভেতরের ফোল্ডারগুলো এক ধাপ উপরে যায়।",
+  "Move “{name}”": "“{name}” সরান",
+  "Its meetings and the folders inside it move with it.": "এর মিটিং আর ভেতরের ফোল্ডারগুলোও সঙ্গে সরবে।",
+  "Move to": "এখানে সরান",
+  "Top level": "শীর্ষ স্তর",
+  "Couldn't move this folder.": "এই ফোল্ডারটি সরানো যায়নি।",
+  "Hide folders in “{name}”": "“{name}”-এর ফোল্ডার লুকান",
+  "Show folders in “{name}”": "“{name}”-এর ফোল্ডার দেখান",
+  "New folder inside": "ভেতরে নতুন ফোল্ডার",
+  "Move to…": "এখানে সরান…",
+  "Folders it is in": "যে ফোল্ডারগুলোর ভেতরে আছে",
+  "Folders inside": "ভেতরের ফোল্ডার",
+  "New folder “{name}”": "নতুন ফোল্ডার “{name}”"
 }

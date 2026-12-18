@@ -1443,5 +1443,19 @@
   "Searching by words only - search by meaning failed": "البحث بالكلمات فقط - تعذّر البحث بالمعنى",
   "{error} - details are in the log at {path}": "{error} - التفاصيل في السجل: {path}",
   "Searching by words only - search by meaning took too long": "البحث بالكلمات فقط - استغرق البحث بالمعنى وقتًا طويلًا",
-  "Details": "التفاصيل"
+  "Details": "التفاصيل",
+  "New folder in “{name}”": "مجلد جديد في «{name}»",
+  "Only the folder is deleted. Its meetings stay in Meetings, and the folders inside it move up a level.": "يُحذف المجلد فقط. تبقى اجتماعاته في «الاجتماعات». وتنتقل المجلدات التي بداخله مستوى واحدًا للأعلى.",
+  "Move “{name}”": "نقل «{name}»",
+  "Its meetings and the folders inside it move with it.": "تنتقل معه اجتماعاته والمجلدات التي بداخله.",
+  "Move to": "نقل إلى",
+  "Top level": "المستوى الأعلى",
+  "Couldn't move this folder.": "تعذّر نقل هذا المجلد.",
+  "Hide folders in “{name}”": "إخفاء المجلدات في «{name}»",
+  "Show folders in “{name}”": "إظهار المجلدات في «{name}»",
+  "New folder inside": "مجلد جديد بداخله",
+  "Move to…": "نقل إلى…",
+  "Folders it is in": "المجلدات التي يوجد فيها",
+  "Folders inside": "المجلدات بداخله",
+  "New folder “{name}”": "مجلد جديد «{name}»"
 }

@@ -4,7 +4,7 @@ import { Folder as FolderIcon, Plus } from '../components/Icons'
 import { LoadingContent } from '../components/LoadingContent'
 import { LibraryEmpty, MeetingListLoading, onMeetingsTop, PastNotes, usePastNotes } from './Home'
 import { useEffect, useRef, useState } from 'react'
-import { FolderGlyph } from '../components/FolderAppearance'
+import { FolderGlyph, FolderPill } from '../components/FolderAppearance'
 import { FolderAppearanceDialog } from '../components/FolderDialogs'
 import type { Folder as FolderRow } from '../../../shared/types'
 import { t } from '../../../shared/i18n'
@@ -15,8 +15,11 @@ import { keys, onMac } from '../keys'
 import { toasts } from '../components/TrashToast'
 import { StartRecording } from '../components/StartRecording'
 
-/** A folder's page: its name (click to rename) and its meetings, newest first, as on Meetings */
-export function Folder({ folder, open, onUploaded }: { folder: FolderRow; open: (id: string) => void; onUploaded: (id: string) => void }) {
+/**
+ * A folder's page: where it sits (the folders it's in), its name (click to rename), the folders inside it, and its
+ * meetings, those in its subfolders too, newest first, as on Meetings
+ */
+export function Folder({ folder, folders = [], open, go, onUploaded }: { folder: FolderRow; folders?: FolderRow[]; open: (id: string) => void; go?: (route: string) => void; onUploaded: (id: string) => void }) {
   const [appearance, setAppearance] = useState(false)
   const [picker, setPicker] = useState(false)
   const [chosen, setChosen] = useState(new Set<string>())
@@ -43,9 +46,15 @@ export function Folder({ folder, open, onUploaded }: { folder: FolderRow; open: 
   const { root } = past
   useEffect(() => root ? onMeetingsTop(() => landOnTop(root)) : undefined, [root])
   const day = useDay()
+  const trail: FolderRow[] = []
+  for (let at = folders.find(f => f.id === folder.parentId); at && !trail.includes(at) && at.id !== folder.id; at = folders.find(f => f.id === at!.parentId)) trail.unshift(at)
+  const inside = folders.filter(f => f.parentId === folder.id)
   return <div data-testid="folder-page" className="native-folder">
     <StartRecording folderId={folder.id} onUploaded={onUploaded} emptyActions={emptyActions} />
     <div className="native-library" ref={past.setRoot} tabIndex={-1}>
+      {go && trail.length > 0 && <nav className="folder-trail" aria-label={t('Folders it is in')} data-testid="folder-trail">
+        {trail.map(f => <span key={f.id}><button type="button" onClick={() => go(`/folder/${f.id}`)}>{f.name}</button><span aria-hidden="true">/</span></span>)}
+      </nav>}
       <div className="library-page-heading flex-wrap">
         <div className="folder-heading"><ActionTooltip><button className="folder-heading-icon" data-testid="folder-heading-icon" aria-label={t('Change icon')} onClick={() => setAppearance(true)} data-folder-color={folder.color}><FolderGlyph appearance={folder} size={20} /></button></ActionTooltip><FolderTitle folder={folder} /></div>
         <div className="flex flex-wrap items-center gap-2">
@@ -53,6 +62,9 @@ export function Folder({ folder, open, onUploaded }: { folder: FolderRow; open: 
           <button ref={headerAdd} aria-haspopup="dialog" className="workspace-button" onClick={e => add(e.currentTarget)}><Plus size={14} aria-hidden="true" />{t('Add meetings')}</button>
         </div>
       </div>
+      {go && inside.length > 0 && <div className="folder-subfolders" role="list" aria-label={t('Folders inside')} data-testid="folder-subfolders">
+        {inside.map(f => <span role="listitem" key={f.id}><FolderPill folder={f} onClick={() => go(`/folder/${f.id}`)} /></span>)}
+      </div>}
       {picker && <AddMeetingsDialog folder={folder} initialChosen={chosen} onDone={closePicker} />}
       {appearance && <FolderAppearanceDialog folder={folder} onDone={() => setAppearance(false)} />}
       {past.failed && !!past.cards?.length && <InlineError testId="meetings-read-error" retry={past.retry} />}

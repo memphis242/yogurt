@@ -1380,5 +1380,19 @@
   "Searching by words only - search by meaning failed": "Recherche par mots uniquement - la recherche par sens a échoué",
   "{error} - details are in the log at {path}": "{error} - les détails sont dans le journal : {path}",
   "Searching by words only - search by meaning took too long": "Recherche par mots uniquement - la recherche par sens a pris trop de temps",
-  "Details": "Détails"
+  "Details": "Détails",
+  "New folder in “{name}”": "Nouveau dossier dans « {name} »",
+  "Only the folder is deleted. Its meetings stay in Meetings, and the folders inside it move up a level.": "Seul le dossier est supprimé. Ses réunions restent dans Réunions. Les dossiers qu’il contient remontent d’un niveau.",
+  "Move “{name}”": "Déplacer « {name} »",
+  "Its meetings and the folders inside it move with it.": "Ses réunions et les dossiers qu’il contient sont déplacés avec lui.",
+  "Move to": "Déplacer vers",
+  "Top level": "Niveau supérieur",
+  "Couldn't move this folder.": "Impossible de déplacer ce dossier.",
+  "Hide folders in “{name}”": "Masquer les dossiers de « {name} »",
+  "Show folders in “{name}”": "Afficher les dossiers de « {name} »",
+  "New folder inside": "Nouveau dossier à l’intérieur",
+  "Move to…": "Déplacer vers…",
+  "Folders it is in": "Dossiers parents",
+  "Folders inside": "Dossiers à l’intérieur",
+  "New folder “{name}”": "Nouveau dossier « {name} »"
 }

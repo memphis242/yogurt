@@ -4,7 +4,7 @@ import { ActionTooltipPopup } from './ActionTooltipPopup'
 import { Loading } from './Loading'
 import { LoadingContent } from './LoadingContent'
 import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent, type RefObject } from 'react'
-import { ArrowDown, ArrowUp, Ellipsis, Palette, Pencil, FolderPlus, Trash2 } from './Icons'
+import { ArrowDown, ArrowUp, ChevronRight, Ellipsis, Folder as FolderIcon, Palette, Pencil, FolderPlus, Trash2 } from './Icons'
 import { Reorder, useDragControls } from 'motion/react'
 import { useReducedMotion, usePopoverPresence } from '../motion'
 import type { Folder } from '../../../shared/types'
@@ -12,10 +12,19 @@ import { t } from '../../../shared/i18n'
 import { FolderGlyph } from './FolderAppearance'
 import { MEETING_DRAG, addMeetingsToFolder } from '../folders'
 import { draggedMeetings } from '../meetingSelection'
-import { DeleteFolder, FolderName, FolderAppearanceDialog } from './FolderDialogs'
+import { DeleteFolder, FolderName, FolderAppearanceDialog, MoveFolder } from './FolderDialogs'
+import { folderRows, treeOrder } from '../../../shared/folderTree'
 import { toasts } from './TrashToast'
 
 const sectionOpenKey = 'sidebar.foldersOpen'
+const closedKey = 'sidebar.foldersClosed'
+
+function readClosed(): Set<string> {
+  try {
+    const v: unknown = JSON.parse(window.localStorage.getItem(closedKey) ?? '[]')
+    return new Set(Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [])
+  } catch { return new Set() }
+}
 
 export function FoldersNav({ folders, route, go }: { folders?: Folder[]; route: string; go: (route: string) => void }) {
   const [expanded, setExpanded] = useState(() => {
@@ -25,7 +34,15 @@ export function FoldersNav({ folders, route, go }: { folders?: Folder[]; route: 
     setExpanded(open)
     try { window.localStorage.setItem(sectionOpenKey, String(open)) } catch { /* Still works for this visit. */ }
   }
-  const [naming, setNaming] = useState<{ folder?: Folder }>()
+  const [naming, setNaming] = useState<{ folder?: Folder; parent?: Folder }>()
+  const [moving, setMoving] = useState<Folder>()
+  const [closed, setClosedState] = useState(readClosed)
+  const setClosed = (id: string, shut: boolean) => setClosedState(prev => {
+    const next = new Set(prev)
+    if (shut) next.add(id); else next.delete(id)
+    try { window.localStorage.setItem(closedKey, JSON.stringify([...next])) } catch { /* Still works for this visit. */ }
+    return next
+  })
   const [appearance, setAppearance] = useState<Folder>()
   const [deleting, setDeleting] = useState<Folder>()
   const [order, setOrder] = useState<string[]>()
@@ -33,7 +50,18 @@ export function FoldersNav({ folders, route, go }: { folders?: Folder[]; route: 
   const dragging = useRef(false)
   const group = useRef<HTMLDivElement>(null)
   const focusAfterChange = useRef<{ id: string; created: boolean } | null>(null)
-  const ids = order ? [...order.filter(id => folders?.some(f => f.id === id)), ...(folders ?? []).filter(f => !order.includes(f.id)).map(f => f.id)] : (folders ?? []).map(f => f.id)
+  // The tree, in the chosen order; the folders inside a folded one aren't shown (nor dragged).
+  const ordered = order ? treeOrder(folders ?? [], order).map(id => folders!.find(f => f.id === id)!) : folders ?? []
+  const rows = folderRows(ordered)
+  const nested = rows.some(r => r.depth > 0)
+  const shown: typeof rows = []
+  let hideBelow = Infinity
+  for (const r of rows) {
+    if (r.depth > hideBelow) continue
+    hideBelow = r.hasChildren && closed.has(r.folder.id) ? r.depth : Infinity
+    shown.push(r)
+  }
+  const ids = shown.map(r => r.folder.id)
   const latest = useRef(ids)
   latest.current = ids
   useEffect(() => { if (!dragging.current && !busy) setOrder(undefined) }, [folders])
@@ -46,8 +74,10 @@ export function FoldersNav({ folders, route, go }: { folders?: Folder[]; route: 
     const selector = change.created ? '[aria-current="page"]' : ':scope > .workspace-nav'
     group.current?.querySelector<HTMLButtonElement>(selector)?.focus({ preventScroll: true })
   }, [folders, route, naming, deleting])
-  const save = async (next: string[]) => {
+  // A folder only changes places among the folders next to it; Move to… puts it in another one.
+  const save = async (moved: string[]) => {
     dragging.current = false
+    const next = treeOrder(folders ?? [], moved)
     if (next.every((id, i) => id === folders?.[i]?.id)) { setOrder(undefined); return }
     setOrder(next); setBusy(true)
     try {
@@ -57,11 +87,18 @@ export function FoldersNav({ folders, route, go }: { folders?: Folder[]; route: 
       toasts.add({ type: 'error', title: t("Yogurt couldn't make that change. Try again.") })
     } finally { setBusy(false) }
   }
+  // The folder it's shown in (a top-level row has none, whatever its parentId says)
+  const shownIn = (r: (typeof rows)[number]) => r.depth ? r.folder.parentId : undefined
+  const siblings = (id: string) => {
+    const me = rows.find(r => r.folder.id === id)
+    return me ? rows.filter(r => shownIn(r) === shownIn(me)).map(r => r.folder.id) : []
+  }
   const move = (id: string, step: number) => {
-    const at = ids.indexOf(id), next = [...ids]
-    if (busy || at + step < 0 || at + step >= ids.length) return
+    const sib = siblings(id), at = sib.indexOf(id)
+    if (busy || at + step < 0 || at + step >= sib.length) return
+    const next = [...sib]
     next.splice(at, 1); next.splice(at + step, 0, id)
-    void save(next)
+    void save([...next, ...rows.map(r => r.folder.id).filter(x => !next.includes(x))])
   }
   const foldersLabel = t('Folders')
   const newFolderLabel = t('New folder')
@@ -89,30 +126,34 @@ export function FoldersNav({ folders, route, go }: { folders?: Folder[]; route: 
         <LoadingContent pending={!folders} skeleton={<Loading layout="folders" testId="folders-loading" />}>
           {/* Measure reorder positions within the list so resizing either edge never scales or slides the rows. */}
           <Reorder.Group as="div" ref={group} axis="y" layoutRoot layout="position" values={ids} className="workspace-folder-list" data-testid="folder-reorder-list"
-            onReorder={next => { latest.current = next; setOrder(next) }}>
+            onReorder={next => { const tree = treeOrder(folders ?? [], next); latest.current = tree; setOrder(tree) }}>
             {folders?.length === 0 ? <button type="button" data-testid="folder-create" className="workspace-nav text-muted" onClick={newFolder}>
               <FolderPlus size={16} aria-hidden="true" /><span>{newFolderLabel}</span>
-            </button> : ids.map((id, i) => {
-              const s = folders!.find(f => f.id === id)!
+            </button> : shown.map(({ folder: s, depth, hasChildren }) => {
+              const sib = siblings(s.id), i = sib.indexOf(s.id)
               return <FolderItem key={s.id} folder={s} current={route === `/folder/${s.id}`} go={go}
-                constraints={group} reorderable={!busy && ids.length > 1} onDragStart={() => { dragging.current = true }} onDragEnd={() => void save(latest.current)}
-                moveUp={!busy && i > 0 ? () => move(id, -1) : undefined} moveDown={!busy && i < ids.length - 1 ? () => move(id, 1) : undefined}
-                onAppearance={() => setAppearance(s)} onRename={() => setNaming({ folder: s })} onDelete={() => setDeleting(s)} />
+                indent={nested ? depth + 1 : 0} open={hasChildren ? !closed.has(s.id) : undefined} onOpen={shut => setClosed(s.id, !shut)}
+                constraints={group} reorderable={!busy && sib.length > 1} onDragStart={() => { dragging.current = true }} onDragEnd={() => void save(latest.current)}
+                moveUp={!busy && i > 0 ? () => move(s.id, -1) : undefined} moveDown={!busy && i < sib.length - 1 ? () => move(s.id, 1) : undefined}
+                onAppearance={() => setAppearance(s)} onRename={() => setNaming({ folder: s })} onDelete={() => setDeleting(s)}
+                onSubfolder={() => setNaming({ parent: s })} onMoveTo={() => setMoving(s)} />
             })}
           </Reorder.Group>
         </LoadingContent>
       </div>
     </nav>
     {appearance && <FolderAppearanceDialog folder={appearance} onDone={() => setAppearance(undefined)} />}
-    {naming && <FolderName folder={naming.folder} onDone={made => {
+    {moving && <MoveFolder folder={moving} folders={folders ?? []} onDone={() => setMoving(undefined)} />}
+    {naming && <FolderName folder={naming.folder} parent={naming.parent} onDone={made => {
       setNaming(undefined)
       if (made) {
+        if (naming.parent) setClosed(naming.parent.id, false)
         focusAfterChange.current = { id: made.id, created: true }
         if (!expanded) setSectionOpen(true)
         go(`/folder/${made.id}`)
       }
     }} />}
-    {deleting && <DeleteFolder folder={deleting} onDone={(gone) => {
+    {deleting && <DeleteFolder folder={deleting} nested={!!folders?.some(f => f.parentId === deleting.id)} onDone={(gone) => {
       setDeleting(undefined)
       if (gone) {
         focusAfterChange.current = { id: deleting.id, created: false }
@@ -122,8 +163,10 @@ export function FoldersNav({ folders, route, go }: { folders?: Folder[]; route: 
   </>
 }
 
-function FolderItem({ folder, current, go, onRename, onDelete, onAppearance, constraints, reorderable, onDragStart, onDragEnd, moveUp, moveDown }: {
+function FolderItem({ folder, current, go, indent, open, onOpen, onRename, onDelete, onAppearance, onSubfolder, onMoveTo, constraints, reorderable, onDragStart, onDragEnd, moveUp, moveDown }: {
   folder: Folder; current: boolean; go: (route: string) => void; onAppearance: () => void; onRename: () => void; onDelete: () => void
+  /** indent: how far in the row sits; open: whether its subfolders show (undefined: it has none) */
+  indent: number; open?: boolean; onOpen: (open: boolean) => void; onSubfolder: () => void; onMoveTo: () => void
   constraints: RefObject<HTMLDivElement | null>; reorderable: boolean; onDragStart: () => void; onDragEnd: () => void; moveUp?: () => void; moveDown?: () => void
 }) {
   const controls = useDragControls()
@@ -156,13 +199,17 @@ function FolderItem({ folder, current, go, onRename, onDelete, onAppearance, con
     dragListener={false} dragControls={controls} dragConstraints={constraints} dragElastic={0} dragMomentum={false}
     transition={reduced ? { duration: 0 } : { type: 'spring', stiffness: 520, damping: 42 }}
     onDragStart={() => { dragged.current = true; setMoving(true); setMenu(undefined); onDragStart() }}
-    onDragEnd={() => { setMoving(false); onDragEnd() }}>
+    onDragEnd={() => { setMoving(false); onDragEnd() }}
+    style={{ ['--folder-depth' as string]: indent }} data-depth={indent ? indent - 1 : 0}>
+    {open !== undefined && <button type="button" tabIndex={-1} className="workspace-folder-twisty" data-testid="sidebar-folder-twisty"
+      aria-label={open ? t('Hide folders in “{name}”', { name: folder.name }) : t('Show folders in “{name}”', { name: folder.name })} aria-expanded={open}
+      onClick={() => onOpen(!open)}><ChevronRight size={12} aria-hidden="true" /></button>}
     <button className="workspace-nav" data-sidebar="menu-button" aria-label={folder.name} title={folder.name} data-testid="sidebar-folder-open" data-drop={drop} aria-current={current ? 'page' : undefined}
-      aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
+      aria-expanded={open} aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown ArrowLeft ArrowRight"
       onPointerDown={e => { dragged.current = false; if (reorderable && e.button === 0) controls.start(e, { distanceThreshold: 4 }) }}
       onClick={e => { if (dragged.current && e.detail) { dragged.current = false; return } go(`/folder/${folder.id}`) }}
       onContextMenu={e => { e.preventDefault(); setMenu('pointer') }}
-      onKeyDown={e => { if (e.key === 'ContextMenu' || e.shiftKey && e.key === 'F10') { e.preventDefault(); setMenu('keyboard') } else if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); (e.key === 'ArrowUp' ? moveUp : moveDown)?.() } }}
+      onKeyDown={e => { if (e.key === 'ContextMenu' || e.shiftKey && e.key === 'F10') { e.preventDefault(); setMenu('keyboard') } else if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); (e.key === 'ArrowUp' ? moveUp : moveDown)?.() } else if (open !== undefined && !e.altKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { const want = (e.key === 'ArrowRight') !== (document.dir === 'rtl'); if (want !== open) { e.preventDefault(); onOpen(want) } } }}
       onDragEnter={(e) => { if (carries(e)) { e.preventDefault(); setDrop(true) } }}
       onDragOver={(e) => { if (carries(e)) { e.preventDefault(); e.dataTransfer.dropEffect = 'link' } }}
       onDragLeave={() => setDrop(false)}
@@ -188,6 +235,12 @@ function FolderItem({ folder, current, go, onRename, onDelete, onAppearance, con
       </button>
       <button role="menuitem" data-testid="sidebar-folder-rename" onClick={() => run(onRename)} className="flex w-full items-center gap-2.5 text-start">
         <Pencil size={15} aria-hidden="true" className="text-muted" />{t('Rename')}
+      </button>
+      <button role="menuitem" data-testid="sidebar-folder-subfolder" onClick={() => run(onSubfolder)} className="flex w-full items-center gap-2.5 text-start">
+        <FolderPlus size={15} aria-hidden="true" className="text-muted" />{t('New folder inside')}
+      </button>
+      <button role="menuitem" data-testid="sidebar-folder-move" onClick={() => run(onMoveTo)} className="flex w-full items-center gap-2.5 text-start">
+        <FolderIcon size={15} aria-hidden="true" className="text-muted" />{t('Move to…')}
       </button>
       <button role="menuitem" data-testid="sidebar-folder-up" disabled={!moveUp} onClick={() => moveUp && run(moveUp)} className="flex w-full items-center gap-2.5 text-start">
         <ArrowUp size={15} aria-hidden="true" className="text-muted" />{t('Move up')}

@@ -1141,7 +1141,13 @@ app.whenReady().then(() => {
     store, queue, model, live: () => readsAhead() && model.local(), backlogMs: transcriptionBacklogMs, language: meetingLanguage,
     transcribed: async (id) => { await recordingFinished(id); await transcriptFinished(id) }, onStart: onMeetingStart, onStop: onMeetingStop,
   })
-  const folderSuggestions = createFolderSuggestions({ store, queue, model, changed: () => win?.webContents.send('folders:changed') })
+  // a pick is checked against the filed meetings nearest by meaning, when the embedding model is in
+  const folderSuggestions = createFolderSuggestions({ store, queue, model, changed: () => win?.webContents.send('folders:changed'),
+    nearest: async (text, skip) => {
+      if (!embedder.ready()) return []
+      const within = new Set(store.filedMeetingIds()); within.delete(skip)
+      return (await meaning(text, { within, limit: 5 })).map(h => h.meetingId)
+    } })
   let resumingId: string | null = null
   const removeRecording = (id: string, automatic = false) => deleteRecording(id, {
     store, dirOf: id => join(userDataDir(), 'meetings', id),

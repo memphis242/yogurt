@@ -126,3 +126,29 @@ describe('folders IPC', () => {
     expect(changed).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('nested folders over IPC', () => {
+  it('makes a folder inside another and moves folders, refusing loops and folders that are not there', () => {
+    const work = store.createFolder('Work')
+    const acme = call('folders:create', 'Acme', undefined, work.id) as { id: string; parentId?: string }
+    expect(acme.parentId).toBe(work.id)
+    expect(call('folders:create', 'Nowhere', undefined, 'missing')).toBeUndefined()
+    changed.mockReset()
+    expect(call('folders:move', work.id, acme.id)).toBe(false)
+    expect(call('folders:move', acme.id, 'missing')).toBe(false)
+    expect(changed).not.toHaveBeenCalled()
+    expect(call('folders:move', acme.id, null)).toBe(true)
+    expect(store.folder(acme.id)?.parentId).toBeUndefined()
+    expect(changed).toHaveBeenCalledTimes(1)
+  })
+  it('offers a new folder the notes model proposed, until a folder takes its name or the one it goes in is gone', () => {
+    const work = store.createFolder('Work')
+    const m = store.createMeeting({ title: 'Interview', startedAt: 1, endedAt: 2, eventId: null, app: null, attendees: [], state: 'done' })
+    store.saveFolderSuggestion(m.id, { folderId: null, confidence: 0.95, proposal: { name: 'Hiring', parentId: work.id } }, 'v')
+    expect(call('folders:suggestion', m.id)).toMatchObject({ id: '', name: 'Hiring', parentId: work.id, proposed: true })
+    const made = store.createFolder('hiring')
+    expect(call('folders:suggestion', m.id)).toBeNull()
+    store.deleteFolder(made.id); store.deleteFolder(work.id)
+    expect(call('folders:suggestion', m.id)).toBeNull()
+  })
+})

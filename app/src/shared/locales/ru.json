@@ -1410,5 +1410,19 @@
   "Searching by words only - search by meaning failed": "Поиск только по словам - поиск по смыслу не удался",
   "{error} - details are in the log at {path}": "{error} - подробности в журнале: {path}",
   "Searching by words only - search by meaning took too long": "Поиск только по словам - поиск по смыслу занял слишком много времени",
-  "Details": "Подробности"
+  "Details": "Подробности",
+  "New folder in “{name}”": "Новая папка в «{name}»",
+  "Only the folder is deleted. Its meetings stay in Meetings, and the folders inside it move up a level.": "Удаляется только папка. Её встречи остаются во «Встречах». Папки внутри поднимутся на уровень выше.",
+  "Move “{name}”": "Переместить «{name}»",
+  "Its meetings and the folders inside it move with it.": "Её встречи и папки внутри переместятся вместе с ней.",
+  "Move to": "Переместить в",
+  "Top level": "Верхний уровень",
+  "Couldn't move this folder.": "Не удалось переместить эту папку.",
+  "Hide folders in “{name}”": "Скрыть папки в «{name}»",
+  "Show folders in “{name}”": "Показать папки в «{name}»",
+  "New folder inside": "Новая папка внутри",
+  "Move to…": "Переместить в…",
+  "Folders it is in": "Родительские папки",
+  "Folders inside": "Папки внутри",
+  "New folder “{name}”": "Новая папка «{name}»"
 }

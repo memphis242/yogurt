@@ -1374,5 +1374,19 @@
   "Searching by words only - search by meaning failed": "חיפוש לפי מילים בלבד - החיפוש לפי משמעות נכשל",
   "{error} - details are in the log at {path}": "{error} - הפרטים ביומן: {path}",
   "Searching by words only - search by meaning took too long": "חיפוש לפי מילים בלבד - החיפוש לפי משמעות ארך זמן רב מדי",
-  "Details": "פרטים"
+  "Details": "פרטים",
+  "New folder in “{name}”": "תיקייה חדשה בתוך “{name}”",
+  "Only the folder is deleted. Its meetings stay in Meetings, and the folders inside it move up a level.": "רק התיקייה נמחקת. הפגישות שלה נשארות ב“פגישות”. התיקיות שבתוכה עולות רמה אחת.",
+  "Move “{name}”": "העברת “{name}”",
+  "Its meetings and the folders inside it move with it.": "הפגישות שלה והתיקיות שבתוכה עוברות איתה.",
+  "Move to": "העברה אל",
+  "Top level": "הרמה העליונה",
+  "Couldn't move this folder.": "לא ניתן להעביר את התיקייה הזו.",
+  "Hide folders in “{name}”": "הסתרת התיקיות ב-“{name}”",
+  "Show folders in “{name}”": "הצגת התיקיות ב-“{name}”",
+  "New folder inside": "תיקייה חדשה בתוכה",
+  "Move to…": "העברה אל…",
+  "Folders it is in": "התיקיות שהיא נמצאת בהן",
+  "Folders inside": "תיקיות בתוכה",
+  "New folder “{name}”": "תיקייה חדשה “{name}”"
 }

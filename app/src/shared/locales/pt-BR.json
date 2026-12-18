@@ -1380,5 +1380,19 @@
   "Searching by words only - search by meaning failed": "Buscando só por palavras - a busca por significado falhou",
   "{error} - details are in the log at {path}": "{error} - os detalhes estão no registro: {path}",
   "Searching by words only - search by meaning took too long": "Buscando só por palavras - a busca por significado demorou demais",
-  "Details": "Detalhes"
+  "Details": "Detalhes",
+  "New folder in “{name}”": "Nova pasta em “{name}”",
+  "Only the folder is deleted. Its meetings stay in Meetings, and the folders inside it move up a level.": "Só a pasta é apagada. As reuniões dela continuam em Reuniões. As pastas dentro dela sobem um nível.",
+  "Move “{name}”": "Mover “{name}”",
+  "Its meetings and the folders inside it move with it.": "As reuniões e as pastas dentro dela vão junto.",
+  "Move to": "Mover para",
+  "Top level": "Nível superior",
+  "Couldn't move this folder.": "Não foi possível mover esta pasta.",
+  "Hide folders in “{name}”": "Ocultar pastas em “{name}”",
+  "Show folders in “{name}”": "Mostrar pastas em “{name}”",
+  "New folder inside": "Nova pasta dentro",
+  "Move to…": "Mover para…",
+  "Folders it is in": "Pastas em que ela está",
+  "Folders inside": "Pastas dentro",
+  "New folder “{name}”": "Nova pasta “{name}”"
 }

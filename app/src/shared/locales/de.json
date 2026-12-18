@@ -1365,5 +1365,19 @@
   "Searching by words only - search by meaning failed": "Suche nur nach Wörtern - die Suche nach Bedeutung ist fehlgeschlagen",
   "{error} - details are in the log at {path}": "{error} - Details stehen im Protokoll unter {path}",
   "Searching by words only - search by meaning took too long": "Suche nur nach Wörtern - die Suche nach Bedeutung hat zu lange gedauert",
-  "Details": "Details"
+  "Details": "Details",
+  "New folder in “{name}”": "Neuer Ordner in „{name}“",
+  "Only the folder is deleted. Its meetings stay in Meetings, and the folders inside it move up a level.": "Nur der Ordner wird gelöscht. Seine Meetings bleiben unter „Meetings“. Die Ordner darin rücken eine Ebene nach oben.",
+  "Move “{name}”": "„{name}“ verschieben",
+  "Its meetings and the folders inside it move with it.": "Seine Meetings und die Ordner darin werden mit verschoben.",
+  "Move to": "Verschieben nach",
+  "Top level": "Oberste Ebene",
+  "Couldn't move this folder.": "Dieser Ordner konnte nicht verschoben werden.",
+  "Hide folders in “{name}”": "Ordner in „{name}“ ausblenden",
+  "Show folders in “{name}”": "Ordner in „{name}“ einblenden",
+  "New folder inside": "Neuer Ordner darin",
+  "Move to…": "Verschieben nach …",
+  "Folders it is in": "Übergeordnete Ordner",
+  "Folders inside": "Ordner darin",
+  "New folder “{name}”": "Neuer Ordner „{name}“"
 }

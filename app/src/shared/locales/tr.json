@@ -1314,5 +1314,19 @@
   "Searching by words only - search by meaning failed": "Yalnızca sözcüklerle aranıyor - anlama göre arama başarısız oldu",
   "{error} - details are in the log at {path}": "{error} - ayrıntılar günlükte: {path}",
   "Searching by words only - search by meaning took too long": "Yalnızca sözcüklerle aranıyor - anlama göre arama çok uzun sürdü",
-  "Details": "Ayrıntılar"
+  "Details": "Ayrıntılar",
+  "New folder in “{name}”": "“{name}” içinde yeni klasör",
+  "Only the folder is deleted. Its meetings stay in Meetings, and the folders inside it move up a level.": "Yalnızca klasör silinir. İçindeki toplantılar Toplantılar’da kalır. İçindeki klasörler bir üst düzeye taşınır.",
+  "Move “{name}”": "“{name}” klasörünü taşı",
+  "Its meetings and the folders inside it move with it.": "Toplantıları ve içindeki klasörler de onunla birlikte taşınır.",
+  "Move to": "Şuraya taşı",
+  "Top level": "En üst düzey",
+  "Couldn't move this folder.": "Bu klasör taşınamadı.",
+  "Hide folders in “{name}”": "“{name}” içindeki klasörleri gizle",
+  "Show folders in “{name}”": "“{name}” içindeki klasörleri göster",
+  "New folder inside": "İçinde yeni klasör",
+  "Move to…": "Şuraya taşı…",
+  "Folders it is in": "Bulunduğu klasörler",
+  "Folders inside": "İçindeki klasörler",
+  "New folder “{name}”": "Yeni klasör “{name}”"
 }

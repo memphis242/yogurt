@@ -1284,5 +1284,19 @@
   "Searching by words only - search by meaning failed": "Mencari mengikut perkataan sahaja - carian mengikut makna gagal",
   "{error} - details are in the log at {path}": "{error} - butiran ada dalam log: {path}",
   "Searching by words only - search by meaning took too long": "Mencari mengikut perkataan sahaja - carian mengikut makna mengambil masa terlalu lama",
-  "Details": "Butiran"
+  "Details": "Butiran",
+  "New folder in “{name}”": "Folder baharu dalam “{name}”",
+  "Only the folder is deleted. Its meetings stay in Meetings, and the folders inside it move up a level.": "Hanya folder yang dipadam. Mesyuaratnya kekal dalam Mesyuarat. Folder di dalamnya naik satu tahap.",
+  "Move “{name}”": "Alih “{name}”",
+  "Its meetings and the folders inside it move with it.": "Mesyuarat dan folder di dalamnya turut dialihkan.",
+  "Move to": "Alih ke",
+  "Top level": "Tahap teratas",
+  "Couldn't move this folder.": "Tidak dapat mengalihkan folder ini.",
+  "Hide folders in “{name}”": "Sembunyikan folder dalam “{name}”",
+  "Show folders in “{name}”": "Tunjukkan folder dalam “{name}”",
+  "New folder inside": "Folder baharu di dalamnya",
+  "Move to…": "Alih ke…",
+  "Folders it is in": "Folder yang mengandunginya",
+  "Folders inside": "Folder di dalamnya",
+  "New folder “{name}”": "Folder baharu “{name}”"
 }

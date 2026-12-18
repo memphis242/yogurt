@@ -1341,5 +1341,19 @@
   "Searching by words only - search by meaning failed": "Mga salita lang ang hinahanap - nabigo ang paghahanap ayon sa kahulugan",
   "{error} - details are in the log at {path}": "{error} - nasa log ang mga detalye: {path}",
   "Searching by words only - search by meaning took too long": "Mga salita lang ang hinahanap - masyadong natagalan ang paghahanap ayon sa kahulugan",
-  "Details": "Mga detalye"
+  "Details": "Mga detalye",
+  "New folder in “{name}”": "Bagong folder sa “{name}”",
+  "Only the folder is deleted. Its meetings stay in Meetings, and the folders inside it move up a level.": "Ang folder lang ang made-delete. Mananatili sa Mga Meeting ang mga meeting nito. Aakyat nang isang level ang mga folder sa loob nito.",
+  "Move “{name}”": "Ilipat ang “{name}”",
+  "Its meetings and the folders inside it move with it.": "Kasama nitong lilipat ang mga meeting at folder sa loob nito.",
+  "Move to": "Ilipat sa",
+  "Top level": "Pinakataas na level",
+  "Couldn't move this folder.": "Hindi mailipat ang folder na ito.",
+  "Hide folders in “{name}”": "Itago ang mga folder sa “{name}”",
+  "Show folders in “{name}”": "Ipakita ang mga folder sa “{name}”",
+  "New folder inside": "Bagong folder sa loob",
+  "Move to…": "Ilipat sa…",
+  "Folders it is in": "Mga folder na kinalalagyan nito",
+  "Folders inside": "Mga folder sa loob",
+  "New folder “{name}”": "Bagong folder “{name}”"
 }

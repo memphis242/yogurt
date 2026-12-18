@@ -1335,5 +1335,19 @@
   "Searching by words only - search by meaning failed": "सिर्फ़ शब्दों से खोज हो रही है - अर्थ के आधार पर खोज विफल रही",
   "{error} - details are in the log at {path}": "{error} - विवरण लॉग में है: {path}",
   "Searching by words only - search by meaning took too long": "सिर्फ़ शब्दों से खोज हो रही है - अर्थ के आधार पर खोज में बहुत समय लगा",
-  "Details": "ब्योरा"
+  "Details": "ब्योरा",
+  "New folder in “{name}”": "“{name}” में नया फ़ोल्डर",
+  "Only the folder is deleted. Its meetings stay in Meetings, and the folders inside it move up a level.": "सिर्फ़ फ़ोल्डर डिलीट होता है। इसकी मीटिंग्स मीटिंग्स में रहती हैं। इसके अंदर के फ़ोल्डर एक स्तर ऊपर चले जाते हैं।",
+  "Move “{name}”": "“{name}” ले जाएँ",
+  "Its meetings and the folders inside it move with it.": "इसकी मीटिंग और इसके अंदर के फ़ोल्डर भी साथ जाएँगे।",
+  "Move to": "यहाँ ले जाएँ",
+  "Top level": "सबसे ऊपरी स्तर",
+  "Couldn't move this folder.": "यह फ़ोल्डर नहीं ले जाया जा सका।",
+  "Hide folders in “{name}”": "“{name}” के फ़ोल्डर छिपाएँ",
+  "Show folders in “{name}”": "“{name}” के फ़ोल्डर दिखाएँ",
+  "New folder inside": "अंदर नया फ़ोल्डर",
+  "Move to…": "यहाँ ले जाएँ…",
+  "Folders it is in": "जिन फ़ोल्डर में यह है",
+  "Folders inside": "अंदर के फ़ोल्डर",
+  "New folder “{name}”": "नया फ़ोल्डर “{name}”"
 }

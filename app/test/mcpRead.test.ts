@@ -93,7 +93,7 @@ describe('reading more through MCP', () => {
     const { mcp, store, older } = setup()
     const f = store.createFolder('Finance')
     store.saveFolderSuggestion(older.id, { folderId: f.id, confidence: 0.9 }, 'v')
-    expect((await json(mcp, 'get_meeting', { id: older.id })).suggested_folder).toEqual({ id: f.id, name: 'Finance' })
+    expect((await json(mcp, 'get_meeting', { id: older.id })).suggested_folder).toEqual({ id: f.id, name: 'Finance', path: 'Finance' })
     store.addToFolder(f.id, older.id)
     expect((await json(mcp, 'get_meeting', { id: older.id })).suggested_folder).toBeNull()
   })

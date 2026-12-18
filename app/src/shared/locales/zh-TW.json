@@ -1284,5 +1284,19 @@
   "Searching by words only - search by meaning failed": "僅依字詞搜尋 - 依語意搜尋失敗",
   "{error} - details are in the log at {path}": "{error} - 詳細資料在記錄檔：{path}",
   "Searching by words only - search by meaning took too long": "僅依字詞搜尋 - 依語意搜尋耗時過長",
-  "Details": "詳細資料"
+  "Details": "詳細資料",
+  "New folder in “{name}”": "在「{name}」中新增資料夾",
+  "Only the folder is deleted. Its meetings stay in Meetings, and the folders inside it move up a level.": "只會刪除資料夾。裡面的會議仍留在「會議」中。裡面的資料夾會上移一層。",
+  "Move “{name}”": "移動「{name}」",
+  "Its meetings and the folders inside it move with it.": "其中的會議和資料夾會一起移動。",
+  "Move to": "移動到",
+  "Top level": "最上層",
+  "Couldn't move this folder.": "無法移動此資料夾。",
+  "Hide folders in “{name}”": "隱藏「{name}」中的資料夾",
+  "Show folders in “{name}”": "顯示「{name}」中的資料夾",
+  "New folder inside": "在其中新增資料夾",
+  "Move to…": "移動到…",
+  "Folders it is in": "所在的資料夾",
+  "Folders inside": "其中的資料夾",
+  "New folder “{name}”": "新增資料夾「{name}」"
 }

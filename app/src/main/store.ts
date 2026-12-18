@@ -1,3 +1,4 @@
+import { SUBTREE } from './folderTree'
 import { segmentSpeaker, speakerName } from './speakerName'
 import type { CallSample } from './callNames/attribute'
 import type { TranscriptionState } from '../shared/transcription'
@@ -9,7 +10,7 @@ import { echoConfidence } from './asr/echo'
 import { backfillPeople, rememberPeople, resolvePeople, searchPeopleIndex } from './people'
 import { attendeeMembership, companyDomain, isRoom, matchingOwnEmail, mergeNamedPeople, normalizedEmail, personEmail, sameAttendeeMembership } from '../shared/people'
 import type { MeetingCardsRequest, MeetingSearch, SearchResult } from '../shared/types'
-import type { FolderSuggestionRecord } from '../shared/folderSuggestion'
+import type { FolderProposal, FolderSuggestionRecord } from '../shared/folderSuggestion'
 import { unusedPreparedNote } from '../shared/agendaNote'
 import { speakerOrder } from '../shared/speakerColors'
 import type { RailRow } from '../shared/meetingRail'
@@ -110,17 +111,22 @@ const toSegment = (r: Row): Segment => ({
 const CJK = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u
 const CJK_RUNS = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]+/gu
 
-/** A named group of meetings; a meeting can be in several. count: how many meetings are in it */
-export type Folder = FolderAppearance & { id: string; name: string; createdAt: number; count: number; /** its newest meeting's start; none when empty */ latestAt?: number }
+/**
+ * A named group of meetings; a meeting can be in several. Folders nest: parentId is the folder it sits in (none: the
+ * top level). count: how many meetings are in it or in a folder inside it, each once
+ */
+export type Folder = FolderAppearance & { id: string; name: string; createdAt: number; count: number; /** its newest meeting's start, subfolders too; none when empty */ latestAt?: number; parentId?: string
+  /** a folder the notes model proposes for a meeting, not made yet: its id is empty (folders:suggestion only) */
+  proposed?: true }
 const toFolder = (r: Row): Folder => ({ id: String(r.id), name: String(r.name), createdAt: Number(r.created_at), count: Number(r.count ?? 0), ...folderAppearance(r.icon, r.color),
-  ...(r.latest_at == null ? {} : { latestAt: Number(r.latest_at) }) })
+  ...(r.latest_at == null ? {} : { latestAt: Number(r.latest_at) }), ...(r.parent_id == null ? {} : { parentId: String(r.parent_id) }) })
 const folderAppearance = (icon: unknown, color: unknown): FolderAppearance => ({ icon: isFolderIcon(icon) ? icon : 'folder', color: isFolderColor(color) ? color : 'default' })
 /** a meeting column's value is not a meeting in the Trash */
 const notTrashed = (col: string) => ` AND ${col} NOT IN (SELECT id FROM meetings WHERE trashed_at IS NOT NULL)`
 // Match meetingListTime in shared/dates. Use the same expression in the index, order and page boundary.
 const LIST_TIME = 'CASE WHEN event_id IS NOT NULL AND event_started_at IS NOT NULL THEN event_started_at ELSE started_at END'
-const FOLDER_COLS = `sp.*, (SELECT count(*) FROM folder_meetings x WHERE x.folder_id = sp.id${notTrashed('x.meeting_id')}) AS count,
-  (SELECT max(m.started_at) FROM folder_meetings x JOIN meetings m ON m.id = x.meeting_id WHERE x.folder_id = sp.id AND m.trashed_at IS NULL) AS latest_at`
+const FOLDER_COLS = `sp.*, (SELECT count(DISTINCT x.meeting_id) FROM folder_meetings x WHERE x.folder_id IN ${SUBTREE('SELECT sp.id')}${notTrashed('x.meeting_id')}) AS count,
+  (SELECT max(m.started_at) FROM folder_meetings x JOIN meetings m ON m.id = x.meeting_id WHERE x.folder_id IN ${SUBTREE('SELECT sp.id')} AND m.trashed_at IS NULL) AS latest_at`
 /** the order folders are listed in: the chosen one, or by name until the first reorder */
 const FOLDER_ORDER = 'sp.position IS NULL, sp.position, sp.name COLLATE NOCASE, sp.created_at'
 /** a folder name: one line, trimmed, at most 200 characters; blank is no name */
@@ -353,6 +359,8 @@ export class Store {
     if (!folderCols.includes('icon')) this.db.exec("ALTER TABLE folders ADD COLUMN icon TEXT NOT NULL DEFAULT 'folder'")
     if (!folderCols.includes('color')) this.db.exec("ALTER TABLE folders ADD COLUMN color TEXT NOT NULL DEFAULT 'default'")
     if (!folderCols.includes('position')) this.db.exec('ALTER TABLE folders ADD COLUMN position INTEGER')
+    // the folder it sits in; a folder deleted takes none of its subfolders with it (deleteFolder moves them up)
+    if (!folderCols.includes('parent_id')) this.db.exec('ALTER TABLE folders ADD COLUMN parent_id TEXT REFERENCES folders(id) ON DELETE SET NULL')
     // when its name, and its look (icon and colour), were last changed: what settles an edit made on a phone as well.
     // A folder from before these were kept has had both since it was made, as far as anyone can tell
     for (const name of ['name_changed_at', 'appearance_changed_at']) {
@@ -365,7 +373,7 @@ export class Store {
     if (!meetingCols.includes('gist')) this.db.exec('ALTER TABLE meetings ADD COLUMN gist TEXT')
     if (!meetingCols.includes('created_at')) this.db.exec('ALTER TABLE meetings ADD COLUMN created_at INTEGER; UPDATE meetings SET created_at = started_at')
     if (!meetingCols.includes('dismissed_attendees')) this.db.exec('ALTER TABLE meetings ADD COLUMN dismissed_attendees TEXT')
-    for (const [name, type] of [['suggested_folder_id', 'TEXT'], ['suggestion_state', 'TEXT'], ['suggestion_confidence', 'REAL'], ['suggestion_attempt', 'TEXT']]) {
+    for (const [name, type] of [['suggested_folder_id', 'TEXT'], ['suggestion_state', 'TEXT'], ['suggestion_confidence', 'REAL'], ['suggestion_attempt', 'TEXT'], ['suggested_new_name', 'TEXT'], ['suggested_new_parent', 'TEXT']]) {
       if (!meetingCols.includes(name)) this.db.exec(`ALTER TABLE meetings ADD COLUMN ${name} ${type}`)
     }
     if (!meetingCols.includes('prepared_event_end')) this.db.exec('ALTER TABLE meetings ADD COLUMN prepared_event_end INTEGER')
@@ -907,7 +915,8 @@ export class Store {
       (SELECT json_group_array(json_object('id', id, 'name', name, 'icon', icon, 'color', color)) FROM
         (SELECT f.id, f.name, f.icon, f.color FROM folders f JOIN folder_meetings fm ON fm.folder_id = f.id
           WHERE fm.meeting_id = m.id ORDER BY f.name COLLATE NOCASE, f.created_at)) AS card_folders`
-    const source = `FROM meetings m LEFT JOIN notes n ON n.meeting_id = m.id${folder == null ? '' : ' JOIN folder_meetings sm ON sm.meeting_id = m.id AND sm.folder_id = ?'} WHERE m.trashed_at IS NULL
+    const source = `FROM meetings m LEFT JOIN notes n ON n.meeting_id = m.id
+      WHERE m.trashed_at IS NULL${folder == null ? '' : ` AND m.id IN (SELECT meeting_id FROM folder_meetings WHERE folder_id IN ${SUBTREE('SELECT ?')})`}
       ${ids ? 'AND m.id IN (SELECT value FROM json_each(?))' : ''}`
     const sp = [...(folder == null ? [] : [folder]), ...(ids ? [JSON.stringify(ids)] : [])]
     const cursor = before ?? after ?? from
@@ -964,7 +973,7 @@ export class Store {
     const folders = options.folders?.length ? options.folders : folder ? [folder] : []
     if (browse && !q.trim() && !options.people?.length && !options.companies?.length) {
       const where = 'FROM meetings WHERE trashed_at IS NULL'
-        + (folders.length ? ' AND id IN (SELECT meeting_id FROM folder_meetings WHERE folder_id IN (SELECT value FROM json_each(?)))' : '')
+        + (folders.length ? ` AND id IN (SELECT meeting_id FROM folder_meetings WHERE folder_id IN ${SUBTREE('SELECT value FROM json_each(?)')})` : '')
         + (options.date ? ` AND ${LIST_TIME} >= ? AND ${LIST_TIME} < ?` : '')
       const args = [...(folders.length ? [JSON.stringify(folders)] : []), ...(options.date ? [options.date.start, options.date.end] : [])]
       const total = Number(this.db.prepare('SELECT count(*) AS n ' + where).get(...args)!.n)
@@ -1000,7 +1009,7 @@ export class Store {
     const { words, date, people, shortTitle, resolve } = this.parseSearch(q, options)
     if (!words.length && !date && !people.length && !options.companies?.length) return []
     const inScope = (col: string) => notTrashed(col)
-      + (!folders.length ? '' : ` AND ${col} IN (SELECT meeting_id FROM folder_meetings WHERE folder_id IN (SELECT value FROM json_each(?)))`)
+      + (!folders.length ? '' : ` AND ${col} IN (SELECT meeting_id FROM folder_meetings WHERE folder_id IN ${SUBTREE('SELECT value FROM json_each(?)')})`)
       + (date ? ` AND ${col} IN (SELECT id FROM meetings WHERE ${LIST_TIME} >= ? AND ${LIST_TIME} < ?)` : '')
     const args = [...(folders.length ? [JSON.stringify(folders)] : []), ...(date ? [date.start, date.end] : [])]
     const rows = this.db.prepare(`SELECT id, title, attendees,
@@ -1187,11 +1196,27 @@ export class Store {
     return r ? toFolder(r) : undefined
   }
   /** made: a folder that was made elsewhere (a phone), with the id it has there and when it was made */
-  createFolder(name: string, appearance: FolderAppearance = DEFAULT_FOLDER_APPEARANCE, made?: { id: string; at: number }): Folder {
-    const s = { id: made?.id ?? randomUUID(), name: folderName(name), createdAt: made?.at ?? Date.now(), count: 0, icon: appearance.icon, color: appearance.color }
-    this.db.prepare(`INSERT INTO folders (id, name, created_at, icon, color, position, name_changed_at, appearance_changed_at)
-      VALUES (?, ?, ?, ?, ?, (SELECT MAX(position) + 1 FROM folders), ?, ?)`).run(s.id, s.name, s.createdAt, s.icon, s.color, s.createdAt, s.createdAt)
+  /** parentId: made inside that folder (one that isn't there: at the top level) */
+  createFolder(name: string, appearance: FolderAppearance = DEFAULT_FOLDER_APPEARANCE, made?: { id: string; at: number }, parentId?: string): Folder {
+    const parent = parentId && this.db.prepare('SELECT 1 FROM folders WHERE id = ?').get(parentId) ? parentId : undefined
+    const s: Folder = { id: made?.id ?? randomUUID(), name: folderName(name), createdAt: made?.at ?? Date.now(), count: 0, icon: appearance.icon, color: appearance.color, ...(parent ? { parentId: parent } : {}) }
+    this.db.prepare(`INSERT INTO folders (id, name, created_at, icon, color, position, name_changed_at, appearance_changed_at, parent_id)
+      VALUES (?, ?, ?, ?, ?, (SELECT MAX(position) + 1 FROM folders), ?, ?, ?)`).run(s.id, s.name, s.createdAt, s.icon, s.color, s.createdAt, s.createdAt, parent ?? null)
     return s
+  }
+  /**
+   * Put a folder inside another (null: at the top level). Refused (false) for a folder that isn't there, or a place
+   * inside the folder itself, which would make a loop.
+   */
+  setFolderParent(id: string, parentId: string | null): boolean {
+    if (!this.db.prepare('SELECT 1 FROM folders WHERE id = ?').get(id)) return false
+    if (parentId !== null) {
+      if (!this.db.prepare('SELECT 1 FROM folders WHERE id = ?').get(parentId)) return false
+      const inside = (this.db.prepare(`SELECT id FROM ${SUBTREE('SELECT ?')} AS t`).all(id) as Row[]).map((r) => String(r.id))
+      if (inside.includes(parentId)) return false
+    }
+    this.db.prepare('UPDATE folders SET parent_id = ? WHERE id = ?').run(parentId, id)
+    return true
   }
   /** at: when the person chose it (now, unless it was chosen on a phone earlier); the look it already has is no change */
   setFolderAppearance(id: string, appearance: FolderAppearance, at: number = Date.now()) {
@@ -1202,8 +1227,16 @@ export class Store {
     const n = folderName(name)
     if (n) this.db.prepare('UPDATE folders SET name = ?, name_changed_at = ? WHERE id = ? AND name <> ?').run(n, at, id, n)
   }
-  /** The folder goes; its meetings stay where they are (only the links go, by ON DELETE CASCADE) */
-  deleteFolder(id: string) { this.db.prepare('DELETE FROM folders WHERE id = ?').run(id) }
+  /**
+   * The folder goes; its meetings stay where they are (only the links go, by ON DELETE CASCADE), and the folders
+   * inside it move up to where it was
+   */
+  deleteFolder(id: string) {
+    this.writeAtomically(() => {
+      this.db.prepare('UPDATE folders SET parent_id = (SELECT parent_id FROM folders WHERE id = ?) WHERE parent_id = ?').run(id, id)
+      this.db.prepare('DELETE FROM folders WHERE id = ?').run(id)
+    })
+  }
   folderMeetingChoices(folderId: string) {
     const rows = this.db.prepare(`SELECT m.id, m.title, ${LIST_TIME} AS list_time, fm.folder_id FROM meetings m
       LEFT JOIN folder_meetings fm ON fm.meeting_id = m.id AND fm.folder_id = ?
@@ -1231,12 +1264,19 @@ export class Store {
       WHERE f.folder_id = ? AND f.meeting_id = ? AND f.ask_move = ? AND m.trashed_at IS NULL`).get(folderId, meetingId, moveId)
   }
   folderSuggestion(id: string): FolderSuggestionRecord {
-    const r = this.db.prepare('SELECT suggested_folder_id, suggestion_state, suggestion_confidence, suggestion_attempt FROM meetings WHERE id = ?').get(id) as Row | undefined
-    return { folderId: r?.suggested_folder_id == null ? null : String(r.suggested_folder_id), state: (r?.suggestion_state ?? null) as FolderSuggestionRecord['state'], confidence: r?.suggestion_confidence == null ? null : Number(r.suggestion_confidence), attempted: r?.suggestion_attempt == null ? null : String(r.suggestion_attempt) }
+    const r = this.db.prepare('SELECT suggested_folder_id, suggestion_state, suggestion_confidence, suggestion_attempt, suggested_new_name, suggested_new_parent FROM meetings WHERE id = ?').get(id) as Row | undefined
+    const proposal = r?.suggested_new_name == null ? null : { name: String(r.suggested_new_name), parentId: r.suggested_new_parent == null ? null : String(r.suggested_new_parent) }
+    return { folderId: r?.suggested_folder_id == null ? null : String(r.suggested_folder_id), state: (r?.suggestion_state ?? null) as FolderSuggestionRecord['state'], confidence: r?.suggestion_confidence == null ? null : Number(r.suggestion_confidence), attempted: r?.suggestion_attempt == null ? null : String(r.suggestion_attempt), ...(proposal ? { proposal } : {}) }
   }
-  saveFolderSuggestion(id: string, result: { folderId: string | null; confidence: number | null }, attempt: string) {
-    this.db.prepare('UPDATE meetings SET suggested_folder_id = ?, suggestion_state = ?, suggestion_confidence = ?, suggestion_attempt = ? WHERE id = ? AND suggestion_state IS NULL')
-      .run(result.folderId, result.folderId ? 'pending' : null, result.confidence, attempt, id)
+  /** proposal: a new folder the notes model would make (only when it picked no folder) */
+  saveFolderSuggestion(id: string, result: { folderId: string | null; confidence: number | null; proposal?: FolderProposal }, attempt: string) {
+    const proposal = result.folderId ? undefined : result.proposal
+    this.db.prepare('UPDATE meetings SET suggested_folder_id = ?, suggestion_state = ?, suggestion_confidence = ?, suggestion_attempt = ?, suggested_new_name = ?, suggested_new_parent = ? WHERE id = ? AND suggestion_state IS NULL')
+      .run(result.folderId, result.folderId || proposal ? 'pending' : null, result.confidence, attempt, proposal?.name ?? null, proposal?.parentId ?? null, id)
+  }
+  /** every meeting in a folder (not in the trash), for weighing a suggestion against the meetings near it */
+  filedMeetingIds(): string[] {
+    return (this.db.prepare('SELECT DISTINCT fm.meeting_id AS id FROM folder_meetings fm JOIN meetings m ON m.id = fm.meeting_id WHERE m.trashed_at IS NULL').all() as Row[]).map(r => String(r.id))
   }
   /** a suggestion settled by a move that was undone: offered again */
   reopenFolderSuggestion(id: string) {
@@ -1250,9 +1290,9 @@ export class Store {
   foldersOf(meetingId: string): Folder[] {
     return (this.db.prepare(`SELECT ${FOLDER_COLS} FROM folders sp JOIN folder_meetings l ON l.folder_id = sp.id WHERE l.meeting_id = ? ORDER BY sp.name COLLATE NOCASE, sp.created_at`).all(meetingId) as Row[]).map(toFolder)
   }
-  /** The meetings in a folder, newest first: what a question about the whole folder would read */
+  /** The meetings in a folder and the folders inside it, each once, newest first: what a question about the whole folder would read */
   folderMeetingIds(folderId: string): string[] {
-    return (this.db.prepare('SELECT m.id FROM meetings m JOIN folder_meetings l ON l.meeting_id = m.id WHERE l.folder_id = ? AND m.trashed_at IS NULL ORDER BY m.started_at DESC, m.id DESC').all(folderId) as Row[]).map((r) => String(r.id))
+    return (this.db.prepare(`SELECT m.id FROM meetings m WHERE m.trashed_at IS NULL AND m.id IN (SELECT meeting_id FROM folder_meetings WHERE folder_id IN ${SUBTREE('SELECT ?')}) ORDER BY m.started_at DESC, m.id DESC`).all(folderId) as Row[]).map((r) => String(r.id))
   }
 
   /**

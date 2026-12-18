@@ -1365,5 +1365,19 @@
   "Searching by words only - search by meaning failed": "Αναζήτηση μόνο με λέξεις - η αναζήτηση βάσει νοήματος απέτυχε",
   "{error} - details are in the log at {path}": "{error} - οι λεπτομέρειες βρίσκονται στο αρχείο καταγραφής: {path}",
   "Searching by words only - search by meaning took too long": "Αναζήτηση μόνο με λέξεις - η αναζήτηση βάσει νοήματος πήρε πολύ χρόνο",
-  "Details": "Λεπτομέρειες"
+  "Details": "Λεπτομέρειες",
+  "New folder in “{name}”": "Νέος φάκελος στο «{name}»",
+  "Only the folder is deleted. Its meetings stay in Meetings, and the folders inside it move up a level.": "Διαγράφεται μόνο ο φάκελος. Οι συσκέψεις του μένουν στις Συσκέψεις. Οι φάκελοι μέσα του ανεβαίνουν ένα επίπεδο.",
+  "Move “{name}”": "Μετακίνηση του «{name}»",
+  "Its meetings and the folders inside it move with it.": "Οι συσκέψεις του και οι φάκελοι μέσα του μετακινούνται μαζί του.",
+  "Move to": "Μετακίνηση σε",
+  "Top level": "Ανώτατο επίπεδο",
+  "Couldn't move this folder.": "Δεν ήταν δυνατή η μετακίνηση αυτού του φακέλου.",
+  "Hide folders in “{name}”": "Απόκρυψη φακέλων στο «{name}»",
+  "Show folders in “{name}”": "Εμφάνιση φακέλων στο «{name}»",
+  "New folder inside": "Νέος φάκελος μέσα",
+  "Move to…": "Μετακίνηση σε…",
+  "Folders it is in": "Φάκελοι όπου βρίσκεται",
+  "Folders inside": "Φάκελοι μέσα",
+  "New folder “{name}”": "Νέος φάκελος «{name}»"
 }

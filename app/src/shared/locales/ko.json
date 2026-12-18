@@ -1284,5 +1284,19 @@
   "Searching by words only - search by meaning failed": "단어로만 검색 중 - 의미 검색에 실패했습니다",
   "{error} - details are in the log at {path}": "{error} - 자세한 내용은 로그에 있습니다: {path}",
   "Searching by words only - search by meaning took too long": "단어로만 검색 중 - 의미 검색이 너무 오래 걸렸습니다",
-  "Details": "세부 정보"
+  "Details": "세부 정보",
+  "New folder in “{name}”": "“{name}” 안에 새 폴더",
+  "Only the folder is deleted. Its meetings stay in Meetings, and the folders inside it move up a level.": "폴더만 삭제돼요. 폴더 안의 회의는 회의에 그대로 남아요. 안에 있는 폴더는 한 단계 위로 이동합니다.",
+  "Move “{name}”": "“{name}” 이동",
+  "Its meetings and the folders inside it move with it.": "회의와 안에 있는 폴더도 함께 이동합니다.",
+  "Move to": "이동할 위치",
+  "Top level": "최상위",
+  "Couldn't move this folder.": "이 폴더를 이동할 수 없습니다.",
+  "Hide folders in “{name}”": "“{name}”의 폴더 숨기기",
+  "Show folders in “{name}”": "“{name}”의 폴더 보기",
+  "New folder inside": "안에 새 폴더",
+  "Move to…": "이동…",
+  "Folders it is in": "상위 폴더",
+  "Folders inside": "안에 있는 폴더",
+  "New folder “{name}”": "새 폴더 “{name}”"
 }

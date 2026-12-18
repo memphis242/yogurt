@@ -1388,5 +1388,19 @@
   "Searching by words only - search by meaning failed": "Căutare doar după cuvinte - căutarea după sens a eșuat",
   "{error} - details are in the log at {path}": "{error} - detaliile sunt în jurnal: {path}",
   "Searching by words only - search by meaning took too long": "Căutare doar după cuvinte - căutarea după sens a durat prea mult",
-  "Details": "Detalii"
+  "Details": "Detalii",
+  "New folder in “{name}”": "Dosar nou în „{name}”",
+  "Only the folder is deleted. Its meetings stay in Meetings, and the folders inside it move up a level.": "Se șterge doar dosarul. Întâlnirile din el rămân în Întâlniri. Dosarele din el urcă un nivel.",
+  "Move “{name}”": "Mută „{name}”",
+  "Its meetings and the folders inside it move with it.": "Întâlnirile și dosarele din el se mută odată cu el.",
+  "Move to": "Mută în",
+  "Top level": "Nivelul de sus",
+  "Couldn't move this folder.": "Dosarul nu a putut fi mutat.",
+  "Hide folders in “{name}”": "Ascunde dosarele din „{name}”",
+  "Show folders in “{name}”": "Arată dosarele din „{name}”",
+  "New folder inside": "Dosar nou în interior",
+  "Move to…": "Mută în…",
+  "Folders it is in": "Dosarele în care se află",
+  "Folders inside": "Dosare în interior",
+  "New folder “{name}”": "Dosar nou „{name}”"
 }

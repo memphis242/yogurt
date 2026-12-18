@@ -113,3 +113,34 @@ it('interrupts a running suggestion for recording, then retries after recording 
   recording = false; queue.recordingChanged(); await done
   expect(tries).toBe(2)
 })
+it('names nested folders by their path and files into the one picked', async () => {
+  const { store, m, f, chat, jobs, settled } = setup()
+  const acme = store.createFolder('Acme', undefined, undefined, f.id)
+  chat.mockResolvedValue(JSON.stringify({ folder: 'Customers / Acme', confidence: 0.9, new: null }))
+  jobs.schedule(m.id); await settled()
+  expect((chat.mock.calls[0] as unknown[])[0]).toContain('Customers / Acme')
+  expect(store.folderSuggestion(m.id)).toMatchObject({ state: 'pending', folderId: acme.id })
+})
+it('keeps a new folder the notes model proposes when no folder fits', async () => {
+  const { store, m, chat, jobs, settled } = setup()
+  chat.mockResolvedValue(JSON.stringify({ folder: null, confidence: 0.95, new: 'Launches' }))
+  jobs.schedule(m.id); await settled()
+  expect(store.folderSuggestion(m.id)).toMatchObject({ state: 'pending', folderId: null, proposal: { name: 'Launches', parentId: null } })
+})
+it('drops a pick the meetings nearest by meaning do not back, and keeps one they do', async () => {
+  for (const near of ['elsewhere', 'inside', 'nothing'] as const) {
+    const store = openStore(':memory:'); stores.push(store)
+    const m = store.createMeeting({ title: 'Kickoff', startedAt: 1, endedAt: 2, eventId: null, app: null, attendees: [], state: 'done' })
+    store.setNotes(m.id, { enhanced: 'We agreed to ship on Monday.' })
+    const f = store.createFolder('Customers'), other = store.createFolder('Other')
+    const filed = store.createMeeting({ title: 'Earlier', startedAt: 0, endedAt: 1, eventId: null, app: null, attendees: [], state: 'done' })
+    store.addToFolder(near === 'inside' ? f.id : other.id, filed.id)
+    const chat = vi.fn(async () => JSON.stringify({ folder: 'Customers', confidence: 0.9 }))
+    const nearest = vi.fn(async (_text: string, skip: string) => { expect(skip).toBe(m.id); return near === 'nothing' ? [] : [filed.id] })
+    const queue = createQueue({ recording: () => false, smallMac: false })
+    const jobs = createFolderSuggestions({ store, queue, model: { llm: async () => ({ contextSize: 8192, count: async () => [100], chat }) }, changed: vi.fn(), nearest })
+    jobs.schedule(m.id); await vi.waitFor(() => expect(queue.busy()).toBe(false))
+    expect(nearest).toHaveBeenCalledTimes(1)
+    expect(store.folderSuggestion(m.id).folderId).toBe(near === 'elsewhere' ? null : f.id)
+  }
+})

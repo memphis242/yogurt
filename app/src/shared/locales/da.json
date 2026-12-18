@@ -1359,5 +1359,19 @@
   "Searching by words only - search by meaning failed": "Søger kun på ord - søgning efter betydning mislykkedes",
   "{error} - details are in the log at {path}": "{error} - detaljer findes i loggen: {path}",
   "Searching by words only - search by meaning took too long": "Søger kun på ord - søgning efter betydning tog for lang tid",
-  "Details": "Detaljer"
+  "Details": "Detaljer",
+  "New folder in “{name}”": "Ny mappe i “{name}”",
+  "Only the folder is deleted. Its meetings stay in Meetings, and the folders inside it move up a level.": "Kun mappen slettes. Dens møder bliver i Møder. Mapperne i den rykker et niveau op.",
+  "Move “{name}”": "Flyt “{name}”",
+  "Its meetings and the folders inside it move with it.": "Dens møder og mapperne i den flytter med.",
+  "Move to": "Flyt til",
+  "Top level": "Øverste niveau",
+  "Couldn't move this folder.": "Mappen kunne ikke flyttes.",
+  "Hide folders in “{name}”": "Skjul mapper i “{name}”",
+  "Show folders in “{name}”": "Vis mapper i “{name}”",
+  "New folder inside": "Ny mappe i denne",
+  "Move to…": "Flyt til…",
+  "Folders it is in": "Mapper, den ligger i",
+  "Folders inside": "Mapper i den",
+  "New folder “{name}”": "Ny mappe “{name}”"
 }

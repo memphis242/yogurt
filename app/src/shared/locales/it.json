@@ -1383,5 +1383,19 @@
   "Searching by words only - search by meaning failed": "Ricerca solo per parole - la ricerca per significato non è riuscita",
   "{error} - details are in the log at {path}": "{error} - i dettagli sono nel registro: {path}",
   "Searching by words only - search by meaning took too long": "Ricerca solo per parole - la ricerca per significato ha impiegato troppo tempo",
-  "Details": "Dettagli"
+  "Details": "Dettagli",
+  "New folder in “{name}”": "Nuova cartella in “{name}”",
+  "Only the folder is deleted. Its meetings stay in Meetings, and the folders inside it move up a level.": "Viene eliminata solo la cartella. Le sue riunioni restano in Riunioni. Le cartelle al suo interno salgono di un livello.",
+  "Move “{name}”": "Sposta “{name}”",
+  "Its meetings and the folders inside it move with it.": "Le sue riunioni e le cartelle al suo interno si spostano con lei.",
+  "Move to": "Sposta in",
+  "Top level": "Livello principale",
+  "Couldn't move this folder.": "Impossibile spostare questa cartella.",
+  "Hide folders in “{name}”": "Nascondi le cartelle in “{name}”",
+  "Show folders in “{name}”": "Mostra le cartelle in “{name}”",
+  "New folder inside": "Nuova cartella all’interno",
+  "Move to…": "Sposta in…",
+  "Folders it is in": "Cartelle che la contengono",
+  "Folders inside": "Cartelle al suo interno",
+  "New folder “{name}”": "Nuova cartella “{name}”"
 }

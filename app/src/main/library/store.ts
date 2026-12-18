@@ -1,3 +1,4 @@
+import { SUBTREE } from '../folderTree'
 import { attachContext, chipScope, contextKey, type ContextChip, type ContextTarget } from '../../shared/askContext'
 import { peopleDirectory, resolvePeople } from '../people'
 import type { DatabaseSync, StatementSync } from 'node:sqlite'
@@ -316,7 +317,8 @@ export class Library {
   }
   scope(chips: ContextChip[]) {
     return chipScope(chips, id => !!this.db.prepare('SELECT 1 FROM meetings WHERE id = ? AND trashed_at IS NULL').get(id),
-      id => (this.db.prepare('SELECT meeting_id FROM folder_meetings WHERE folder_id = ?').all(id) as Row[]).map(r => String(r.meeting_id)))
+      // a folder chip stands for its subfolders too
+      id => (this.db.prepare(`SELECT DISTINCT meeting_id FROM folder_meetings WHERE folder_id IN ${SUBTREE('SELECT ?')}`).all(id) as Row[]).map(r => String(r.meeting_id)))
   }
   current(chips: ContextChip[], fresh = false): string {
     const key = contextKey(chips)

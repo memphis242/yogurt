@@ -1284,5 +1284,19 @@
   "Searching by words only - search by meaning failed": "仅按字词搜索 - 按语义搜索失败",
   "{error} - details are in the log at {path}": "{error} - 详情见日志：{path}",
   "Searching by words only - search by meaning took too long": "仅按字词搜索 - 按语义搜索耗时过长",
-  "Details": "详情"
+  "Details": "详情",
+  "New folder in “{name}”": "在“{name}”中新建文件夹",
+  "Only the folder is deleted. Its meetings stay in Meetings, and the folders inside it move up a level.": "只会删除文件夹。其中的会议仍留在“会议”中。里面的文件夹会上移一级。",
+  "Move “{name}”": "移动“{name}”",
+  "Its meetings and the folders inside it move with it.": "其中的会议和文件夹会一起移动。",
+  "Move to": "移动到",
+  "Top level": "顶层",
+  "Couldn't move this folder.": "无法移动此文件夹。",
+  "Hide folders in “{name}”": "隐藏“{name}”中的文件夹",
+  "Show folders in “{name}”": "显示“{name}”中的文件夹",
+  "New folder inside": "在其中新建文件夹",
+  "Move to…": "移动到…",
+  "Folders it is in": "所在的文件夹",
+  "Folders inside": "其中的文件夹",
+  "New folder “{name}”": "新建文件夹“{name}”"
 }

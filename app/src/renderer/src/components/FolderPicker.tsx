@@ -1,4 +1,5 @@
 import { ActionTooltip } from './ActionTooltip'
+import { folderPath, folderRows } from '../../../shared/folderTree'
 import { FolderGlyph, FolderStack } from './FolderAppearance'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { Check, Minus, Plus, X } from './Icons'
@@ -47,7 +48,7 @@ export function FolderPicker({ meetingId, meetingIds, memberships, suggestedId, 
   }
   const row = 'flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-start text-sm hover:bg-[var(--line)] focus-visible:bg-[var(--line)] focus-visible:outline-none'
   return <div ref={list} data-testid={testId} className="folder-picker" role="group" aria-label={t('Folders')}>
-    <div className="folder-picker-list">{all?.map((s) => <button key={s.id} data-suggested={s.id === suggestedId || undefined} role="menuitemcheckbox" aria-checked={inIt(s.id)} aria-disabled={busy || (!memberships && !mine)} data-testid="folder-option" onClick={() => void toggle(s.id)} className={row}>
+    <div className="folder-picker-list">{all && folderRows(all).map(({ folder: s, depth }) => <button key={s.id} style={depth ? { paddingInlineStart: `${12 + depth * 16}px` } : undefined} title={depth ? folderPath(all, s.id) : undefined} data-suggested={s.id === suggestedId || undefined} role="menuitemcheckbox" aria-checked={inIt(s.id)} aria-disabled={busy || (!memberships && !mine)} data-testid="folder-option" onClick={() => void toggle(s.id)} className={row}>
       <FolderGlyph appearance={s} size={15} />
       <span className="min-w-0 flex-1 truncate">{s.name}</span>
       {s.id === suggestedId && <span className="shrink-0 text-[10px] text-muted">{t('Suggested')}</span>}
@@ -134,10 +135,12 @@ export function FolderChip({ meetingId, onNew, suggestion: manualSuggestion, row
   const confirmSuggestion = async () => {
     if (!proposed || adding || held) return
     const focus = focusAfterSuggestion()
-    const folderId = proposed.id
     setTransition({ folder: proposed, phase: 'saving' })
     setAdding(true); toasts.close(`folder-suggestion-${meetingId}`)
     try {
+      // a new folder the notes model proposed is made first, where it proposed it
+      const folderId = proposed.proposed ? (await window.yogurt.folders.create(proposed.name, undefined, proposed.parentId))?.id : proposed.id
+      if (!folderId) throw new Error('Folder not created')
       await window.yogurt.folders.add(folderId, meetingId)
       // The folder may have disappeared since the proposal; never show a silent no-op as accepted.
       if (!(await window.yogurt.folders.of(meetingId)).some((folder) => folder.id === folderId)) throw new Error('Folder not added')
@@ -163,16 +166,16 @@ export function FolderChip({ meetingId, onNew, suggestion: manualSuggestion, row
   const picker = {
     ref: chip, 'aria-haspopup': 'menu' as const, 'aria-expanded': onChoose ? undefined : !!open,
     onClick: (e: React.MouseEvent) => {
-      if (onChoose && proposed) onChoose(proposed.id)
+      if (onChoose && proposed && !proposed.proposed) onChoose(proposed.id)
       else setOpen(o => o ? false : e.detail > 0 ? 'pointer' : 'keyboard')
     },
   }
   return (
     <div ref={root} className={row ? 'meeting-folder-suggestion' : 'note-folder-control'} onClick={row ? e => e.stopPropagation() : undefined}>
       {proposed ? <div data-testid="folder-suggestion" role="group" aria-label={accepted ? t('Folders') : t('Suggested')} inert={held?.phase === 'dismissed'} data-phase={held?.phase} className="meeting-folder-pill meeting-folder-proposal">
-        <button {...picker} className="note-folder-name" data-testid="note-folders" aria-label={proposed.name} title={proposed.name}>
+        <button {...picker} className="note-folder-name" data-testid="note-folders" aria-label={proposed.proposed ? t('New folder “{name}”', { name: proposed.name }) : proposed.name} title={proposed.name}>
           <span className="meeting-folder-dot" data-folder-color={proposed.color} aria-hidden="true" />
-          <span data-testid="note-folders-summary" className="flex min-w-0 items-center gap-1.5"><span className="truncate">{proposed.name}</span></span>
+          <span data-testid="note-folders-summary" className="flex min-w-0 items-center gap-1.5">{proposed.proposed && <span className="shrink-0 text-[10px] text-muted" data-testid="folder-suggestion-new">{t('New folder')}</span>}<span className="truncate">{proposed.name}</span></span>
         </button>
         <div className="note-folder-actions" inert={accepted || held?.phase === 'dismissed'}>
           <ActionTooltip><button data-testid="folder-suggestion-cancel" className="ghost-btn workspace-icon" disabled={adding || !!held} onClick={() => void dismissSuggestion()} aria-label={t('Dismiss suggestion')}><X size={12} aria-hidden="true" /></button></ActionTooltip>
@@ -181,7 +184,7 @@ export function FolderChip({ meetingId, onNew, suggestion: manualSuggestion, row
       </div> : <FolderStack {...picker} data-testid="note-folders" folders={folders ?? []} reduced={reduced} />}
       {presence.value && <PopupLayer anchor={root} align="end"><div ref={menu} data-testid="folder-menu" {...presence.props} data-anchor="end" role="menu" aria-label={t('Add to folder')} onKeyDown={key}
         className="menu-entry folder-chip-menu">
-        <FolderPicker autoFocus testId="folder-chip-list" meetingId={meetingId} suggestedId={proposed?.id} onNew={() => { setOpen(false); onNew?.() }} />
+        <FolderPicker autoFocus testId="folder-chip-list" meetingId={meetingId} suggestedId={proposed?.proposed ? undefined : proposed?.id} onNew={() => { setOpen(false); onNew?.() }} />
       </div></PopupLayer>}
     </div>
   )

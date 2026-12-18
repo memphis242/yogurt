@@ -784,5 +784,19 @@
   "Searching by words only - search by meaning failed": "Searching by words only - search by meaning failed",
   "{error} - details are in the log at {path}": "{error} - details are in the log at {path}",
   "Searching by words only - search by meaning took too long": "Searching by words only - search by meaning took too long",
-  "Details": "Details"
+  "Details": "Details",
+  "New folder in “{name}”": "New folder in “{name}”",
+  "Only the folder is deleted. Its meetings stay in Meetings, and the folders inside it move up a level.": "Only the folder is deleted. Its meetings stay in Meetings, and the folders inside it move up a level.",
+  "Move “{name}”": "Move “{name}”",
+  "Its meetings and the folders inside it move with it.": "Its meetings and the folders inside it move with it.",
+  "Move to": "Move to",
+  "Top level": "Top level",
+  "Couldn't move this folder.": "Couldn't move this folder.",
+  "Hide folders in “{name}”": "Hide folders in “{name}”",
+  "Show folders in “{name}”": "Show folders in “{name}”",
+  "New folder inside": "New folder inside",
+  "Move to…": "Move to…",
+  "Folders it is in": "Folders it is in",
+  "Folders inside": "Folders inside",
+  "New folder “{name}”": "New folder “{name}”"
 }

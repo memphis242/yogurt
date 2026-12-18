@@ -1284,5 +1284,19 @@
   "Searching by words only - search by meaning failed": "単語だけで検索しています - 意味による検索に失敗しました",
   "{error} - details are in the log at {path}": "{error} - 詳細はログにあります: {path}",
   "Searching by words only - search by meaning took too long": "単語だけで検索しています - 意味による検索に時間がかかりすぎました",
-  "Details": "詳細"
+  "Details": "詳細",
+  "New folder in “{name}”": "「{name}」内の新規フォルダ",
+  "Only the folder is deleted. Its meetings stay in Meetings, and the folders inside it move up a level.": "削除されるのはフォルダだけです。中のミーティングは「ミーティング」に残ります。中のフォルダは1つ上の階層に移動します。",
+  "Move “{name}”": "「{name}」を移動",
+  "Its meetings and the folders inside it move with it.": "会議と中のフォルダも一緒に移動します。",
+  "Move to": "移動先",
+  "Top level": "最上位",
+  "Couldn't move this folder.": "このフォルダを移動できませんでした。",
+  "Hide folders in “{name}”": "「{name}」内のフォルダを隠す",
+  "Show folders in “{name}”": "「{name}」内のフォルダを表示",
+  "New folder inside": "中に新規フォルダ",
+  "Move to…": "移動…",
+  "Folders it is in": "上位のフォルダ",
+  "Folders inside": "中のフォルダ",
+  "New folder “{name}”": "新規フォルダ「{name}」"
 }

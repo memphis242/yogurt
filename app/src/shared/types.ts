@@ -514,8 +514,10 @@ export type YogurtApi = {
     reorder(ids: string[]): Promise<boolean>
     /** the folders this meeting is in */
     of(meetingId: string): Promise<Folder[]>
-    /** undefined for a blank name */
-    create(name: string, appearance?: FolderAppearance): Promise<Folder | undefined>
+    /** undefined for a blank name; parentId: made inside that folder */
+    create(name: string, appearance?: FolderAppearance, parentId?: string): Promise<Folder | undefined>
+    /** put a folder inside another (null: the top level); false when that would put it inside itself */
+    move(id: string, parentId: string | null): Promise<boolean>
     appearance(id: string, appearance: FolderAppearance): Promise<boolean>
     rename(id: string, name: string): Promise<void>
     delete(id: string): Promise<void>

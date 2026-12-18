@@ -1284,5 +1284,19 @@
   "Searching by words only - search by meaning failed": "Chỉ tìm theo từ - tìm theo ý nghĩa đã thất bại",
   "{error} - details are in the log at {path}": "{error} - chi tiết nằm trong nhật ký: {path}",
   "Searching by words only - search by meaning took too long": "Chỉ tìm theo từ - tìm theo ý nghĩa mất quá nhiều thời gian",
-  "Details": "Chi tiết"
+  "Details": "Chi tiết",
+  "New folder in “{name}”": "Thư mục mới trong “{name}”",
+  "Only the folder is deleted. Its meetings stay in Meetings, and the folders inside it move up a level.": "Chỉ thư mục bị xóa. Các cuộc họp của nó vẫn ở trong Cuộc họp. Các thư mục bên trong được chuyển lên một cấp.",
+  "Move “{name}”": "Di chuyển “{name}”",
+  "Its meetings and the folders inside it move with it.": "Các cuộc họp và thư mục bên trong sẽ được di chuyển cùng.",
+  "Move to": "Di chuyển đến",
+  "Top level": "Cấp cao nhất",
+  "Couldn't move this folder.": "Không thể di chuyển thư mục này.",
+  "Hide folders in “{name}”": "Ẩn thư mục trong “{name}”",
+  "Show folders in “{name}”": "Hiện thư mục trong “{name}”",
+  "New folder inside": "Thư mục mới bên trong",
+  "Move to…": "Di chuyển đến…",
+  "Folders it is in": "Các thư mục chứa nó",
+  "Folders inside": "Thư mục bên trong",
+  "New folder “{name}”": "Thư mục mới “{name}”"
 }

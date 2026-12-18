@@ -1201,3 +1201,21 @@ pre.answer-word { display:block; }
   .native-meeting-day>h2[tabindex]:not([data-landed])::before { transition:opacity var(--dur-surface) var(--ease-out); }
   .native-library[data-landing] :is(.meeting-month>span,.meeting-rail-tick>i,.meeting-rail-card>div) { transition:none; }
 }
+
+/* Nested folders: each level indents the row, and a caret before the glyph folds what's inside */
+.workspace-folder-item>.workspace-nav { padding-inline-start:calc(var(--nav-inset) + var(--folder-depth,0) * 14px); }
+.workspace-folder-twisty { position:absolute;inset-block:0;inset-inline-start:calc(var(--nav-inset) + (var(--folder-depth,0) - 1) * 14px - 1px);z-index:1;margin-block:auto;display:grid;place-items:center;width:16px;height:16px;border-radius:4px;color:var(--muted); }
+.workspace-folder-twisty:hover { color:var(--ink);background:var(--sidebar-pressed); }
+.workspace-folder-twisty svg { transition:transform .15s ease; }
+.workspace-folder-twisty[aria-expanded=true] svg { transform:rotate(90deg); }
+@media (prefers-reduced-motion:reduce) { .workspace-folder-twisty svg { transition:none; } }
+.folder-move-list { display:flex;flex-direction:column;gap:2px;max-height:min(50vh,360px);overflow:auto;margin:0 20px 16px;padding:4px;border:1px solid var(--line);border-radius:8px; }
+.folder-move-option { display:flex;align-items:center;gap:8px;min-height:28px;padding-inline-end:10px;border-radius:6px;font-size:13px;cursor:pointer; }
+.folder-move-option:hover { background:var(--sidebar-hover); }
+.folder-move-option[data-disabled=true] { opacity:.45;cursor:default; }
+.folder-move-option span { overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
+.folder-trail { display:flex;flex-wrap:wrap;gap:4px;margin-block-end:2px;font-size:12px;color:var(--muted); }
+.folder-trail button { border-radius:4px;padding:0 2px; }
+.folder-trail button:hover { color:var(--ink);text-decoration:underline; }
+.folder-trail span>span { margin-inline-start:4px; }
+.folder-subfolders { display:flex;flex-wrap:wrap;gap:6px;margin-block:4px 14px; }

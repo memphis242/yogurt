@@ -1284,5 +1284,19 @@
   "Searching by words only - search by meaning failed": "Mencari hanya berdasarkan kata - pencarian berdasarkan makna gagal",
   "{error} - details are in the log at {path}": "{error} - detailnya ada di log: {path}",
   "Searching by words only - search by meaning took too long": "Mencari hanya berdasarkan kata - pencarian berdasarkan makna terlalu lama",
-  "Details": "Detail"
+  "Details": "Detail",
+  "New folder in “{name}”": "Folder baru di “{name}”",
+  "Only the folder is deleted. Its meetings stay in Meetings, and the folders inside it move up a level.": "Hanya foldernya yang dihapus. Rapatnya tetap ada di Rapat. Folder di dalamnya naik satu tingkat.",
+  "Move “{name}”": "Pindahkan “{name}”",
+  "Its meetings and the folders inside it move with it.": "Rapat dan folder di dalamnya ikut dipindahkan.",
+  "Move to": "Pindahkan ke",
+  "Top level": "Tingkat teratas",
+  "Couldn't move this folder.": "Tidak dapat memindahkan folder ini.",
+  "Hide folders in “{name}”": "Sembunyikan folder di “{name}”",
+  "Show folders in “{name}”": "Tampilkan folder di “{name}”",
+  "New folder inside": "Folder baru di dalamnya",
+  "Move to…": "Pindahkan ke…",
+  "Folders it is in": "Folder tempatnya berada",
+  "Folders inside": "Folder di dalamnya",
+  "New folder “{name}”": "Folder baru “{name}”"
 }

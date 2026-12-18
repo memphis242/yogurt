@@ -1314,5 +1314,19 @@
   "Searching by words only - search by meaning failed": "Csak szavak alapján keres - a jelentés szerinti keresés nem sikerült",
   "{error} - details are in the log at {path}": "{error} - a részletek a naplóban vannak: {path}",
   "Searching by words only - search by meaning took too long": "Csak szavak alapján keres - a jelentés szerinti keresés túl sokáig tartott",
-  "Details": "Részletek"
+  "Details": "Részletek",
+  "New folder in “{name}”": "Új mappa ebben: „{name}”",
+  "Only the folder is deleted. Its meetings stay in Meetings, and the folders inside it move up a level.": "Csak a mappa törlődik. A megbeszélései a Megbeszélések között maradnak. A benne lévő mappák egy szinttel feljebb kerülnek.",
+  "Move “{name}”": "Áthelyezés: „{name}”",
+  "Its meetings and the folders inside it move with it.": "Az értekezletei és a benne lévő mappák vele együtt kerülnek át.",
+  "Move to": "Áthelyezés ide",
+  "Top level": "Legfelső szint",
+  "Couldn't move this folder.": "Nem sikerült áthelyezni ezt a mappát.",
+  "Hide folders in “{name}”": "Mappák elrejtése itt: „{name}”",
+  "Show folders in “{name}”": "Mappák megjelenítése itt: „{name}”",
+  "New folder inside": "Új mappa benne",
+  "Move to…": "Áthelyezés ide…",
+  "Folders it is in": "Szülőmappák",
+  "Folders inside": "Benne lévő mappák",
+  "New folder “{name}”": "Új mappa: „{name}”"
 }

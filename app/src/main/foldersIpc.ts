@@ -1,4 +1,4 @@
-import { isFolderAppearance } from '../shared/folderAppearance'
+import { DEFAULT_FOLDER_APPEARANCE, isFolderAppearance } from '../shared/folderAppearance'
 import { ipcMain } from 'electron'
 import { isId, text } from './ipcArgs'
 import type { Store } from './store'
@@ -14,7 +14,12 @@ export function hookFolders(d: { store: Store; changed: () => void }) {
   ipcMain.handle('folders:suggestion', (_e, id: unknown) => {
     if (!meeting(id) || store.meeting(id)?.trashedAt != null || store.foldersOf(id).length) return null
     const s = store.folderSuggestion(id)
-    return s.state === 'pending' && s.folderId ? store.folder(s.folderId) ?? null : null
+    if (s.state !== 'pending') return null
+    if (s.folderId) return store.folder(s.folderId) ?? null
+    // a new folder: only while the folder it would go in is still there and no folder has taken its name since
+    const p = s.proposal
+    if (!p || (p.parentId && !store.folder(p.parentId)) || store.folders().some(f => f.name.toLocaleLowerCase() === p.name.toLocaleLowerCase())) return null
+    return { id: '', name: p.name, createdAt: 0, count: 0, ...DEFAULT_FOLDER_APPEARANCE, ...(p.parentId ? { parentId: p.parentId } : {}), proposed: true as const }
   })
   ipcMain.handle('folders:dismiss-suggestion', (_e, id: unknown) => {
     if (meeting(id)) { store.dismissFolderSuggestion(id); d.changed() }
@@ -25,10 +30,10 @@ export function hookFolders(d: { store: Store; changed: () => void }) {
     d.changed(); return true
   })
   ipcMain.handle('folders:of', (_e, id: unknown) => (isId(id) ? store.foldersOf(id) : []))
-  ipcMain.handle('folders:create', (_e, name: unknown, appearance?: unknown) => {
+  ipcMain.handle('folders:create', (_e, name: unknown, appearance?: unknown, parentId?: unknown) => {
     const n = text(name, 200)
-    if (!n?.trim() || (appearance !== undefined && !isFolderAppearance(appearance))) return undefined
-    const s = store.createFolder(n, appearance)
+    if (!n?.trim() || (appearance !== undefined && !isFolderAppearance(appearance)) || (parentId !== undefined && parentId !== null && !folder(parentId))) return undefined
+    const s = store.createFolder(n, isFolderAppearance(appearance) ? appearance : undefined, undefined, typeof parentId === 'string' ? parentId : undefined)
     d.changed()
     return s
   })
@@ -41,7 +46,11 @@ export function hookFolders(d: { store: Store; changed: () => void }) {
     if (!folder(id) || !n?.trim()) return
     store.renameFolder(id, n); d.changed()
   })
-  // its meetings stay
+  ipcMain.handle('folders:move', (_e, id: unknown, parentId: unknown) => {
+    if (!folder(id) || (parentId !== null && !folder(parentId)) || !store.setFolderParent(id, parentId)) return false
+    d.changed(); return true
+  })
+  // its meetings stay; the folders inside it move up
   ipcMain.handle('folders:delete', (_e, id: unknown) => { if (folder(id)) { store.deleteFolder(id); d.changed() } })
   ipcMain.handle('folders:meeting-choices', (_e, id: unknown) => {
     if (!folder(id)) throw new Error('Folder unavailable')

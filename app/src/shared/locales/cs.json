@@ -1421,5 +1421,19 @@
   "Searching by words only - search by meaning failed": "Hledá se jen podle slov - hledání podle významu selhalo",
   "{error} - details are in the log at {path}": "{error} - podrobnosti jsou v protokolu: {path}",
   "Searching by words only - search by meaning took too long": "Hledá se jen podle slov - hledání podle významu trvalo příliš dlouho",
-  "Details": "Podrobnosti"
+  "Details": "Podrobnosti",
+  "New folder in “{name}”": "Nová složka v „{name}“",
+  "Only the folder is deleted. Its meetings stay in Meetings, and the folders inside it move up a level.": "Smaže se jen složka. Její schůzky zůstanou ve Schůzkách. Složky v ní se posunou o úroveň výš.",
+  "Move “{name}”": "Přesunout „{name}“",
+  "Its meetings and the folders inside it move with it.": "Její schůzky a složky v ní se přesunou s ní.",
+  "Move to": "Přesunout do",
+  "Top level": "Nejvyšší úroveň",
+  "Couldn't move this folder.": "Tuto složku se nepodařilo přesunout.",
+  "Hide folders in “{name}”": "Skrýt složky v „{name}“",
+  "Show folders in “{name}”": "Zobrazit složky v „{name}“",
+  "New folder inside": "Nová složka uvnitř",
+  "Move to…": "Přesunout do…",
+  "Folders it is in": "Složky, ve kterých je",
+  "Folders inside": "Složky uvnitř",
+  "New folder “{name}”": "Nová složka „{name}“"
 }

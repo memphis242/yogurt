@@ -1422,5 +1422,19 @@
   "Searching by words only - search by meaning failed": "Wyszukiwanie tylko po słowach - wyszukiwanie według znaczenia nie powiodło się",
   "{error} - details are in the log at {path}": "{error} - szczegóły są w dzienniku: {path}",
   "Searching by words only - search by meaning took too long": "Wyszukiwanie tylko po słowach - wyszukiwanie według znaczenia trwało zbyt długo",
-  "Details": "Szczegóły"
+  "Details": "Szczegóły",
+  "New folder in “{name}”": "Nowy folder w „{name}”",
+  "Only the folder is deleted. Its meetings stay in Meetings, and the folders inside it move up a level.": "Usuwany jest tylko folder. Jego spotkania zostają w Spotkaniach. Foldery w nim przejdą poziom wyżej.",
+  "Move “{name}”": "Przenieś „{name}”",
+  "Its meetings and the folders inside it move with it.": "Jego spotkania i foldery w nim zostaną przeniesione razem z nim.",
+  "Move to": "Przenieś do",
+  "Top level": "Najwyższy poziom",
+  "Couldn't move this folder.": "Nie udało się przenieść tego folderu.",
+  "Hide folders in “{name}”": "Ukryj foldery w „{name}”",
+  "Show folders in “{name}”": "Pokaż foldery w „{name}”",
+  "New folder inside": "Nowy folder w środku",
+  "Move to…": "Przenieś do…",
+  "Folders it is in": "Foldery nadrzędne",
+  "Folders inside": "Foldery w środku",
+  "New folder “{name}”": "Nowy folder „{name}”"
 }

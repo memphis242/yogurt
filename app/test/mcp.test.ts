@@ -176,7 +176,7 @@ describe('folders in the MCP server', () => {
     store.addToFolder(finance.id, older.id)
 
     const folders = await json(mcp, 'list_folders')
-    expect(folders).toEqual([{ id: finance.id, name: 'Finance', meetings: 1 }, expect.objectContaining({ name: 'Hiring', meetings: 0 })])
+    expect(folders).toEqual([{ id: finance.id, name: 'Finance', parent: null, path: 'Finance', meetings: 1 }, expect.objectContaining({ name: 'Hiring', parent: null, meetings: 0 })])
 
     expect((await json(mcp, 'get_meeting', { id: older.id })).folders).toEqual([{ id: finance.id, name: 'Finance' }])
     expect((await json(mcp, 'get_meeting', { id: newer.id })).folders).toEqual([])
@@ -196,3 +196,20 @@ describe('folders in the MCP server', () => {
   })
 })
 
+
+describe('nested folders in the MCP server', () => {
+  it('lists the tree with paths, finds a folder by path, and asks for the path when a name is shared', async () => {
+    const { store, mcp, older, newer } = setup()
+    const work = store.createFolder('Work'), acme = store.createFolder('Acme', undefined, undefined, work.id)
+    const home = store.createFolder('Home'); store.createFolder('Acme', undefined, undefined, home.id)
+    store.addToFolder(acme.id, older.id)
+    const folders = await json(mcp, 'list_folders')
+    expect(folders.map((f: { path: string; parent: string | null; meetings: number }) => [f.path, f.parent, f.meetings]))
+      .toEqual([['Home', null, 0], ['Home / Acme', home.id, 0], ['Work', null, 1], ['Work / Acme', work.id, 1]])
+    expect((await json(mcp, 'list_meetings', { folder: 'work/acme' })).map((m: { id: string }) => m.id)).toEqual([older.id])
+    expect((await json(mcp, 'list_meetings', { folder: 'Work' })).map((m: { id: string }) => m.id)).toEqual([older.id])
+    expect(await call(mcp, 'list_meetings', { folder: 'Acme' })).toMatchObject({ isError: true, text: expect.stringContaining('Work / Acme') })
+    store.saveFolderSuggestion(newer.id, { folderId: null, confidence: 0.95, proposal: { name: 'Hiring', parentId: work.id } }, 'v')
+    expect((await json(mcp, 'get_meeting', { id: newer.id })).suggested_folder).toEqual({ id: null, name: 'Hiring', path: 'Work / Hiring', new: true })
+  })
+})

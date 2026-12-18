@@ -1365,5 +1365,19 @@
   "Searching by words only - search by meaning failed": "Haku vain sanoilla - merkitykseen perustuva haku epäonnistui",
   "{error} - details are in the log at {path}": "{error} - lisätiedot ovat lokissa: {path}",
   "Searching by words only - search by meaning took too long": "Haku vain sanoilla - merkitykseen perustuva haku kesti liian kauan",
-  "Details": "Tiedot"
+  "Details": "Tiedot",
+  "New folder in “{name}”": "Uusi kansio kansioon ”{name}”",
+  "Only the folder is deleted. Its meetings stay in Meetings, and the folders inside it move up a level.": "Vain kansio poistetaan. Sen kokoukset jäävät Kokouksiin. Sen sisällä olevat kansiot siirtyvät tason ylemmäs.",
+  "Move “{name}”": "Siirrä ”{name}”",
+  "Its meetings and the folders inside it move with it.": "Sen kokoukset ja sisällä olevat kansiot siirtyvät mukana.",
+  "Move to": "Siirrä kohteeseen",
+  "Top level": "Ylin taso",
+  "Couldn't move this folder.": "Kansiota ei voitu siirtää.",
+  "Hide folders in “{name}”": "Piilota kansion ”{name}” kansiot",
+  "Show folders in “{name}”": "Näytä kansion ”{name}” kansiot",
+  "New folder inside": "Uusi kansio sisään",
+  "Move to…": "Siirrä kohteeseen…",
+  "Folders it is in": "Kansiot, joissa se on",
+  "Folders inside": "Sisällä olevat kansiot",
+  "New folder “{name}”": "Uusi kansio ”{name}”"
 }

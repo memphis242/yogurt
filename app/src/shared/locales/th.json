@@ -1284,5 +1284,19 @@
   "Searching by words only - search by meaning failed": "ค้นหาด้วยคำเท่านั้น - การค้นหาตามความหมายล้มเหลว",
   "{error} - details are in the log at {path}": "{error} - ดูรายละเอียดได้ในบันทึก: {path}",
   "Searching by words only - search by meaning took too long": "ค้นหาด้วยคำเท่านั้น - การค้นหาตามความหมายใช้เวลานานเกินไป",
-  "Details": "รายละเอียด"
+  "Details": "รายละเอียด",
+  "New folder in “{name}”": "โฟลเดอร์ใหม่ใน “{name}”",
+  "Only the folder is deleted. Its meetings stay in Meetings, and the folders inside it move up a level.": "ลบแค่โฟลเดอร์ การประชุมในโฟลเดอร์ยังอยู่ในหน้าการประชุม โฟลเดอร์ข้างในจะเลื่อนขึ้นหนึ่งระดับ",
+  "Move “{name}”": "ย้าย “{name}”",
+  "Its meetings and the folders inside it move with it.": "การประชุมและโฟลเดอร์ข้างในจะย้ายไปด้วย",
+  "Move to": "ย้ายไปที่",
+  "Top level": "ระดับบนสุด",
+  "Couldn't move this folder.": "ย้ายโฟลเดอร์นี้ไม่ได้",
+  "Hide folders in “{name}”": "ซ่อนโฟลเดอร์ใน “{name}”",
+  "Show folders in “{name}”": "แสดงโฟลเดอร์ใน “{name}”",
+  "New folder inside": "โฟลเดอร์ใหม่ข้างใน",
+  "Move to…": "ย้ายไปที่…",
+  "Folders it is in": "โฟลเดอร์ที่อยู่",
+  "Folders inside": "โฟลเดอร์ข้างใน",
+  "New folder “{name}”": "โฟลเดอร์ใหม่ “{name}”"
 }
