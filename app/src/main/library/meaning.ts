@@ -2,6 +2,7 @@ import type { Embedder } from './embedder'
 import type { Indexer } from './indexer'
 import type { Library, LibraryChunk } from './store'
 import type { ChunkKind } from './chunks'
+import { smallTalk } from './smallTalk'
 
 /** chunks looked at for one search, before they are grouped by meeting */
 const CHUNKS = 200
@@ -16,12 +17,6 @@ const CHUNKS = 200
 export type MeaningBar = { floor: number; margin: number }
 export type MeaningOptions = { palette: MeaningBar; page: MeaningBar }
 
-/**
- * English words that say nothing to search for on their own (acknowledgements, greetings, filler, function words): a
- * question of only these is close to every meeting's small talk, so it is not searched by meaning
- */
-const SMALL_TALK = new Set('a an and are as at be but by do for from i if in is it its me my no nope not of ok okay on or so that the then there this to us we well what with yes yeah yep you your hello hi hey thanks thank sorry bye goodbye good great cool sure um uh hmm mm right alright please sounds worries fine nice welcome'.split(' '))
-export const smallTalk = (q: string) => q.toLowerCase().split(/[^\p{L}\p{N}']+/u).filter(Boolean).every((w) => SMALL_TALK.has(w))
 export type MeaningHit = { meetingId: string; score: number; chunk: LibraryChunk }
 
 export function createMeaningSearch(d: { embedder: Pick<Embedder, 'ready' | 'query'>; indexer: Pick<Indexer, 'vectors' | 'ensure'>; library: Pick<Library, 'chunks'>; options: MeaningOptions }) {
@@ -35,7 +30,11 @@ export function createMeaningSearch(d: { embedder: Pick<Embedder, 'ready' | 'que
     const bar = o.palette ? d.options.palette : d.options.page
     const v = await d.embedder.query(q)
     if (!v) return []
-    const over = d.indexer.vectors().scored(v, CHUNKS, o.within, o.kind).filter((x) => x.s >= bar.floor)
+    const scored = d.indexer.vectors().scored(v, CHUNKS, o.within, o.kind)
+    // YOGURT_MEANING_SCORES=1 (development): how the scores fell, to check the floors on a real library. Numbers only,
+    // never the question or a meeting's text
+    if (process.env.YOGURT_MEANING_SCORES === '1') console.info('SEARCH', `meaning scores (${o.palette ? 'palette' : 'page'}, floor ${bar.floor}, margin ${bar.margin}, ${q.split(/\s+/).length} words): top ${scored.slice(0, 10).map((x) => x.s.toFixed(3)).join(' ')}; ${scored.filter((x) => x.s >= bar.floor).length} of ${scored.length} over the floor`)
+    const over = scored.filter((x) => x.s >= bar.floor)
     if (!over.length) return []
     // the meetings found are brought in step first, so a piece of text taken out since (a trimmed part, an edited
     // note) is never found or shown, even before the index job has run
