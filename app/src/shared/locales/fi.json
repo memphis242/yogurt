@@ -1363,5 +1363,7 @@
   "Searching by words only - the search model is still downloading": "Haku vain sanoilla - hakumallia ladataan vielä",
   "Searching by words only in some meetings - reading meetings for search ({done} of {total})": "Haku vain sanoilla joissakin kokouksissa - kokouksia luetaan hakua varten ({done}/{total})",
   "Searching by words only - search by meaning failed": "Haku vain sanoilla - merkitykseen perustuva haku epäonnistui",
-  "{error} - details are in the log at {path}": "{error} - lisätiedot ovat lokissa: {path}"
+  "{error} - details are in the log at {path}": "{error} - lisätiedot ovat lokissa: {path}",
+  "Searching by words only - search by meaning took too long": "Haku vain sanoilla - merkitykseen perustuva haku kesti liian kauan",
+  "Details": "Tiedot"
 }

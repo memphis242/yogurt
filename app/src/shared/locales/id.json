@@ -1282,5 +1282,7 @@
   "Searching by words only - the search model is still downloading": "Mencari hanya berdasarkan kata - model pencarian masih diunduh",
   "Searching by words only in some meetings - reading meetings for search ({done} of {total})": "Mencari hanya berdasarkan kata di beberapa rapat - membaca rapat untuk pencarian ({done} dari {total})",
   "Searching by words only - search by meaning failed": "Mencari hanya berdasarkan kata - pencarian berdasarkan makna gagal",
-  "{error} - details are in the log at {path}": "{error} - detailnya ada di log: {path}"
+  "{error} - details are in the log at {path}": "{error} - detailnya ada di log: {path}",
+  "Searching by words only - search by meaning took too long": "Mencari hanya berdasarkan kata - pencarian berdasarkan makna terlalu lama",
+  "Details": "Detail"
 }

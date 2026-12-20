@@ -18,7 +18,7 @@ const meaning: MeaningSearch = async (q, o = {}) => {
   asked.push({ q, within: o.within })
   return near.filter((h) => (!o.within || o.within.has(h.meetingId)) && (!o.kind || h.chunk.kind === o.kind)).slice(0, o.limit ?? 50)
 }
-const wire = (search: MeaningSearch) => ({ search, status: () => status, logPath: '/profile/logs/main.log' })
+const wire = (search: MeaningSearch) => ({ search, ready: () => status.state !== 'no-model', status: () => status, logPath: '/profile/logs/main.log' })
 const make = (title: string, startedAt: number, said?: string, attendees: Array<{ name: string; email: string | null }> = []) => {
   const m = store.createMeeting({ title, startedAt, endedAt: startedAt + 1, eventId: null, app: null, state: 'done', attendees })
   if (said) store.addSegments([{ meetingId: m.id, track: 'them', startMs: 0, endMs: 1000, text: said, speaker: null }])
@@ -125,9 +125,14 @@ it('people and dates typed into the query scope the meaning search too, and only
 it('a meaning search that hangs never holds up the words: ⌘K answers with them', async () => {
   const words = make('Travel budget', 1, 'travel budget')
   hookSearch(store, undefined, wire(() => new Promise<never>(() => {})))
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
   const started = Date.now()
   expect((await call('search:query', 'travel budget')).map((c: { meetingId: string }) => c.meetingId)).toEqual([words.id])
   expect(Date.now() - started).toBeLessThan(2000)
+  // said in the log (once), and the window can say why the results are by words only
+  await call('search:query', 'travel budgets')
+  expect(warn).toHaveBeenCalledTimes(1)
+  expect(await call('search:meaning-status')).toEqual({ state: 'slow' })
 })
 
 it('before the search model is in, no meaning search is asked for, and the window is told why', async () => {
@@ -157,4 +162,18 @@ it('search page: newest first goes by when a meeting is listed as starting (its 
   store.updateMeeting(a.id, { eventId: 'ev-1', eventStartedAt: 30 })
   near = [hit(b.id)]
   expect((await call('search:page', { text: 'travel budget', newest: true })).results.map((r: { meetingId: string }) => r.meetingId)).toEqual([a.id, b.id])
+})
+
+it('search page: later pages come from the order the first page found, so none repeats or goes missing', async () => {
+  const ms = Array.from({ length: 120 }, (_, i) => make(`Meeting ${i}`, i))
+  let round = 0
+  hookSearch(store, undefined, wire(async () => { round++; return (round % 2 ? ms : [...ms].reverse()).map((m) => hit(m.id)) }))
+  const pages = []
+  for (let offset = 0; offset < 120; offset += 50) pages.push(...(await call('search:page', { text: 'spending on trips', offset })).results.map((r: { meetingId: string }) => r.meetingId))
+  expect(pages).toHaveLength(120)
+  expect(new Set(pages).size).toBe(120)
+  expect(round).toBe(1)
+  // a new first page searches again
+  await call('search:page', { text: 'spending on trips' })
+  expect(round).toBe(2)
 })

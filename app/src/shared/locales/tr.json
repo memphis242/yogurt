@@ -1312,5 +1312,7 @@
   "Searching by words only - the search model is still downloading": "Yalnızca sözcüklerle aranıyor - arama modeli hâlâ indiriliyor",
   "Searching by words only in some meetings - reading meetings for search ({done} of {total})": "Bazı toplantılarda yalnızca sözcüklerle aranıyor - toplantılar arama için okunuyor ({done} / {total})",
   "Searching by words only - search by meaning failed": "Yalnızca sözcüklerle aranıyor - anlama göre arama başarısız oldu",
-  "{error} - details are in the log at {path}": "{error} - ayrıntılar günlükte: {path}"
+  "{error} - details are in the log at {path}": "{error} - ayrıntılar günlükte: {path}",
+  "Searching by words only - search by meaning took too long": "Yalnızca sözcüklerle aranıyor - anlama göre arama çok uzun sürdü",
+  "Details": "Ayrıntılar"
 }

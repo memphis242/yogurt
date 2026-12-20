@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import type { MeaningSearchStatus } from '../../../shared/types'
 import { t } from '../../../shared/i18n'
+import { ChevronDown } from './Icons'
 
 /** how often the status is read again while the search model or the meeting index is still being prepared */
 const REFRESH_MS = 3000
@@ -35,9 +36,26 @@ export function MeaningSearchNote({ status, className = '' }: { status: MeaningS
     case 'indexing':
       return <p data-testid="meaning-note" role="status" className={`text-xs text-muted ${className}`}>
         {t('Searching by words only in some meetings - reading meetings for search ({done} of {total})', { done: status.done, total: status.total })}</p>
+    case 'slow':
+      return <p data-testid="meaning-note" role="status" className={`text-xs text-muted ${className}`}>{t('Searching by words only - search by meaning took too long')}</p>
     case 'failed':
-      return <p data-testid="meaning-note" role="status" className={`text-xs text-muted ${className}`}
-        title={t('{error} - details are in the log at {path}', { error: status.error, path: status.logPath })}>
-        {t('Searching by words only - search by meaning failed')}</p>
+      return <FailedNote status={status} className={className} />
   }
+}
+
+/** The failure line, with the error and the log path one deliberate step away behind a keyboard-reachable disclosure. */
+function FailedNote({ status, className }: { status: Extract<MeaningSearchStatus, { state: 'failed' }>; className: string }) {
+  const [open, setOpen] = useState(false)
+  const detailId = useId()
+  return <div data-testid="meaning-note" className={`text-xs text-muted ${className}`}>
+    <p role="status" className="flex flex-wrap items-center gap-x-2">
+      <span>{t('Searching by words only - search by meaning failed')}</span>
+      <button type="button" data-testid="meaning-note-details" aria-expanded={open} aria-controls={detailId} onClick={() => setOpen(o => !o)}
+        className="inline-flex items-center gap-1 rounded underline underline-offset-2 hover:text-ink">
+        {t('Details')}<ChevronDown size={12} aria-hidden="true" className={open ? 'rotate-180' : undefined} />
+      </button>
+    </p>
+    {open && <p id={detailId} data-testid="meaning-note-detail" className="mt-1 select-text break-words">
+      {t('{error} - details are in the log at {path}', { error: status.error, path: status.logPath })}</p>}
+  </div>
 }

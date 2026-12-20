@@ -1372,5 +1372,7 @@
   "Searching by words only - the search model is still downloading": "חיפוש לפי מילים בלבד - מודל החיפוש עדיין בהורדה",
   "Searching by words only in some meetings - reading meetings for search ({done} of {total})": "חיפוש לפי מילים בלבד בחלק מהפגישות - הפגישות נקראות לצורך חיפוש ({done} מתוך {total})",
   "Searching by words only - search by meaning failed": "חיפוש לפי מילים בלבד - החיפוש לפי משמעות נכשל",
-  "{error} - details are in the log at {path}": "{error} - הפרטים ביומן: {path}"
+  "{error} - details are in the log at {path}": "{error} - הפרטים ביומן: {path}",
+  "Searching by words only - search by meaning took too long": "חיפוש לפי מילים בלבד - החיפוש לפי משמעות ארך זמן רב מדי",
+  "Details": "פרטים"
 }

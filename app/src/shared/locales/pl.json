@@ -1420,5 +1420,7 @@
   "Searching by words only - the search model is still downloading": "Wyszukiwanie tylko po słowach - model wyszukiwania jest jeszcze pobierany",
   "Searching by words only in some meetings - reading meetings for search ({done} of {total})": "Wyszukiwanie tylko po słowach w niektórych spotkaniach - spotkania są wczytywane do wyszukiwania ({done} z {total})",
   "Searching by words only - search by meaning failed": "Wyszukiwanie tylko po słowach - wyszukiwanie według znaczenia nie powiodło się",
-  "{error} - details are in the log at {path}": "{error} - szczegóły są w dzienniku: {path}"
+  "{error} - details are in the log at {path}": "{error} - szczegóły są w dzienniku: {path}",
+  "Searching by words only - search by meaning took too long": "Wyszukiwanie tylko po słowach - wyszukiwanie według znaczenia trwało zbyt długo",
+  "Details": "Szczegóły"
 }

@@ -1312,5 +1312,7 @@
   "Searching by words only - the search model is still downloading": "Csak szavak alapján keres - a keresési modell még letöltés alatt van",
   "Searching by words only in some meetings - reading meetings for search ({done} of {total})": "Egyes megbeszéléseknél csak szavak alapján keres - a megbeszélések beolvasása a kereséshez ({done} / {total})",
   "Searching by words only - search by meaning failed": "Csak szavak alapján keres - a jelentés szerinti keresés nem sikerült",
-  "{error} - details are in the log at {path}": "{error} - a részletek a naplóban vannak: {path}"
+  "{error} - details are in the log at {path}": "{error} - a részletek a naplóban vannak: {path}",
+  "Searching by words only - search by meaning took too long": "Csak szavak alapján keres - a jelentés szerinti keresés túl sokáig tartott",
+  "Details": "Részletek"
 }

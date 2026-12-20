@@ -3,7 +3,7 @@ import { isMainThread, parentPort, Worker, workerData } from 'node:worker_thread
 import { meetingListTime } from '../shared/dates'
 import { searchPersonKey } from '../shared/searchPeople'
 import { PALETTE_MEETINGS, SEARCH_FILTER_LIMIT, shortTitleQuery, type SearchOptions } from '../shared/searchQuery'
-import type { Person, SearchResult } from '../shared/types'
+import type { MeetingSearch, Person, SearchResult } from '../shared/types'
 import { Store, type SearchHit } from './store'
 import { askSearch, type AskThread } from './library/agentTools'
 import { Library } from './library/store'
@@ -39,9 +39,34 @@ export function paletteSearch(store: Store, q: string, folder: string | undefine
   return resultCards(store, folder, hits)
 }
 
+/** words worth a meaning search: not a short title being typed, not one or two letters */
+const meaningful = (q: string) => q.trim().length >= 3 && !shortTitleQuery(q)
+
+/** what search by meaning reads of a search: the words left once people and dates are taken out, and the meetings in scope (null: all) */
+export type MeaningPlan = { text: string; within: string[] | null }
+
+/**
+ * A search read the way the words' search reads it (Store.parseSearch): people and dates typed, with the filters
+ * chosen, give the meetings search by meaning looks at, and the words left are what it reads. undefined: nothing to
+ * search by meaning (only a title, only people or dates, a word being typed, people the library doesn't know).
+ * Reads every attendee, so it runs on the search thread.
+ */
+export function meaningPlan(store: Store, text: string, options: Omit<MeetingSearch, 'text'>, folder: string | undefined, locale: SearchOptions): MeaningPlan | undefined {
+  if (options.field === 'title' || !meaningful(text) || !validPeople(store, options.people)) return undefined
+  const parsed = store.parseSearch(text, { ...locale, ...options })
+  if (!meaningful(parsed.text)) return undefined
+  const folders = options.folders?.length ? options.folders : folder ? [folder] : []
+  const scoped = { ...options, people: parsed.people, date: parsed.date }
+  // only folders: searchMatches finds nothing with no words, people or dates, so the folders' own lists
+  const within = scoped.people.length || scoped.companies?.length || scoped.date ? store.searchMatches('', { ...locale, ...scoped }, folder).map((m) => m.meetingId)
+    : folders.length ? folders.flatMap((f) => store.folderMeetingIds(f)) : null
+  return { text: parsed.text, within }
+}
+
 function searches(store: Store) {
   return {
     palette: (q: string, folder: string | undefined, people: unknown, locale: SearchOptions) => paletteSearch(store, q, folder, people, locale),
+    meaningPlan: (text: string, options: Omit<MeetingSearch, 'text'>, folder: string | undefined, locale: SearchOptions) => meaningPlan(store, text, options, folder, locale),
     ...askSearch({ store, library: new Library(store.db) }),
   }
 }
@@ -73,8 +98,10 @@ function reader(spawn: () => Worker) {
   })
 }
 
+/** ⌘K's words search, and what search by meaning reads of a search (plan), on one thread */
 export function searchThread(file: string, spawn = () => spawnSearch(file)) {
-  return reader(spawn)('palette')
+  const read = reader(spawn)
+  return Object.assign(read('palette'), { plan: read('meaningPlan') })
 }
 
 export function askThread(file: string): AskThread {

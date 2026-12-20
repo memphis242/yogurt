@@ -1339,5 +1339,7 @@
   "Searching by words only - the search model is still downloading": "Mga salita lang ang hinahanap - dina-download pa ang search model",
   "Searching by words only in some meetings - reading meetings for search ({done} of {total})": "Mga salita lang ang hinahanap sa ilang meeting - binabasa ang mga meeting para sa paghahanap ({done} sa {total})",
   "Searching by words only - search by meaning failed": "Mga salita lang ang hinahanap - nabigo ang paghahanap ayon sa kahulugan",
-  "{error} - details are in the log at {path}": "{error} - nasa log ang mga detalye: {path}"
+  "{error} - details are in the log at {path}": "{error} - nasa log ang mga detalye: {path}",
+  "Searching by words only - search by meaning took too long": "Mga salita lang ang hinahanap - masyadong natagalan ang paghahanap ayon sa kahulugan",
+  "Details": "Mga detalye"
 }

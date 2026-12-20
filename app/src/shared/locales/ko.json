@@ -1282,5 +1282,7 @@
   "Searching by words only - the search model is still downloading": "단어로만 검색 중 - 검색 모델을 아직 다운로드하는 중입니다",
   "Searching by words only in some meetings - reading meetings for search ({done} of {total})": "일부 회의는 단어로만 검색 중 - 검색을 위해 회의를 읽는 중입니다({total}개 중 {done}개)",
   "Searching by words only - search by meaning failed": "단어로만 검색 중 - 의미 검색에 실패했습니다",
-  "{error} - details are in the log at {path}": "{error} - 자세한 내용은 로그에 있습니다: {path}"
+  "{error} - details are in the log at {path}": "{error} - 자세한 내용은 로그에 있습니다: {path}",
+  "Searching by words only - search by meaning took too long": "단어로만 검색 중 - 의미 검색이 너무 오래 걸렸습니다",
+  "Details": "세부 정보"
 }

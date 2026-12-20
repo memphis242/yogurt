@@ -1386,5 +1386,7 @@
   "Searching by words only - the search model is still downloading": "Căutare doar după cuvinte - modelul de căutare se mai descarcă",
   "Searching by words only in some meetings - reading meetings for search ({done} of {total})": "Căutare doar după cuvinte în unele întâlniri - întâlnirile sunt citite pentru căutare ({done} din {total})",
   "Searching by words only - search by meaning failed": "Căutare doar după cuvinte - căutarea după sens a eșuat",
-  "{error} - details are in the log at {path}": "{error} - detaliile sunt în jurnal: {path}"
+  "{error} - details are in the log at {path}": "{error} - detaliile sunt în jurnal: {path}",
+  "Searching by words only - search by meaning took too long": "Căutare doar după cuvinte - căutarea după sens a durat prea mult",
+  "Details": "Detalii"
 }

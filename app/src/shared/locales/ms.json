@@ -1282,5 +1282,7 @@
   "Searching by words only - the search model is still downloading": "Mencari mengikut perkataan sahaja - model carian masih dimuat turun",
   "Searching by words only in some meetings - reading meetings for search ({done} of {total})": "Mencari mengikut perkataan sahaja dalam sesetengah mesyuarat - membaca mesyuarat untuk carian ({done} daripada {total})",
   "Searching by words only - search by meaning failed": "Mencari mengikut perkataan sahaja - carian mengikut makna gagal",
-  "{error} - details are in the log at {path}": "{error} - butiran ada dalam log: {path}"
+  "{error} - details are in the log at {path}": "{error} - butiran ada dalam log: {path}",
+  "Searching by words only - search by meaning took too long": "Mencari mengikut perkataan sahaja - carian mengikut makna mengambil masa terlalu lama",
+  "Details": "Butiran"
 }

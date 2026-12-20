@@ -1363,5 +1363,7 @@
   "Searching by words only - the search model is still downloading": "Αναζήτηση μόνο με λέξεις - το μοντέλο αναζήτησης κατεβαίνει ακόμη",
   "Searching by words only in some meetings - reading meetings for search ({done} of {total})": "Αναζήτηση μόνο με λέξεις σε ορισμένες συναντήσεις - οι συναντήσεις διαβάζονται για αναζήτηση ({done} από {total})",
   "Searching by words only - search by meaning failed": "Αναζήτηση μόνο με λέξεις - η αναζήτηση βάσει νοήματος απέτυχε",
-  "{error} - details are in the log at {path}": "{error} - οι λεπτομέρειες βρίσκονται στο αρχείο καταγραφής: {path}"
+  "{error} - details are in the log at {path}": "{error} - οι λεπτομέρειες βρίσκονται στο αρχείο καταγραφής: {path}",
+  "Searching by words only - search by meaning took too long": "Αναζήτηση μόνο με λέξεις - η αναζήτηση βάσει νοήματος πήρε πολύ χρόνο",
+  "Details": "Λεπτομέρειες"
 }

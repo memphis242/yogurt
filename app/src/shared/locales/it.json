@@ -1381,5 +1381,7 @@
   "Searching by words only - the search model is still downloading": "Ricerca solo per parole - il modello di ricerca è ancora in download",
   "Searching by words only in some meetings - reading meetings for search ({done} of {total})": "Ricerca solo per parole in alcune riunioni - lettura delle riunioni per la ricerca ({done} di {total})",
   "Searching by words only - search by meaning failed": "Ricerca solo per parole - la ricerca per significato non è riuscita",
-  "{error} - details are in the log at {path}": "{error} - i dettagli sono nel registro: {path}"
+  "{error} - details are in the log at {path}": "{error} - i dettagli sono nel registro: {path}",
+  "Searching by words only - search by meaning took too long": "Ricerca solo per parole - la ricerca per significato ha impiegato troppo tempo",
+  "Details": "Dettagli"
 }

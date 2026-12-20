@@ -1410,5 +1410,7 @@
   "Searching by words only - the search model is still downloading": "Пошук лише за словами - модель пошуку ще завантажується",
   "Searching by words only in some meetings - reading meetings for search ({done} of {total})": "У деяких зустрічах пошук лише за словами - зустрічі читаються для пошуку ({done} з {total})",
   "Searching by words only - search by meaning failed": "Пошук лише за словами - пошук за змістом не вдався",
-  "{error} - details are in the log at {path}": "{error} - подробиці в журналі: {path}"
+  "{error} - details are in the log at {path}": "{error} - подробиці в журналі: {path}",
+  "Searching by words only - search by meaning took too long": "Пошук лише за словами - пошук за змістом тривав надто довго",
+  "Details": "Докладніше"
 }

@@ -163,7 +163,8 @@ const systemCerts = trustSystemCertificates()
 // HTTPS_PROXY and the like, which the system's network reads by itself only on Linux (before ready; #199)
 if (!isFake()) for (const [name, value] of Object.entries(proxySwitches(process.env))) app.commandLine.appendSwitch(name, value)
 mkdirSync(userDataDir(), { recursive: true })
-logToFile(join(userDataDir(), 'logs', 'main.log'))
+const mainLog = join(userDataDir(), 'logs', 'main.log')
+logToFile(mainLog)
 hookRendererErrors()
 // logged, never a dialog: one bad message or a failed promise must not stop a recording
 process.on('unhandledRejection', (err) => console.error('unhandled rejection', err))
@@ -1120,6 +1121,8 @@ app.whenReady().then(() => {
   /** whether search by meaning covers every finished meeting, and if not, why */
   const meaningStatus = (): MeaningSearchStatus => {
     if (!embedder.ready()) return { state: 'no-model' }
+    const failed = indexer.failure()
+    if (failed) return { state: 'failed', error: failed, logPath: mainLog }
     const { done, total } = library.embeddedCounts(embedder.model())
     return done < total ? { state: 'indexing', done, total } : { state: 'ready' }
   }
@@ -1921,7 +1924,7 @@ app.whenReady().then(() => {
     }
     return was
   })
-  hookSearch(store, searchThread(join(userDataDir(), 'yogurt.db')), { search: meaning, status: meaningStatus, logPath: join(userDataDir(), 'logs', 'main.log') })
+  hookSearch(store, searchThread(join(userDataDir(), 'yogurt.db')), { search: meaning, ready: embedder.ready, status: meaningStatus, logPath: mainLog })
   // the window's own moves (home, a note from the list): remembered here so a reload stays where it was
   ipcMain.on('nav:go', (_e, r: unknown) => {
     if (!isAppRoute(r)) return

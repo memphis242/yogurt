@@ -1419,5 +1419,7 @@
   "Searching by words only - the search model is still downloading": "Hledá se jen podle slov - model pro vyhledávání se ještě stahuje",
   "Searching by words only in some meetings - reading meetings for search ({done} of {total})": "V některých schůzkách se hledá jen podle slov - schůzky se čtou pro vyhledávání ({done} z {total})",
   "Searching by words only - search by meaning failed": "Hledá se jen podle slov - hledání podle významu selhalo",
-  "{error} - details are in the log at {path}": "{error} - podrobnosti jsou v protokolu: {path}"
+  "{error} - details are in the log at {path}": "{error} - podrobnosti jsou v protokolu: {path}",
+  "Searching by words only - search by meaning took too long": "Hledá se jen podle slov - hledání podle významu trvalo příliš dlouho",
+  "Details": "Podrobnosti"
 }

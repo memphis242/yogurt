@@ -596,12 +596,14 @@ export type MeetingSearch = {
 export type MeetingSearchPage = { results: SearchResult[]; total: number }
 /**
  * Whether search finds meetings by meaning as well as by their words, and if not, why: off (no meaning search in this
- * build), the search model not downloaded yet, meetings still being read (done of total), or the search engine failed
- * (its error, and the log with the details). ready: every finished meeting is searched by meaning.
+ * build), the search model not downloaded yet, meetings still being read (done of total), the search engine too slow
+ * to answer, or search by meaning failed (its error, and the log with the details). ready: every finished meeting is searched by meaning.
  */
 export type MeaningSearchStatus =
   | { state: 'ready' } | { state: 'off' } | { state: 'no-model' }
   | { state: 'indexing'; done: number; total: number }
+  /** the last search by meaning took too long (the search engine busy or starting): that search was by words only */
+  | { state: 'slow' }
   | { state: 'failed'; error: string; logPath: string }
 export type SearchResult = {
   meetingId: string; title: string; startedAt: number; attendees: Person[]; folder?: Pick<Folder, 'id' | 'name' | 'color'> & Partial<Pick<Folder, 'icon'>>

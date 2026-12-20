@@ -1318,5 +1318,7 @@
   "Searching by words only - the search model is still downloading": "শুধু শব্দ দিয়ে খোঁজা হচ্ছে - সার্চ মডেল এখনও ডাউনলোড হচ্ছে",
   "Searching by words only in some meetings - reading meetings for search ({done} of {total})": "কিছু মিটিংয়ে শুধু শব্দ দিয়ে খোঁজা হচ্ছে - সার্চের জন্য মিটিং পড়া হচ্ছে ({total}টির মধ্যে {done}টি)",
   "Searching by words only - search by meaning failed": "শুধু শব্দ দিয়ে খোঁজা হচ্ছে - অর্থ দিয়ে খোঁজা ব্যর্থ হয়েছে",
-  "{error} - details are in the log at {path}": "{error} - বিস্তারিত লগে আছে: {path}"
+  "{error} - details are in the log at {path}": "{error} - বিস্তারিত লগে আছে: {path}",
+  "Searching by words only - search by meaning took too long": "শুধু শব্দ দিয়ে খোঁজা হচ্ছে - অর্থ দিয়ে খুঁজতে অনেক সময় লেগেছে",
+  "Details": "বিস্তারিত"
 }

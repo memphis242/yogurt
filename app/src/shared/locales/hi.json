@@ -1333,5 +1333,7 @@
   "Searching by words only - the search model is still downloading": "सिर्फ़ शब्दों से खोज हो रही है - खोज मॉडल अभी डाउनलोड हो रहा है",
   "Searching by words only in some meetings - reading meetings for search ({done} of {total})": "कुछ मीटिंग में सिर्फ़ शब्दों से खोज हो रही है - खोज के लिए मीटिंग पढ़ी जा रही हैं ({total} में से {done})",
   "Searching by words only - search by meaning failed": "सिर्फ़ शब्दों से खोज हो रही है - अर्थ के आधार पर खोज विफल रही",
-  "{error} - details are in the log at {path}": "{error} - विवरण लॉग में है: {path}"
+  "{error} - details are in the log at {path}": "{error} - विवरण लॉग में है: {path}",
+  "Searching by words only - search by meaning took too long": "सिर्फ़ शब्दों से खोज हो रही है - अर्थ के आधार पर खोज में बहुत समय लगा",
+  "Details": "ब्योरा"
 }

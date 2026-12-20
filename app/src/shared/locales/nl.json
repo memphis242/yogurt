@@ -1360,5 +1360,7 @@
   "Searching by words only - the search model is still downloading": "Alleen zoeken op woorden - het zoekmodel wordt nog gedownload",
   "Searching by words only in some meetings - reading meetings for search ({done} of {total})": "Alleen zoeken op woorden in sommige gesprekken - gesprekken worden ingelezen voor zoeken ({done} van {total})",
   "Searching by words only - search by meaning failed": "Alleen zoeken op woorden - zoeken op betekenis is mislukt",
-  "{error} - details are in the log at {path}": "{error} - details staan in het logbestand: {path}"
+  "{error} - details are in the log at {path}": "{error} - details staan in het logbestand: {path}",
+  "Searching by words only - search by meaning took too long": "Alleen zoeken op woorden - zoeken op betekenis duurde te lang",
+  "Details": "Details"
 }

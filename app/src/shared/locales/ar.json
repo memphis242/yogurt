@@ -1441,5 +1441,7 @@
   "Searching by words only - the search model is still downloading": "البحث بالكلمات فقط - لا يزال نموذج البحث قيد التنزيل",
   "Searching by words only in some meetings - reading meetings for search ({done} of {total})": "البحث بالكلمات فقط في بعض الاجتماعات - تجري قراءة الاجتماعات للبحث ({done} من {total})",
   "Searching by words only - search by meaning failed": "البحث بالكلمات فقط - تعذّر البحث بالمعنى",
-  "{error} - details are in the log at {path}": "{error} - التفاصيل في السجل: {path}"
+  "{error} - details are in the log at {path}": "{error} - التفاصيل في السجل: {path}",
+  "Searching by words only - search by meaning took too long": "البحث بالكلمات فقط - استغرق البحث بالمعنى وقتًا طويلًا",
+  "Details": "التفاصيل"
 }

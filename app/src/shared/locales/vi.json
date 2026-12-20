@@ -1282,5 +1282,7 @@
   "Searching by words only - the search model is still downloading": "Chỉ tìm theo từ - mô hình tìm kiếm vẫn đang tải xuống",
   "Searching by words only in some meetings - reading meetings for search ({done} of {total})": "Chỉ tìm theo từ ở một số cuộc họp - đang đọc cuộc họp để tìm kiếm ({done}/{total})",
   "Searching by words only - search by meaning failed": "Chỉ tìm theo từ - tìm theo ý nghĩa đã thất bại",
-  "{error} - details are in the log at {path}": "{error} - chi tiết nằm trong nhật ký: {path}"
+  "{error} - details are in the log at {path}": "{error} - chi tiết nằm trong nhật ký: {path}",
+  "Searching by words only - search by meaning took too long": "Chỉ tìm theo từ - tìm theo ý nghĩa mất quá nhiều thời gian",
+  "Details": "Chi tiết"
 }

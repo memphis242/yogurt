@@ -1357,5 +1357,7 @@
   "Searching by words only - the search model is still downloading": "Søger kun på ord - søgemodellen hentes stadig",
   "Searching by words only in some meetings - reading meetings for search ({done} of {total})": "Søger kun på ord i nogle møder - møder læses til søgning ({done} af {total})",
   "Searching by words only - search by meaning failed": "Søger kun på ord - søgning efter betydning mislykkedes",
-  "{error} - details are in the log at {path}": "{error} - detaljer findes i loggen: {path}"
+  "{error} - details are in the log at {path}": "{error} - detaljer findes i loggen: {path}",
+  "Searching by words only - search by meaning took too long": "Søger kun på ord - søgning efter betydning tog for lang tid",
+  "Details": "Detaljer"
 }

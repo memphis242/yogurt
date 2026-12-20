@@ -1408,5 +1408,7 @@
   "Searching by words only - the search model is still downloading": "Поиск только по словам - модель поиска ещё скачивается",
   "Searching by words only in some meetings - reading meetings for search ({done} of {total})": "В некоторых встречах поиск только по словам - встречи читаются для поиска ({done} из {total})",
   "Searching by words only - search by meaning failed": "Поиск только по словам - поиск по смыслу не удался",
-  "{error} - details are in the log at {path}": "{error} - подробности в журнале: {path}"
+  "{error} - details are in the log at {path}": "{error} - подробности в журнале: {path}",
+  "Searching by words only - search by meaning took too long": "Поиск только по словам - поиск по смыслу занял слишком много времени",
+  "Details": "Подробности"
 }

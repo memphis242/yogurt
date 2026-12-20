@@ -1282,5 +1282,7 @@
   "Searching by words only - the search model is still downloading": "僅依字詞搜尋 - 搜尋模型仍在下載",
   "Searching by words only in some meetings - reading meetings for search ({done} of {total})": "部分會議僅依字詞搜尋 - 正在讀取會議以便搜尋（{done}/{total}）",
   "Searching by words only - search by meaning failed": "僅依字詞搜尋 - 依語意搜尋失敗",
-  "{error} - details are in the log at {path}": "{error} - 詳細資料在記錄檔：{path}"
+  "{error} - details are in the log at {path}": "{error} - 詳細資料在記錄檔：{path}",
+  "Searching by words only - search by meaning took too long": "僅依字詞搜尋 - 依語意搜尋耗時過長",
+  "Details": "詳細資料"
 }
