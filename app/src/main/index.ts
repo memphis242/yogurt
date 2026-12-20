@@ -1123,6 +1123,11 @@ app.whenReady().then(() => {
     const { done, total } = library.embeddedCounts(embedder.model())
     return done < total ? { state: 'indexing', done, total } : { state: 'ready' }
   }
+  /**
+   * A meeting's notes changed: its search pieces are made again now, so a passage taken out is gone from them at once
+   * (and scrubbed with them), and its new pieces are read by the embedding model in the queue
+   */
+  const reindex = (id: string) => { indexer.ensure([id]).catch((e) => console.error('remaking the search pieces of a meeting failed', id, e)).finally(() => { void indexer.changed(id) }) }
   indexerRef = indexer
   // found on disk at every launch: the catch-up's pass covers that (one pass over the library, not two)
   let launchIndexed = false
@@ -1202,7 +1207,7 @@ app.whenReady().then(() => {
     transcribed: async (id) => { await recordingFinished(id); await transcriptFinished(id) },
     send: (v) => win?.webContents.send('notes:changed', v),
     // the notes are written: the meeting goes into the library for chat across meetings (it alone is looked at, never the library)
-    changed: (id) => { win?.webContents.send('meetings:changed'); void indexer.changed(id) },
+    changed: (id) => { win?.webContents.send('meetings:changed'); reindex(id) },
   })
   if (!isFake() && process.env.NODE_ENV !== 'test') {
     const stalls = watchMainThread(() => `recording=${!!activeMeeting()} writing=${notes.writing()} dictating=${dictating}`)
@@ -1456,7 +1461,9 @@ app.whenReady().then(() => {
     store, dirOf: (id: string) => join(userDataDir(), 'meetings', id),
     busy: (id: string) => resumingId === id || stopSavePending(id),
     settle: async (id: string) => { await rejoined; await recordingFinished(id); await transcriptFinished(id); await voices.settled(id) },
-    changed: (id: string) => {
+    changed: async (id: string) => {
+      // what went is gone from search's pieces before the trim is done (scrubbed with them); vectors follow in the queue
+      await indexer.ensure([id])
       void indexer.changed(id)
       scrubber.soon()
       for (const w of BrowserWindow.getAllWindows()) { w.webContents.send('transcript:replaced', id); if (audioGone) w.webContents.send('audio:deleted', id) }
@@ -1556,8 +1563,8 @@ app.whenReady().then(() => {
   const saveEdit = (id: unknown, side: unknown, md: unknown, revision: unknown): NoteSaveResult => {
     if (!isId(id) || typeof md !== 'string' || !Number.isSafeInteger(revision) || Number(revision) < 1 || (side !== 'mine' && side !== 'enhanced')) return { revision: Number(revision) || 0, status: 'failed', retained: false }
     const saved = side === 'mine' ? notes.setMine(id, md, Number(revision)) : notes.setEnhanced(id, md, Number(revision))
-    // notes typed or a summary edited are searched by meaning too: the meeting is looked at again (last in the queue)
-    if (saved.status !== 'failed') void indexer.changed(id)
+    // notes typed or a summary edited are searched by meaning too: the meeting is looked at again
+    if (saved.status !== 'failed') reindex(id)
     return saved
   }
   ipcMain.handle('notes:set-mine', (_e, id: unknown, md: unknown, revision: unknown) => saveEdit(id, 'mine', md, revision))
@@ -1826,7 +1833,7 @@ app.whenReady().then(() => {
     },
     ops: {
       // a new revision; an open note takes it unless it was typed in since (then both texts are kept)
-      notesRewrite: (id, mine) => { if (notes.phoneMine(id, mine).status !== 'failed') void indexer.changed(id) },
+      notesRewrite: (id, mine) => { if (notes.phoneMine(id, mine).status !== 'failed') reindex(id) },
       // the same refusals and follow-ups as the window's own Delete and Restore
       trashBlocked: (id) => id === resumingId || stopSavePending(id),
       // no warning on the phone: its link stops all the same

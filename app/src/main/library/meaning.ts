@@ -24,7 +24,7 @@ const SMALL_TALK = new Set('a an and are as at be but by do for from i if in is 
 export const smallTalk = (q: string) => q.toLowerCase().split(/[^\p{L}\p{N}']+/u).filter(Boolean).every((w) => SMALL_TALK.has(w))
 export type MeaningHit = { meetingId: string; score: number; chunk: LibraryChunk }
 
-export function createMeaningSearch(d: { embedder: Pick<Embedder, 'ready' | 'query'>; indexer: Pick<Indexer, 'vectors'>; library: Pick<Library, 'chunks'>; options: MeaningOptions }) {
+export function createMeaningSearch(d: { embedder: Pick<Embedder, 'ready' | 'query'>; indexer: Pick<Indexer, 'vectors' | 'ensure'>; library: Pick<Library, 'chunks'>; options: MeaningOptions }) {
   /**
    * meetings by meaning, best first; within: only these meetings; kind: only chunks of this kind (the transcript, the
    * person's notes or the summary); palette: ⌘K's few rows. Empty before the model is in or for a blank question
@@ -35,11 +35,13 @@ export function createMeaningSearch(d: { embedder: Pick<Embedder, 'ready' | 'que
     const bar = o.palette ? d.options.palette : d.options.page
     const v = await d.embedder.query(q)
     if (!v) return []
-    const over = d.indexer.vectors().scored(v, CHUNKS, o.within).filter((x) => x.s >= bar.floor)
+    const over = d.indexer.vectors().scored(v, CHUNKS, o.within, o.kind).filter((x) => x.s >= bar.floor)
     if (!over.length) return []
+    // the meetings found are brought in step first, so a piece of text taken out since (a trimmed part, an edited
+    // note) is never found or shown, even before the index job has run
+    await d.indexer.ensure([...new Set(d.library.chunks(over.map((x) => x.id)).map((c) => c.meetingId))])
     const chunks = new Map(d.library.chunks(over.map((x) => x.id)).map((c) => [c.id, c]))
-    // asked for one kind of text: only its chunks are weighed, before the best is found
-    const kept = over.filter((x) => { const c = chunks.get(x.id); return !!c && (!o.kind || c.kind === o.kind) })
+    const kept = over.filter((x) => chunks.has(x.id))
     if (!kept.length) return []
     const least = kept[0].s - bar.margin
     const best = new Map<string, { id: number; s: number }>()

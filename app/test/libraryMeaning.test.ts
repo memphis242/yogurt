@@ -10,13 +10,13 @@ function rig(o: { ready?: boolean; floor?: number; margin?: number; pageMargin?:
   const idx = new VectorIndex()
   // meeting a: two chunks close to the x axis; b: one in between; c: far away
   idx.set('a', [{ id: 1, vector: toVector([1, 0, 0], 3) }, { id: 2, vector: toVector([0.95, 0.3, 0], 3) }])
-  idx.set('b', [{ id: 3, vector: toVector([0.9, 0.45, 0], 3) }])
+  idx.set('b', [{ id: 3, vector: toVector([0.9, 0.45, 0], 3), kind: 'summary' }])
   idx.set('c', [{ id: 4, vector: toVector([0, 0, 1], 3) }])
   const all = new Map([chunk(1, 'a'), chunk(2, 'a'), chunk(3, 'b', 'summary', 'Summary:\n## Budget\n**Travel** stays flat.'), chunk(4, 'c')].map((c) => [c.id, c]))
   const asked: string[] = []
   const search = createMeaningSearch({
     embedder: { ready: () => o.ready ?? true, query: async (q: string) => { asked.push(q); return o.query === null ? undefined : toVector(o.query ?? [1, 0, 0], 3) } },
-    indexer: { vectors: () => idx },
+    indexer: { vectors: () => idx, ensure: async () => {} },
     library: { chunks: (ids: number[]) => ids.flatMap((id) => all.get(id) ?? []) },
     options: { palette: { floor: o.floor ?? 0, margin: o.margin ?? 0.2 }, page: { floor: o.floor ?? 0, margin: o.pageMargin ?? 2 } },
   })

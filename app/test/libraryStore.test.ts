@@ -57,7 +57,7 @@ describe('the library index', () => {
     expect(lib.unembedded(a.id, 'gemma@512').map((c) => c.text)).toEqual(['two'])
     // another model's vectors don't count
     expect(lib.unembedded(a.id, 'other@256')).toHaveLength(2)
-    expect(lib.vectors('gemma@512')).toEqual([{ id: todo[0].id, meetingId: a.id, vector: new Float32Array([0.6, 0.8]) }])
+    expect(lib.vectors('gemma@512')).toEqual([{ id: todo[0].id, meetingId: a.id, kind: 'transcript', vector: new Float32Array([0.6, 0.8]) }])
     lib.setChunks(a.id, 'sig2', [], [chunk(0, 'three')])
     expect(lib.vectors('gemma@512')).toEqual([])
     expect(lib.chunks(lib.unembedded(a.id, 'gemma@512').map((c) => c.id)).map((c) => c.text)).toEqual(['three'])

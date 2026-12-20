@@ -56,6 +56,13 @@ describe('removing a part of a meeting', () => {
     expect(changed).toEqual([m.id])
     expect(d.settle).toHaveBeenCalledOnce()
   })
+  it('is not done until its search pieces are made again (what went is gone from search first)', async () => {
+    const { m, d } = setup()
+    let rechunked = false
+    d.changed = async () => { await new Promise((r) => setTimeout(r, 5)); rechunked = true }
+    await trimMeeting(m.id, 1500, 3000, d)
+    expect(rechunked).toBe(true)
+  })
   it('refuses, changing nothing, while it records, for a Mac recording (AAC), and for one not joined yet', async () => {
     const rec = setup({ state: 'recording' })
     expect(await trimMeeting(rec.m.id, 0, 1000, rec.d)).toEqual({ result: 'recording' })

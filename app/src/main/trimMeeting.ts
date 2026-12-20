@@ -12,8 +12,8 @@ type Deps = {
   busy: (id: string) => boolean
   /** resolves when its recording, transcript and voices are final */
   settle: (id: string) => Promise<void>
-  /** after: its search pieces made again, the database scrubbed, the windows told */
-  changed: (id: string) => void
+  /** after: its search pieces made again (what went is gone from them before this resolves), the database scrubbed, the windows told */
+  changed: (id: string) => void | Promise<void>
 }
 
 /** a recording that is not joined yet (parts of a paused or interrupted one): its words may not be in the transcript */
@@ -70,7 +70,7 @@ export async function trimMeeting(id: unknown, fromMs: unknown, toMs: unknown, d
       for (const f of files) if (DERIVED.test(f)) unlinkSync(join(dir, f))
     }
     const lines = d.store.removeSegments(id, { fromMs, toMs })
-    try { d.changed(id) } catch (e) { console.warn('part removed; refreshing after it failed', id, e) }
+    try { await d.changed(id) } catch (e) { console.warn('part removed; refreshing after it failed', id, e) }
     return { result: 'trimmed', lines, tracks: silenced.length }
   } catch (e) {
     console.error('removing a part of the meeting failed', id, e)
@@ -102,7 +102,7 @@ export async function keepOnlyNotes(id: unknown, d: Deps): Promise<TrimResult> {
     const lines = d.store.removeSegments(id)
     // nothing left to transcribe
     d.store.updateMeeting(id, { transcriptionPending: false, transcriptionDeferred: false })
-    try { d.changed(id) } catch (e) { console.warn('notes kept; refreshing after it failed', id, e) }
+    try { await d.changed(id) } catch (e) { console.warn('notes kept; refreshing after it failed', id, e) }
     return { result: 'trimmed', lines, tracks }
   } catch (e) {
     console.error('keeping only the notes failed', id, e)

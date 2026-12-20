@@ -3,7 +3,7 @@ import type { Store } from '../store'
 import type { Queue } from '../notes/queue'
 import type { Library, LibraryChunk, LibraryCursor } from './store'
 import type { Embedder } from './embedder'
-import { chunkNotes, chunkTranscript } from './chunks'
+import { chunkNotes, chunkTranscript, type ChunkKind } from './chunks'
 import { VectorIndex } from './vectors'
 
 /** chunks embedded per request: a stop waits for one batch at most (well under a second) */
@@ -208,13 +208,13 @@ export function createIndexer(o: { store: Pick<Store, 'meeting' | 'segments' | '
       const model = o.embedder.model()
       if (!loaded) {
         loaded = true; dirty.clear()
-        const by = new Map<string, Array<{ id: number; vector: Float32Array }>>()
+        const by = new Map<string, Array<{ id: number; vector: Float32Array; kind: ChunkKind }>>()
         for (const v of o.library.vectors(model)) { const l = by.get(v.meetingId) ?? []; l.push(v); by.set(v.meetingId, l) }
         for (const [id, rows] of by) index.set(id, rows)
       } else if (dirty.size) {
         const ids = [...dirty]
         dirty.clear()
-        const by = new Map<string, Array<{ id: number; vector: Float32Array }>>(ids.map((id) => [id, []]))
+        const by = new Map<string, Array<{ id: number; vector: Float32Array; kind: ChunkKind }>>(ids.map((id) => [id, []]))
         for (const v of o.library.vectors(model, ids)) by.get(v.meetingId)?.push(v)
         for (const [id, rows] of by) index.set(id, rows)
       }
