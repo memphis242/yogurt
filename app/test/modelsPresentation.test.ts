@@ -3,8 +3,9 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { readFileSync } from 'node:fs'
 import { afterEach, expect, it, vi } from 'vitest'
 import { LOCALES, setLanguage, t } from '../src/shared/i18n'
-import type { LocalModel, ModelInventory } from '../src/shared/models'
-import { ModelsSettings, modelSize } from '../src/renderer/src/components/ModelsSettings'
+import type { MissingModel, LocalModel, ModelInventory } from '../src/shared/models'
+import { ModelsSettings } from '../src/renderer/src/components/ModelsSettings'
+import { modelSize } from '../src/renderer/src/notesSetup'
 
 const state = vi.hoisted(() => ({ inventory: undefined as ModelInventory | undefined, selected: undefined as LocalModel | undefined, call: 0 }))
 vi.mock('react', async importOriginal => {
@@ -21,8 +22,8 @@ vi.mock('../src/renderer/src/components/Modal', () => ({
 }))
 afterEach(() => { setLanguage('en'); state.inventory = undefined; state.selected = undefined; state.call = 0 })
 const model: LocalModel = { id: 'notes', name: 'Example model', purpose: 'Writes summaries and answers questions.', bytes: 5150000000, inUse: false }
-function render(rows: LocalModel[], selected?: LocalModel) {
-  state.inventory = { models: rows, bytes: rows.reduce((n, m) => n + m.bytes, 0) }; state.selected = selected; state.call = 0
+function render(rows: LocalModel[], selected?: LocalModel, missing: MissingModel[] = []) {
+  state.inventory = { models: rows, bytes: rows.reduce((n, m) => n + m.bytes, 0), missing }; state.selected = selected; state.call = 0
   return renderToStaticMarkup(createElement(ModelsSettings))
 }
 it('renders actual totals, purpose, usage and the existing accessible download bar', () => {
@@ -77,8 +78,21 @@ it('renders all locales with translated text and preserved placeholders', () => 
       expect((table[key].match(/\{\w+\}/g) ?? []).sort()).toEqual((key.match(/\{\w+\}/g) ?? []).sort())
     }
     const html = render([{ ...model, fraction: 0.42 }])
-    expect(html).toContain(t('Models'))
+    expect(html).toContain(t('On this Mac'))
     expect(html).not.toContain('{percent}')
     expect(html).not.toContain('{size}')
   }
+})
+
+// Eric (PR #416): what's on this computer, and below it what isn't, each with its own Download
+it('lists models on this computer, then the ones that are not, each with Download', () => {
+  vi.stubGlobal('window', { ...globalThis.window, yogurt: { ...(globalThis.window as any)?.yogurt, platform: 'darwin', os: 'darwin' } })
+  const html = render([model], undefined, [{ id: 'gemma-4-26b-a4b/Q4_0', name: 'Gemma 4 26B', purpose: 'Writes summaries and answers questions.', bytes: 15_600_000_000 }])
+  expect(html).toContain('On this Mac')
+  expect(html).toContain('Not on this Mac')
+  expect(html).toMatch(/Gemma 4 26B[\s\S]*15\.6 GB[\s\S]*Download/)
+  expect(html).toContain('data-testid="model-download"')
+})
+it('has no "not on this computer" section when everything is here', () => {
+  expect(render([model])).not.toContain('model-download')
 })

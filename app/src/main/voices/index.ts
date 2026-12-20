@@ -45,7 +45,7 @@ export function hookVoices(p: {
   store: Pick<Store, 'meeting' | 'segments' | 'setSegmentSpeakers' | 'speakerOrder' | 'recordingSpeakers'>
   /** the person's own names, never another voice's */
   myNames?: () => string[]
-  queue: Pick<Queue, 'enqueue' | 'later'>
+  queue: Pick<Queue, 'enqueue' | 'later' | 'cancelAnalysis'>
   /** telling speakers apart is on in Settings */
   on: () => boolean
   /** the voice model's file once it is downloaded and checked (model.ts) */
@@ -76,6 +76,11 @@ export function hookVoices(p: {
   changed: (id: string) => void
   /** the voices had their say on a meeting, or have none to give (off, nothing due, gave up): the call's names take their last step */
   after?: (id: string) => void
+  /**
+   * the meeting's transcription is stopped, with the rest still in its recording: nothing is told apart, and the
+   * call's names do not take their last step, until the transcript is whole (both read the whole of it)
+   */
+  stopped?: (id: string) => boolean
   /** off: nothing runs (fake mode, unless a test asks for voices) */
   off?: boolean
   /** a test's stand-in for the model: no download, no worker; each line of the other side another voice, in turn,
@@ -86,6 +91,8 @@ export function hookVoices(p: {
 }) {
   const log = p.log ?? ((s: string) => console.info(s))
   const runs = new Map<string, Promise<void>>()
+  /** passes the person stopped (stop): what follows a pass does not follow these */
+  const halted = new Set<string>()
   /** the side to tell apart: the mic's in a room, the other side's on a call; and which of its lines have no name yet. The meeting's lines are read here, once */
   const sideOf = (id: string, m?: { source?: string }) => {
     const all = p.store.segments(id), room = inRoom(all), track: 'me' | 'them' = room ? 'me' : 'them'
@@ -186,20 +193,21 @@ export function hookVoices(p: {
 
   /** tells the voices of a finished meeting apart (once at a time); resolves when its lines have their names, or it gave up. Never rejects */
   const run = (id: string, low = false): Promise<void> => {
+    if (p.stopped?.(id)) return Promise.resolve()
     if (p.off || !p.on()) { p.after?.(id); return Promise.resolve() }
     const pending = runs.get(id)
     if (pending) return pending
     // asked for by name: whatever the catch-up found out about it before no longer counts
     verdicts.delete(id)
     const job = Promise.resolve().then(() => {
-        if (!look(id)?.due) return
+        if (halted.has(id) || !look(id)?.due) return
         const queued = p.queue.enqueue(signal => pass(id, signal), 'voices', id)
         // low: behind everything else (a meeting from earlier, caught up on)
         if (low) p.queue.later(id, 'voices')
         return queued
       })
       .catch(e => console.error('voices: telling the voices apart failed', e))
-      .finally(() => { runs.delete(id); p.after?.(id) })
+      .finally(() => { runs.delete(id); if (!halted.delete(id)) p.after?.(id) })
     runs.set(id, job)
     return job
   }
@@ -235,7 +243,7 @@ export function hookVoices(p: {
       listed = ids.length
       for (const id of [...verdicts.keys(), ...due]) if (!inList.has(id)) { verdicts.delete(id); due.delete(id) }
       for (const id of ids) {
-        if ((p.passed!.version(id) ?? 0) >= VOICES_VERSION || runs.has(id) || due.has(id)) continue
+        if ((p.passed!.version(id) ?? 0) >= VOICES_VERSION || runs.has(id) || due.has(id) || p.stopped?.(id)) continue
         const known = verdicts.get(id)
         if (known === 'no') continue
         // found due before, but its recording was not there: only the file is looked for again
@@ -271,7 +279,7 @@ export function hookVoices(p: {
       // counts only: main.log is pasted into public issues. Nothing is said when nothing was read (most times)
       if (read) log(`voices: catch-up read ${read} of ${listed} earlier meetings in ${Math.round(performance.now() - from - away)} ms, giving the thread back ${pauses} times; ${due.size} to tell apart`)
       for (const id of ids) {
-        if (!due.has(id) || runs.has(id)) continue
+        if (!due.has(id) || runs.has(id) || p.stopped?.(id)) continue
         log(p.passed!.version(id) === undefined ? 'voices: a meeting recorded earlier is told apart now' : 'voices: a meeting told apart by an older grouping is done again')
         void run(id, true)
       }
@@ -312,6 +320,18 @@ export function hookVoices(p: {
       clearTimeout(timer)
       if (late) { log('voices: the summary goes first, the voices are told apart after it'); p.queue.later(id, 'voices') }
     },
+    /**
+     * The person stopped the meeting: a pass that waits is dropped, one that runs is stopped (its process goes), and
+     * the call's names do not take their last step. Resolves once it is gone. The next run starts from the beginning.
+     */
+    async stop(id: string): Promise<void> {
+      const job = runs.get(id)
+      if (!job) return
+      halted.add(id)
+      await p.queue.cancelAnalysis(id, 'voices')
+      await job
+    },
+    pending: (id: string) => runs.has(id),
     /** resolves once no pass is waiting or running for the meeting: its recording is needed until then */
     settled: (id: string): Promise<void> => runs.get(id) ?? Promise.resolve(),
   }

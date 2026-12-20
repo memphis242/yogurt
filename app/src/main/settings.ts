@@ -24,6 +24,8 @@ export type Settings = { theme?: 'light' | 'dark'; language?: string; /** what t
   granolaResumeAt?: number
   /** the intro screens were read or skipped (kept apart, so a restart halfway through goes on with the permissions) */
   introSeen?: boolean
+  /** another AI writes the notes (Settings → Models); left out: this computer's model. A server's key is sealed like a calendar link */
+  notesAi?: import('../shared/notesAi').NotesAi & { key?: string }
   /** The optional bigger notes model stays off until explicitly downloaded again. */
   notesUpgradeSkipped?: boolean
   /** no screen sets this: "whisper" turns Parakeet off and transcribes as before it existed (also YOGURT_ASR=whisper) */

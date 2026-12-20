@@ -282,6 +282,8 @@ button.workspace-search:active,.workspace-folder-toggle:active { background:var(
 /* Both faces size the same cell, including when the translated action is longer. */
 .meeting-status { display:inline-grid;place-items:center; }
 .meeting-status > span { grid-area:1/1;display:inline-flex;align-items:center;gap:inherit; }
+/* Leave space for Share and the recorder when a translated reason is long. */
+.meeting-progress .swap-text { display:block;max-inline-size:38cqi;overflow:hidden;text-overflow:ellipsis; }
 /* a still dot in the spinner's place: the label stays where it was */
 .meeting-waiting-dot { display:inline-flex;flex:none;width:14px;height:14px;align-items:center;justify-content:center; }
 .meeting-status:is(:hover,:focus) .meeting-progress,
@@ -826,6 +828,8 @@ button.workspace-search:active,.workspace-folder-toggle:active { background:var(
 .ask-turn { display:flex;flex-direction:column;gap:16px;margin:0 0 24px; }
 .ask-turn:last-child { margin-bottom:0; }
 .ask-question { width:fit-content;max-width:80%;margin:0;margin-inline-start:auto;white-space:pre-wrap;overflow-wrap:anywhere;border-radius:12px;background:var(--control);padding:8px 12px;font-size:14px;line-height:20px; }
+.ask-turn:has(>.ask-queued) { gap:0; }
+.ask-turn .ask-queued { display:block;align-self:flex-end;margin-inline-end:12px;font-size:12px;line-height:18px;white-space:normal;text-align:end; }
 .ask-composer { flex:none;min-width:0;container-type:inline-size; }
 :is(.ask-page,.chat-panel[aria-modal=true]) .ask-conversation:not(.ask-landing) .ask-composer { anchor-name:--ask-composer; }
 .ask-box { position:relative;min-width:0;border:1px solid var(--line);border-radius:12px;background:var(--float); }
@@ -1020,7 +1024,6 @@ button.workspace-search:active,.workspace-folder-toggle:active { background:var(
   .app-toast { filter:none!important; }
 }
 
-.note-reading-frame[data-resetting=true] .note-reading-clip { visibility:hidden; }
 .workspace-button.primary { transition:background-color var(--dur-micro) ease,color var(--dur-micro) ease,box-shadow var(--dur-micro) ease,transform var(--dur-micro) var(--ease-out); }
 .workspace-button.primary:active:not(:disabled):not(:where(.recording-split *)) { transform:scale(.97); }
 @media (prefers-reduced-motion:reduce) { .workspace-button.primary { transition:none; } .workspace-button.primary:active:not(:disabled):not(:where(.recording-split *)) { transform:none; } }
@@ -1062,21 +1065,18 @@ pre.answer-word { display:block; }
 .agent-activity summary>span:not(.agent-duration) { min-width:0;overflow-wrap:anywhere; }
 .agent-activity summary>svg { flex:none; }
 .agent-activity details[open]>summary>.agent-chevron { transform:rotate(90deg); }
-.agent-timeline>ol { list-style:none;margin:4px 0 8px 6px;padding-inline-start:14px;border-inline-start:1px solid var(--line); }
-.agent-timeline>ol>li+li { margin-block-start:4px; }
-.agent-call-result { padding:4px 0 8px 20px; }
-.agent-call-result p { margin:0 0 6px;overflow-wrap:anywhere; }
-.agent-duration { margin-inline-start:auto;flex:none;font-size:12px;min-width:6ch;text-align:end;white-space:nowrap;font-variant-numeric:tabular-nums; }
-.agent-call[data-state=error]>summary { color:var(--danger); }
-.agent-query { color:var(--ink);white-space:pre-wrap; }
-.agent-meetings { display:flex;flex-wrap:wrap;gap:6px; }
+.agent-timeline>ol { list-style:none;margin-block:4px 8px;margin-inline-start:6px;padding-inline-start:14px;border-inline-start:1px solid var(--line); }
+.agent-call+.agent-call { margin-block-start:8px; }
+.agent-call p { margin:0;overflow-wrap:anywhere; }
+.agent-call[data-state=error]>p { color:var(--danger); }
+.agent-duration { flex:none;font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums; }
+.agent-duration[aria-hidden] { margin-inline-start:auto; }
+.agent-meetings { display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-block-start:4px; }
 .agent-meeting { display:inline-flex;align-items:center;gap:6px;min-height:28px;max-width:100%;padding:4px 7px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);text-align:start; }
 .agent-meeting>svg { flex:none; }
 .agent-meeting>span { min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
 .agent-meeting>time { flex:none;color:var(--muted);font-size:11px;white-space:nowrap; }
 @media (hover:hover) { .agent-meeting:hover { background:var(--row-hover); } }
-
-.agent-activity summary>.agent-query-chip { max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:1px 5px;border-radius:4px;background:var(--card);color:var(--ink); }
 
 .ask-picker.search-filter-picker { display:flex;flex-direction:column;width:280px;max-width:calc(100vw - 24px);max-height:min(340px,var(--available-height));overflow:hidden;animation:none; }
 .search-filter-picker .ask-picker-results { padding-top:4px; }

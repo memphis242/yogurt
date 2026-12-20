@@ -26,8 +26,8 @@ function rig() {
 describe('downloaded models', () => {
   it('lists only installed files and measures real bytes including markers', () => {
     const r = rig(), m = r.install()
-    expect(r.storage.list()).toEqual({ models: [{ id: m.id, name: m.name, purpose: 'Transcribes English and 24 other languages.', bytes: 69, inUse: false }], bytes: 69 })
-    expect(createModelStorage({ dir: join(r.dir, 'absent'), catalog, activity: () => r.activity }).list()).toEqual({ models: [], bytes: 0 })
+    expect(r.storage.list()).toEqual({ models: [{ id: m.id, name: m.name, purpose: 'Transcribes English and 24 other languages.', bytes: 69, inUse: false }], bytes: 69, missing: [] })
+    expect(createModelStorage({ dir: join(r.dir, 'absent'), catalog, activity: () => r.activity }).list()).toEqual({ models: [], bytes: 0, missing: [] })
   })
   it('groups partial, unverified, obsolete, and nested files into one unfinished row', () => {
     const r = rig(), m = r.install(), other = modelFiles(catalog)[1]
@@ -53,6 +53,13 @@ describe('downloaded models', () => {
     expect(r.storage.remove('unfinished')).toBe('removed')
     expect(readFileSync(m.path, 'utf8')).toBe('model')
   })
+  it('a notes model kept as a backup while another AI writes the notes says so, and can be removed', () => {
+    const r = rig(), m = r.install()
+    r.activity.backup = [m.path]
+    expect(r.storage.list().models[0]).toMatchObject({ inUse: false, backup: true })
+    expect(r.storage.list().models[0].blocked).toBeUndefined()
+    expect(r.storage.remove(m.id)).toBe('removed')
+  })
   it('shows downloading bytes and progress, and rechecks after a stale list', () => {
     const r = rig(), m = modelFiles(catalog)[0], path = join(r.dir, m.file)
     r.put(m.file + '.part', 'half'); r.activity.downloads = new Map([[path, 0.42]])
@@ -68,7 +75,7 @@ describe('downloaded models', () => {
     const r = rig(), m = r.install(); r.put(m.file + '.tested', 'tested')
     r.activity.busy = true; expect(r.storage.remove(m.id)).toBe('busy')
     r.activity.busy = false; expect(r.storage.remove(m.id)).toBe('removed')
-    expect(r.storage.list()).toEqual({ models: [], bytes: 0 })
+    expect(r.storage.list()).toEqual({ models: [], bytes: 0, missing: [] })
     expect(existsSync(m.path + '.ok')).toBe(false); expect(existsSync(m.path + '.tested')).toBe(false)
   })
   it('never accepts paths from IPC or follows directory and marker symlinks', () => {
@@ -211,4 +218,17 @@ it('lists the voice model of Tell speakers apart by its name, in use while that 
     expect(fetching.list().models[0]).toMatchObject({ id: voices.id, fraction: 0.5 })
     expect(fetching.remove(voices.id)).not.toBe('removed')
   } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
+describe('models not on this computer', () => {
+  it('lists the ones this computer would use that are missing, with their size, and not while they download', () => {
+    const r = rig(), notes = modelFiles(catalog).find(m => m.file.startsWith('llm'))!
+    r.activity.missing = [{ path: join(r.dir, notes.file), bytes: 5_000_000_000 }]
+    expect(r.storage.list().missing).toEqual([{ id: notes.id, name: notes.name, purpose: 'Writes summaries and answers questions.', bytes: 5_000_000_000 }])
+    // downloading: it is a row on this computer, with its progress, and no longer missing
+    r.put(notes.file + '.part', 'half')
+    r.activity.downloads = new Map([[join(r.dir, notes.file), 0.5]])
+    expect(r.storage.list().missing).toEqual([])
+    expect(r.storage.list().models).toEqual([expect.objectContaining({ id: notes.id, fraction: 0.5 })])
+  })
 })

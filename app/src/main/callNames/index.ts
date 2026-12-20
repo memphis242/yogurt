@@ -296,7 +296,8 @@ export function hookCallNames(p: {
     savedNames(id: string) {
       const samples = p.store.recordingSpeakers(id)
       if (!samples.length) return undefined
-      const myNames = p.myNames()
+      // the same names as when the call ended (the stop hook above), so a line read later gets the name it would have had
+      const myNames = [...p.myNames(), p.store.meeting(id)?.ownEmail ?? '']
       return (startMs: number, endMs: number) => nameFor({ startMs, endMs }, samples, { myNames })
     },
     /** the name for a line of the other side just heard, or null for Them */

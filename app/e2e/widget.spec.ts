@@ -62,7 +62,8 @@ test('the widget is a compact horizontal recorder with one live wave and no exte
     // The snapshot keeps the resting pill bounds.
     expect(style.height).toBe(42)
     expect(s.bounds).toMatchObject({ width: Math.ceil(style.width), height: 42 })
-    expect(style.shadow).toBe('none')
+    // inset edges give the pill depth; its window leaves room around it for the soft drop shadow
+    expect(style.shadow).toContain('inset')
     // one meter, moved by the microphone of the fake call
     await expect(w.getByTestId('widget-wave')).toHaveCount(1)
     await expect.poll(async () => Number(await w.getByTestId('widget-wave').getAttribute('data-level')), { timeout: 15_000 }).toBeGreaterThan(0.05)
@@ -94,7 +95,8 @@ async function captureCenteredReadout(app: ElectronApplication, pill: Locator, p
       const b = el.querySelector(`[data-testid="${id}"]`)!.getBoundingClientRect()
       return { left: b.left - bounds.left, right: b.right - bounds.left, mid: b.top - bounds.top + b.height / 2 }
     })
-    const center = el.getAttribute('data-open') === 'true' ? 27 : bounds.height / 2
+    // open, the card's top row lines up with the closed 42px pill, so both centre on 21px
+    const center = el.getAttribute('data-open') === 'true' ? 21 : bounds.height / 2
     const controls = [...el.querySelectorAll('[data-testid="logo"], .widget-mic, .widget-mic svg, .widget-mic-off, .widget-mic-off svg')].map(node => {
       const b = node.getBoundingClientRect()
       return b.top - bounds.top + b.height / 2
@@ -177,7 +179,7 @@ test('the header and expanded card share confirmed mute, across collapse, reload
         await page.emulateMedia({ colorScheme }); await w.emulateMedia({ colorScheme })
         const expanded = name.endsWith('card')
         const details = expanded ? ['logo', 'widget-wave', 'widget-time', 'widget-mic']
-          : name === 'off-collapsed' ? ['logo', 'widget-wave', 'widget-mic-off'] : ['logo', 'widget-wave']
+          : name === 'off-collapsed' ? ['logo', 'widget-wave', 'widget-mic'] : ['logo', 'widget-wave']
         if (expanded) {
           await expect(pill).toHaveCSS('width', '340px')
           await expect(pill.getByTestId('logo').locator('path')).toHaveCSS('fill', 'rgb(255, 255, 255)')
@@ -199,10 +201,11 @@ test('the header and expanded card share confirmed mute, across collapse, reload
           if (!mic) return Math.abs(pill.right - wave!.right - 14) <= 0.5 ? null : { check: 'right inset', inset: pill.right - wave!.right }
           const divider = el.querySelector('.widget-mic-status')?.getBoundingClientRect()
           if (!divider) return { check: 'missing mic divider' }
-          const fits = Math.abs(divider.left - wave!.right - 12) <= 0.5 && Math.round(mic.left - divider.left) === 13
-            && Math.abs(pill.right - mic.right - 14) <= .5
+          // one mic in both states: the muted control sits where the open card has it (28px, 10px from the edge), past the divider
+          const fits = Math.abs(divider.left - wave!.right - 12) <= 0.5 && Math.abs(mic.left - divider.left - 13.5) <= .5
+            && Math.abs(pill.right - mic.right - 10) <= .5 && Math.abs((mic.top + mic.bottom) / 2 - (pill.top + pill.bottom) / 2) <= .5
             && divider.top - pill.top === 9 && pill.bottom - divider.bottom === 9
-            && mic.width === 24 && mic.height === 24
+            && mic.width === 28 && mic.height === 28
           return fits ? null : { check: 'mic geometry', divider, mic, wave, pill }
         }, details)).toBeNull()
         await page.getByTestId('note-state').locator('..').screenshot({ path: testInfo.outputPath(`mic-${name}-header-${colorScheme}.png`) })
@@ -225,7 +228,9 @@ test('the header and expanded card share confirmed mute, across collapse, reload
     await capture('off-card')
     await leaveRecorder(w)
     await expect(pill).toHaveAttribute('data-open', 'false')
-    await expect(w.getByTestId('widget-mic-off')).toBeVisible()
+    // one mic in both states: the closed pill shows the muted control itself, where the separate badge used to be
+    await expect(card).toBeVisible()
+    await expect(card).toHaveAttribute('aria-pressed', 'true')
     await capture('off-collapsed')
     expect((await fake<{ presented: number }>(app, 'main')).presented).toBe(presented)
     await page.reload()

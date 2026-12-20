@@ -198,10 +198,11 @@ export function createLlm(o: { platform?: string; log?: EngineLog } = {}) {
       const wrapper = chat.chatWrapper
       const generate = wrapper.generateContextState.bind(wrapper)
       const gemma = wrapper instanceof GemmaTools
+      const declarations = req.tools ?? req.declarations ?? askTools
       let continuationSuffix = ''
       // Keep declarations stable while constraining the first missing-evidence turn to a real search.
       wrapper.generateContextState = options => {
-        const state = generate({ ...options, availableFunctions: askTools })
+        const state = generate({ ...options, availableFunctions: declarations })
         if (req.diagnostics) continuationSuffix = state.contextText.toString().slice(-1024)
         if (!req.requireSearch || !req.tools) return state
         const trigger = state.prefixTriggers?.find(t => t.type === 'functionCall' && t.replaceTrigger)
@@ -215,7 +216,7 @@ export function createLlm(o: { platform?: string; log?: EngineLog } = {}) {
       }
       const clean = agentStreamCleaner()
       let rawStream = '', streamCut = false
-      const functions = req.requireSearch && req.tools ? { search_words: askTools.search_words, search_meaning: askTools.search_meaning } : askTools
+      const functions = req.requireSearch && req.tools ? { search_words: askTools.search_words, search_meaning: askTools.search_meaning } : declarations
       try {
         const result = await chat.generateResponse(req.history, {
           ...samplingFor(model.fileInfo.metadata.general.architecture), signal, stopOnAbortSignal: true,

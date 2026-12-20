@@ -24,6 +24,14 @@ const api: YogurtApi = {
   models: {
     list: () => ipcRenderer.invoke('models:list'),
     remove: id => ipcRenderer.invoke('models:remove', id),
+    download: id => ipcRenderer.invoke('models:download', id),
+  },
+  notesAi: {
+    state: () => ipcRenderer.invoke('notes-ai:state'),
+    models: (url, key) => ipcRenderer.invoke('notes-ai:models', url, key),
+    use: choice => ipcRenderer.invoke('notes-ai:use', choice),
+    deleteLocal: () => ipcRenderer.invoke('notes-ai:delete-local'),
+    signIn: kind => ipcRenderer.invoke('notes-ai:sign-in', kind),
   },
   setup: {
     state: () => ipcRenderer.invoke('setup:state'),
@@ -235,9 +243,11 @@ const api: YogurtApi = {
     targets: (query) => ipcRenderer.invoke('conversations:targets', query),
     list: () => ipcRenderer.invoke('conversations:list'),
     get: (id) => ipcRenderer.invoke('conversations:get', id),
-    ask: (id, q) => ipcRenderer.invoke('conversations:ask', id, q),
+    ask: (id, q, openMeetingId) => ipcRenderer.invoke('conversations:ask', id, q, openMeetingId),
+    decideAction: (id, turnId, approve) => ipcRenderer.invoke('conversations:decide-action', id, turnId, approve),
+    undoAction: (id, turnId) => ipcRenderer.invoke('conversations:undo-action', id, turnId),
     regenerate: (id, turnId) => ipcRenderer.invoke('conversations:regenerate', id, turnId),
-    stop: (id) => { ipcRenderer.send('conversations:stop', id) },
+    stop: (id, nextTurnId) => { ipcRenderer.send('conversations:stop', id, nextTurnId) },
     warm: (id) => { ipcRenderer.send('conversations:warm', id) },
     rename: (id, title) => ipcRenderer.invoke('conversations:rename', id, title),
     delete: (id) => ipcRenderer.invoke('conversations:delete', id),

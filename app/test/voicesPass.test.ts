@@ -29,7 +29,7 @@ const wait = (ms = 5) => new Promise((r) => setTimeout(r, ms))
 /** two voices taking turns: the lines of the other side, each a voice of its own in turn */
 const twoVoices: TellApart = async (request) => ({ turns: request.spans.map((s, i) => ({ ...s, voice: i % 2 })), voices: 2 })
 
-function setup(o: { source?: string; tellApart?: TellApart; on?: () => boolean; model?: () => string | undefined; recording?: () => boolean; smallMac?: boolean; summaryWaitMs?: number; speakers?: Array<string | null>; room?: Array<string | null>; passed?: Map<string, number>; audio?: (track: string) => string | null } = {}) {
+function setup(o: { source?: string; tellApart?: TellApart; on?: () => boolean; model?: () => string | undefined; recording?: () => boolean; smallMac?: boolean; summaryWaitMs?: number; speakers?: Array<string | null>; room?: Array<string | null>; passed?: Map<string, number>; audio?: (track: string) => string | null; stopped?: (id: string) => boolean } = {}) {
   const store = openStore(join(tmp(), 'yogurt.db'))
   stores.push(store)
   const m = store.createMeeting({ title: 'Sync', startedAt: 1, endedAt: 2, eventId: null, app: null, attendees: [], state: 'stopped', ...(o.source ? { source: o.source } : {}) })
@@ -47,7 +47,7 @@ function setup(o: { source?: string; tellApart?: TellApart; on?: () => boolean; 
     store, queue, on: o.on ?? (() => true), model: o.model ?? (() => '/models/voices/voice.onnx'),
     trackFile: (_id, track) => (o.audio ? o.audio(track) : `/meetings/${track}.ogg`), helper: () => '/bin/yogurt-audio', tellApart,
     passed: { version: (id) => passed.get(id), add: (id, version) => { passed.set(id, version) } }, meetings: () => store.meetings({ limit: 50 }).map((x) => x.id), touched: touchedMeetings(store.db),
-    changed: (id) => changed.push(id), log: (s) => logs.push(s), summaryWaitMs: o.summaryWaitMs, after: (id) => after.push(id),
+    changed: (id) => changed.push(id), log: (s) => logs.push(s), summaryWaitMs: o.summaryWaitMs, after: (id) => after.push(id), stopped: o.stopped,
   })
   const them = () => store.segments(m.id).filter((s) => s.track === 'them').map((s) => s.speaker)
   const mic = () => store.segments(m.id).filter((s) => s.track === 'me').map((s) => s.speaker)
@@ -472,5 +472,73 @@ describe('an uploaded audio file', () => {
     await s.voices.run(s.m.id)
     expect(s.asked[0]).toMatchObject({ file: '/meetings/them.ogg' })
     expect(s.them()).toEqual(['Speaker 1', 'Speaker 2', 'Speaker 1', 'Speaker 2'])
+  })
+})
+
+describe('stopping a meeting\'s voices pass', () => {
+  /** a pass that takes as long as it is let, and ends when it is told to */
+  const held = () => {
+    const signals: AbortSignal[] = []
+    let release!: () => void
+    const free = new Promise<void>((resolve) => { release = resolve })
+    const tellApart: TellApart = async (request, signal) => {
+      signals.push(signal)
+      await Promise.race([free, new Promise<never>((_r, reject) => signal.addEventListener('abort', () => reject(new Error('stopped'))))])
+      return { turns: [], voices: 0, named: [{ ...request.spans[2], name: 'Dana Lund', was: null }] }
+    }
+    return { tellApart, signals, release }
+  }
+  // a call whose app named two people and left two lines open: its voices are asked who said those
+  const speakers = ['Priya Nair', 'Dana Lund', null, null]
+
+  it('ends it at once: no name is written, what follows the pass does not run, and it can be run again later', async () => {
+    const h = held()
+    const s = setup({ speakers, tellApart: h.tellApart })
+    const run = s.voices.run(s.m.id)
+    await vi.waitFor(() => expect(h.signals).toHaveLength(1))
+    await s.voices.stop(s.m.id)
+    expect(h.signals[0].aborted).toBe(true)
+    await run
+    expect(s.them()).toEqual(speakers)
+    expect(s.after).toEqual([])
+    expect(s.passed.has(s.m.id)).toBe(false)
+    expect(s.queue.busy()).toBe(false)
+    // asked for again (the person continued): the whole pass, and what follows it
+    h.release()
+    await s.voices.run(s.m.id)
+    expect(h.signals).toHaveLength(2)
+    expect(s.them()).toEqual(['Priya Nair', 'Dana Lund', 'Dana Lund', null])
+    expect(s.after).toEqual([s.m.id])
+  })
+
+  it('stopped in the moment it was asked for, before it began, it never begins', async () => {
+    const s = setup({ speakers })
+    const run = s.voices.run(s.m.id)
+    await s.voices.stop(s.m.id)
+    await run
+    expect(s.asked).toEqual([])
+    expect(s.after).toEqual([])
+  })
+
+  it('a meeting whose transcript the person stopped is left alone: not told apart when asked, nor when catching up', async () => {
+    let stopped = true
+    const s = setup({ speakers, stopped: () => stopped })
+    await s.voices.run(s.m.id)
+    s.voices.catchUp()
+    await wait(20)
+    expect(s.asked).toEqual([])
+    expect(s.after).toEqual([])
+    expect(s.them()).toEqual(speakers)
+    stopped = false
+    await s.voices.run(s.m.id)
+    expect(s.asked).toHaveLength(1)
+    expect(s.after).toEqual([s.m.id])
+  })
+
+  it('stopping a meeting with no pass running does nothing', async () => {
+    const s = setup({ speakers })
+    await s.voices.stop(s.m.id)
+    await s.voices.run(s.m.id)
+    expect(s.after).toEqual([s.m.id])
   })
 })

@@ -3,6 +3,7 @@ import { BrowserWindow, globalShortcut, ipcMain, powerMonitor, screen, systemPre
 import { join } from 'node:path'
 import { DEFAULT_SHORTCUT, dictationAvailable, pillBounds, dictationUnanswered, heldKeys, sameShortcut, soloKeyOf, type DictationSettings, type DictationView } from '../../shared/dictation'
 import { floatingType, floatOverFullScreen } from '../float'
+import { keepPanelStill, preventPanelActivation } from '../notificationBridge'
 import { loadSettings, updateSettings } from '../settings'
 import { isFake } from '../paths'
 import { registerShortcut } from '../systemShortcut'
@@ -15,11 +16,11 @@ import { hasDictationSpeech } from './speech'
 import { playDictationSound, type SoundTimes } from './sound'
 import { muteOtherAudio } from './mute'
 
-// A 41 × 30 capsule with four transparent pixels on each side.
-const W = 49, H = 38
+// A 41 × 30 capsule with ten transparent pixels on each side, room for its shadow.
+const W = 61, H = 50
 const RECOVERY_W = 520, RECOVERY_H = 132
 // "Show what you're saying": room for the capsule to grow to its widest (360) without moving the window under it
-const LIVE_W = 368
+const LIVE_W = 380
 
 /**
  * Dictation (Settings → Dictation, off until turned on): a shortcut starts capture and a level meter, and the next press types the final words. Mac and Windows; never Linux.
@@ -104,6 +105,8 @@ export function hookDictation(d: { settingsFile: string; profile: string; englis
       webPreferences: { preload: join(__dirname, '../preload/index.cjs'), sandbox: false, backgroundThrottling: false },
     })
     floatOverFullScreen(win)
+    preventPanelActivation(win)
+    keepPanelStill(win, false)
     takeMouse()
     workArea = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea
     fit(W, H)

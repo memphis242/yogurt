@@ -45,7 +45,7 @@ it('translates the compact meeting-list statuses in all 32 locales', () => {
 })
 
 it('translates summary cancellation and its restart state in every locale', () => {
-  for (const { id } of LOCALES) for (const key of ['Stop summarizing', 'Preparing…', 'Summarizing…', 'No summary yet.', 'Generate summary']) {
+  for (const { id } of LOCALES) for (const key of ['Stop summarizing', 'Preparing…', 'Summarizing…', 'You can generate a summary when you are ready.', 'Generate summary']) {
     expect(keys).toContain(key)
     if (id === 'en' && (key === 'Generate summary' || key === 'Preparing…')) continue
     expect(load(id)[key]).toBeTypeOf('string')

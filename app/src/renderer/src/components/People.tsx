@@ -68,6 +68,18 @@ export function People({ m }: { m: Meeting }) {
   const { names, more, label } = peopleChipSummary(m.attendees, me)
   const chip = useRef<HTMLButtonElement>(null)
   useNoteGlyphAlignment(chip, label)
+  // A short, complete name keeps its own width, so the hover fill ends where the name does.
+  useLayoutEffect(() => {
+    const el = chip.current, text = el?.querySelector('[data-testid=note-attendees-summary]>span')
+    const context = text && document.createElement('canvas').getContext('2d')
+    if (!el || !text || !context) return
+    const style = getComputedStyle(text)
+    context.letterSpacing = style.letterSpacing
+    context.font = style.font
+    const width = Math.ceil(context.measureText(text.textContent ?? '').width)
+    if (width) el.style.setProperty('--names-width', `${width}px`)
+    else el.style.removeProperty('--names-width')
+  }, [names, more])
   const close = useCallback((restore = true) => { setOpen(false); if (restore) chip.current?.focus({ preventScroll: true }) }, [])
 
   return (

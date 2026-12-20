@@ -380,7 +380,7 @@ it('a press on the capsule moves the pill with the cursor, and it stays there as
 it('fits the capsule and its recovery message around the same bottom anchor', async () => {
   const { service, press, call } = soundFixture()
   press(); await vi.advanceTimersByTimeAsync(0)
-  const compact = { x: 476, y: 628, width: 49, height: 38 }
+  const compact = { x: 470, y: 616, width: 61, height: 50 }
   expect(ipc.bounds).toHaveBeenLastCalledWith(compact)
   contents.getZoomFactor.mockReturnValueOnce(2.5).mockReturnValueOnce(2.5)
   call('mic-error', contents, true)

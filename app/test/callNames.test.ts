@@ -334,6 +334,22 @@ describe('hookCallNames', () => {
     expect(name?.(6000, 8000)).toBe('Ann Lee')
   })
 
+  it('a line read later from the saved recording gets the name it would have had when the call ended: never the person, shown in the call under their own email', async () => {
+    const email = 'amorgan@example.test'
+    const s = setup()
+    s.store.updateMeeting(s.m.id, { eventId: 'fixture-event', ownEmail: email })
+    s.start()
+    s.audio(0, 1_005_100)
+    s.store.addSegments([{ meetingId: s.m.id, track: 'them', startMs: 1500, endMs: 4000, text: 'Said while the person was marked talking.', speaker: null }])
+    for (let t = 1_006_000; t < 1_014_000; t += 500) s.emit(zoomLine(t, [email, 'Dana Smith', 'Ann Lee'], t < 1_010_000 ? email : 'Ann Lee'))
+    s.stop(); s.transcribed(); await s.hook.finished(s.m.id)
+    const ended = s.store.segments(s.m.id)[0].speaker
+    expect(ended).not.toBe(email)
+    const name = s.hook.savedNames(s.m.id)
+    expect(name?.(1500, 4000)).toBe(ended)
+    expect(name?.(6000, 8000)).toBe('Ann Lee')
+  })
+
   // #98: two Zoom meetings, two Zoom processes. The helper reads the processes it is given, else the frontmost one,
   // which here is the other meeting.
   const twoMeetings: Record<number, string[]> = { 501: ['Alex Morgan', 'Dana Smith'], 502: ['Alex Morgan', 'Priya Nair', 'Omar Haddad'] }

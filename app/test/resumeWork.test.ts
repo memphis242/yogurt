@@ -97,6 +97,34 @@ it.each([false, true])('Resume cancels a saved transcript (replacement=%s), keep
   } finally { s.jobs.stop(id) }
 })
 
+it('Resume in a meeting stopped while it was finished off records on; the next Stop reads from where its lines end, once, and writes the summary', async () => {
+  const s = setup(), { id } = s.m
+  // as Stop leaves it during the work after a recording: the transcript unfinished and stopped, no summary, none to come by itself
+  s.store.updateMeeting(id, { state: 'done', transcriptionPending: true, transcriptionState: 'stopped', summaryManual: true })
+  s.store.setNotes(id, { enhanced: null, edited: false })
+  expect(await handler(s.deps)(id)).toEqual({ id })
+  const recording = s.store.meeting(id)!
+  expect(recording).toMatchObject({ state: 'recording', transcriptionPending: true, transcriptionDeferred: true })
+  // the stop was of that pass, not of the meeting: the note is no longer "stopped", and its summary is written as the setting says
+  expect(recording.transcriptionState ?? null).toBeNull()
+  expect(recording.summaryManual ?? false).toBe(false)
+  expect(s.store.segments(id).map(x => x.text)).toEqual(['First decision.'])
+  expect(s.transcribe).not.toHaveBeenCalled()
+  s.transcribe.mockImplementationOnce(async (_id, _tracks, options) => {
+    expect(options.fromMs).toEqual({ them: 1000 })
+    s.store.addSegments([line(id, 1000, 'The words Stop left unread.'), line(id, 2000, 'Resumed decision.')])
+    return true
+  })
+  stopMeeting(id)
+  await vi.waitFor(() => expect(s.summarize).toHaveBeenCalledExactlyOnceWith(id))
+  await vi.waitFor(() => expect(s.notes.view(id).status).toBe('done'))
+  expect(s.transcribe).toHaveBeenCalledOnce()
+  expect(s.store.meeting(id)?.transcriptionPending ?? false).toBe(false)
+  const prompts = s.chat.mock.calls.map(([prompt]) => prompt).filter(prompt => !prompt.startsWith(FOLLOW_UP_HEAD) && !prompt.startsWith(gistPrompt))
+  expect(prompts).toHaveLength(1)
+  for (const said of ['First decision.', 'The words Stop left unread.', 'Resumed decision.']) expect(prompts[0]).toContain(said)
+})
+
 it('a Stop-transcript click racing Resume cannot reject or restart the held job', async () => {
   const s = setup(), { id } = s.m
   s.store.updateMeeting(id, { transcriptionDeferred: true, transcriptionPending: true })

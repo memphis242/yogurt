@@ -26,12 +26,12 @@ beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(new Date(2026, 10, 13)) 
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); setLanguage('en') })
 const at = +new Date(2026, 10, 10, 12, 24)
 const meeting = { id: 'note', title: 'Planning', startedAt: at, durationMs: 420_000, eventId: null, attendees: [], state: 'done' } as unknown as Meeting
-function render(status?: CalendarStatus, { picking = false, linked = false, calendar = true, day = at, linking = false, loading = false, compact = false, keyboard = false, snapshot = {} as Partial<Meeting>, event = null as CalEvent | null, events = [] as CalEvent[], colors = {} as Record<string, string> } = {}) {
+function render(status?: CalendarStatus, { picking = false, linked = false, calendar = true, day = at, linking = false, loading = false, compact = false, keyboard = false, fitted = null as string | null, snapshot = {} as Partial<Meeting>, event = null as CalEvent | null, events = [] as CalEvent[], colors = {} as Record<string, string> } = {}) {
   vi.stubGlobal('window', { yogurt: { capabilities: { calendar } }, matchMedia: () => ({ matches: false }) })
   state.index = 0; state.keyboard = keyboard; state.focusEffect = undefined
   const result = status ? { status, events: event ? [event, ...events.filter(e => e.id !== event.id)] : events } : undefined
   state.details = linked && result ? { result, colors } : undefined
-  state.values = ['keyboard', { value: 'keyboard', pointer: false }, 0, picking, day, result, linking, compact, false, loading ? 'skeleton' : 'waiting', linked ? 'event' : null, Date.now()]
+  state.values = ['keyboard', { value: 'keyboard', pointer: false }, fitted, 0, picking, day, result, linking, compact, false, loading ? 'skeleton' : 'waiting', linked ? 'event' : null, Date.now()]
   return renderToStaticMarkup(createElement(NoteDate, { m: { ...meeting, ...snapshot, eventId: linked ? 'event' : null } }))
 }
 
@@ -65,6 +65,16 @@ it.each([null, 'event'])('shows the linked event date or the unlinked creation d
   expect(buttons[0]).toContain('aria-haspopup="dialog"')
   expect(buttons[0]?.replace(/<[^>]*>/g, '')).toBe(eventId ? `Launch planning, Wed, Nov 11, ${eventTimeRange(nextDay, null)}` : `Created Nov 10, ${eventTimeRange(at, null)}`)
   if (!eventId) expect(buttons[0]).toContain(`aria-label="Link a calendar event · Created Nov 10, ${eventTimeRange(at, null)}"`)
+})
+
+it.each([['Launch…', 'Launch…, '], ['', '']])('keeps the comma with the visible event name "%s"', (fitted, prefix) => {
+  const eventTitle = 'Launch planning'
+  const html = render('granted', { linked: true, fitted, snapshot: { eventTitle } })
+  const button = html.match(/<button\b[^>]*>[\s\S]*?<\/button>/)![0]
+  const when = `Tue, Nov 10, ${eventTimeRange(at, null)}`
+  expect(button.replace(/<[^>]*>/g, '')).toBe(prefix + when)
+  expect(button).toContain(`title="${eventTitle}"`)
+  expect(button).toContain(`aria-label="${eventTitle}, ${when}"`)
 })
 
 it('uses the creation time instead of a later recording start and keeps the year for older notes', () => {

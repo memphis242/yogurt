@@ -1,5 +1,6 @@
 #import <Foundation/Foundation.h>
 #import <UserNotifications/UserNotifications.h>
+#import <AppKit/AppKit.h>
 #include <node_api.h>
 #include <stdlib.h>
 #include <string.h>
@@ -88,9 +89,59 @@ static napi_value Settings(napi_env env, napi_callback_info info) {
   return promise;
 }
 
+// Electron's 'panel' windows only report the non-activating style; the window server never learns it, so a click on
+// one makes Yogurt the active app and macOS jumps to the desktop holding its main window (electron/electron#53889).
+@interface NSWindow (YogurtActivation)
+- (void)_setPreventsActivation:(BOOL)prevent;
+@end
+
+/** preventActivation(handle): the window behind an Electron native handle (an NSView*) never activates the app. */
+static napi_value PreventActivation(napi_env env, napi_callback_info info) {
+  size_t argc = 1, length = 0;
+  napi_value arg, result;
+  void *bytes = NULL, *pointer = NULL;
+  bool isBuffer = false, done = false;
+  napi_get_boolean(env, false, &result);
+  if (napi_get_cb_info(env, info, &argc, &arg, NULL, NULL) != napi_ok || argc != 1 || napi_is_buffer(env, arg, &isBuffer) != napi_ok
+      || !isBuffer || napi_get_buffer_info(env, arg, &bytes, &length) != napi_ok || length != sizeof(void *) || ![NSThread isMainThread]) return result;
+  memcpy(&pointer, bytes, sizeof(pointer));
+  NSWindow *window = ((__bridge NSView *)pointer).window;
+  // a private call: a macOS without it leaves the window as it was
+  if (window && [window respondsToSelector:@selector(_setPreventsActivation:)]) { [window _setPreventsActivation:YES]; done = true; }
+  napi_get_boolean(env, done, &result);
+  return result;
+}
+
+// Pins the notch like the menu bar, or lets a floating pill behave like any floating utility.
+static napi_value Stationary(napi_env env, napi_callback_info info) {
+  size_t argc = 2, length = 0;
+  napi_value args[2], result;
+  void *bytes = NULL, *pointer = NULL;
+  bool isBuffer = false, done = false, pinned = true;
+  napi_get_boolean(env, false, &result);
+  if (napi_get_cb_info(env, info, &argc, args, NULL, NULL) != napi_ok || argc < 1 || napi_is_buffer(env, args[0], &isBuffer) != napi_ok
+      || !isBuffer || napi_get_buffer_info(env, args[0], &bytes, &length) != napi_ok || length != sizeof(void *) || ![NSThread isMainThread]) return result;
+  if (argc > 1) napi_get_value_bool(env, args[1], &pinned);
+  memcpy(&pointer, bytes, sizeof(pointer));
+  NSWindow *window = ((__bridge NSView *)pointer).window;
+  // Managed, Transient and Stationary are exclusive, and Electron adds Managed on every level change, so set exactly one.
+  // Pinned (notch): stays drawn under the camera through Mission Control and desktop swipes.
+  // Floating (pill): hides in Mission Control and slides with the desktop, like other floating utilities.
+  if (window) {
+    window.collectionBehavior = (window.collectionBehavior & ~(NSWindowCollectionBehaviorManaged | NSWindowCollectionBehaviorTransient
+        | NSWindowCollectionBehaviorStationary | NSWindowCollectionBehaviorParticipatesInCycle))
+      | (pinned ? NSWindowCollectionBehaviorStationary : NSWindowCollectionBehaviorTransient) | NSWindowCollectionBehaviorIgnoresCycle;
+    done = true;
+  }
+  napi_get_boolean(env, done, &result);
+  return result;
+}
+
 static napi_value Init(napi_env env, napi_value exports) {
   napi_value fn;
   if (napi_create_function(env, "settings", NAPI_AUTO_LENGTH, Settings, NULL, &fn) != napi_ok || napi_set_named_property(env, exports, "settings", fn) != napi_ok) return NULL;
+  if (napi_create_function(env, "preventActivation", NAPI_AUTO_LENGTH, PreventActivation, NULL, &fn) != napi_ok || napi_set_named_property(env, exports, "preventActivation", fn) != napi_ok) return NULL;
+  if (napi_create_function(env, "stationary", NAPI_AUTO_LENGTH, Stationary, NULL, &fn) != napi_ok || napi_set_named_property(env, exports, "stationary", fn) != napi_ok) return NULL;
   return exports;
 }
 NAPI_MODULE(NODE_GYP_MODULE_NAME, Init)

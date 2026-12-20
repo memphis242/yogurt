@@ -6,7 +6,7 @@ import { widgetDragDelta, isWidgetClick, type WidgetPress } from '../../../share
 import { Loading } from '../components/Loading'
 import { bubbles, turns, withLive } from '../../../shared/transcript'
 import { Fragment, type CSSProperties, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ArrowDown, Loader, MicOff, Pause, TriangleAlert } from '../components/Icons'
+import { ArrowDown, Loader, Pause, TriangleAlert } from '../components/Icons'
 import type { Segment, TranscriptPartial, WidgetView } from '../../../shared/types'
 import { formatElapsed } from '../../../shared/wave'
 import { t } from '../../../shared/i18n'
@@ -141,10 +141,14 @@ function Recording({ view, time, layout }: RecordingProps) {
   </RecordingPill></ActionTooltip>
 }
 
-export function RecordingNotch({ view, time, layout }: RecordingProps) {
+// Muted, the right ear holds the pill's mute button beside the meter; both ears grow so the camera stays centred.
+const MUTED_EAR = 32
+
+export function RecordingNotch({ view, time, layout: given }: RecordingProps) {
   const card = useRef<HTMLDivElement>(null)
-  const [transcriptHeight, setTranscriptHeight] = useState(layout.open.height)
+  const [transcriptHeight, setTranscriptHeight] = useState(given.open.height)
   const muted = micIsOff(view.micState), stopping = view.kind === 'captured'
+  const layout = useMemo(() => muted ? { ...given, pill: { ...given.pill, x: given.pill.x - MUTED_EAR, width: given.pill.width + 2 * MUTED_EAR } } : given, [given, muted])
   const hover = useWidgetMorph(card, layout, false, time, muted)
   const status = stopping ? t('Stopping…') : view.paused ? t('Paused') : t('Recording')
   const warning = view.note?.text ?? (view.micState === 'unconfirmed' ? t('Mic mute couldn’t be confirmed.') : view.micState === 'still-off' ? t('Mic is still off.') : undefined)
@@ -156,10 +160,10 @@ export function RecordingNotch({ view, time, layout }: RecordingProps) {
   const vars = {
     '--compact-x': pill.x + 'px', '--compact-width': pill.width + 'px', '--ear-height': notch!.height + 'px',
     '--mark-ear': (notch!.x - pill.x) + 'px', '--camera-width': notch!.width + 'px',
-    '--compact-height': pill.height + 'px',
+    '--compact-height': pill.height + 'px', '--open-width': open.width + 'px',
     '--open-height': height + 'px', '--compact-sx': pill.width / open.width, '--compact-sy': pill.height / height,
   } as CSSProperties
-  const panel = <section className="recording-notch" style={vars} data-open={hover.open} data-testid="recording-notch"
+  const panel = <section className="recording-notch" style={vars} data-open={hover.open} data-muted={muted || undefined} data-testid="recording-notch"
     data-state={stopping ? 'stopping' : view.paused ? 'paused' : muted ? 'muted' : 'recording'} aria-label={t('Recording {title}', { title: view.title })}
     onFocus={e => { if (e.target.matches(':focus-visible')) hover.focus(true) }}
     onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) hover.focus(false) }}>
@@ -173,12 +177,11 @@ export function RecordingNotch({ view, time, layout }: RecordingProps) {
       <div className="notch-readout">
         <span className="sr-only" role="status">{detail}</span>
         <span className="notch-indicator" aria-hidden="true">{stopping ? <Loader size={15} /> : view.paused ? <Pause size={15} fill="currentColor" />
-          : muted ? <MicOff size={15} /> : warning ? <TriangleAlert size={15} />
-          : <LevelBars testId="notch-level" height={15} stillBars />}
+          : warning ? <TriangleAlert size={15} />
+          : <LevelBars testId="notch-level" height={15} className="text-[var(--pill-accent)]" stillBars />}
         </span>
       </div>
     </div>
-    <time className="notch-time" role="timer" dir="ltr" aria-hidden={!hover.open} aria-label={t('Recorded time')}>{time}</time>
     <div className="notch-reduced-header" aria-hidden="true" dir="ltr">
       <span className="notch-mark"><Logo size={20} className="text-white" /></span>
     </div>

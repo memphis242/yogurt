@@ -4,8 +4,8 @@ import { t } from '../../../shared/i18n'
 import { useFollowLatest } from '../useFollowLatest'
 import { createPortal } from 'react-dom'
 
-export function NoteReadingPane({ active, summary, generating, writing, resetting = false, scroll, floating, children }: {
-  active: boolean; summary: boolean; generating: boolean; writing: boolean; resetting?: boolean; scroll: RefObject<HTMLElement | null>; floating?: HTMLElement | null; children: ReactNode
+export function NoteReadingPane({ active, summary, generating, writing, scroll, floating, children }: {
+  active: boolean; summary: boolean; generating: boolean; writing: boolean; scroll: RefObject<HTMLElement | null>; floating?: HTMLElement | null; children: ReactNode
 }) {
   const frame = useRef<HTMLDivElement>(null), content = useRef<HTMLDivElement>(null)
   const [visible, setVisible] = useState(false)
@@ -23,8 +23,11 @@ export function NoteReadingPane({ active, summary, generating, writing, resettin
     const el = scroll.current
     if (active && writing && visible && el && el.scrollHeight - el.scrollTop - el.clientHeight < 24) follow.resume()
   }, [active, writing, visible])
-  useLayoutEffect(() => { if (active && resetting && scroll.current) scroll.current.scrollTop = 0 }, [active, resetting, scroll])
-  return <div ref={frame} className="note-reading-frame" hidden={!active} data-resetting={resetting} data-generating={generating} data-active={active && generating && visible}>
+  // A long saved summary may have been scrolled well past the progress message.
+  useLayoutEffect(() => {
+    if (active && generating && !writing && scroll.current) scroll.current.scrollTop = 0
+  }, [active, generating, writing, scroll])
+  return <div ref={frame} className="note-reading-frame" hidden={!active} data-generating={generating} data-active={active && generating && visible}>
     <div className="note-reading-clip">
       <section id="note-notes-panel" role="tabpanel" aria-labelledby={summary ? 'note-summary-tab' : 'note-notes-tab'} className="note-content note-notes-pane">
         <div ref={content} className="note-page-width note-notes-body">{children}</div>

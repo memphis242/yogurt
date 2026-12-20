@@ -23,7 +23,7 @@ export function alignNoteGlyphs(button: HTMLElement | null) {
   if (!measure) return
   for (const glyph of glyphs) {
     if (!glyph.getClientRects().length) continue
-    const text = glyph.matches('.note-date-chip-icon') ? button.querySelector('.note-date-chip-name:not([hidden]),.note-date-chip-time')
+    const text = glyph.matches('.note-date-chip-icon') ? button.querySelector('.note-date-chip-time')
       : glyph.matches('.note-people-icon') ? button.querySelector('[data-testid=note-attendees-summary]>span')
       : button.querySelector('[data-testid=note-folders-summary] .truncate')
     if (!text) continue

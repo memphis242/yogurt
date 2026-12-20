@@ -1,4 +1,5 @@
 import { isValidElement, type ReactNode, type ReactElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { Enhanced } from '../src/renderer/src/screens/Note'
 import { Editor } from '../src/renderer/src/components/Editor'
@@ -59,7 +60,7 @@ afterEach(() => {
   vi.useRealTimers(); vi.unstubAllGlobals()
 })
 
-it('shows neither an outline nor a waiting message while the first transcript finishes', () => {
+it('does not show summary progress while the first transcript finishes', () => {
   const notes: NoteView = { ...initial, status: 'waiting', step: 'transcribing' }
   expect(render(notes, summaryPresentation(notes, true))).toBeNull()
   const saved = { ...notes, enhanced: 'Edited summary' }
@@ -68,7 +69,19 @@ it('shows neither an outline nor a waiting message while the first transcript fi
   expect(find(tree, SummaryWaiting)).toBeUndefined()
 })
 
-it.each([false, true])('keeps the outline until the retained smoother has visible text (waiting phase: %s)', waiting => {
+it.each([null, 'Old summary'])('shows the parts in place of the editor, then advances to writing before a word is visible (previous summary: %j)', enhanced => {
+  const reading: NoteView = { ...initial, enhanced, status: 'writing', reading: { current: 2, parts: [
+    { startMs: 0, endMs: 60_000, name: 'Pricing' }, { startMs: 61_000, endMs: 120_000 },
+  ] } }
+  const waiting = (notes: NoteView) => renderToStaticMarkup(find(render(notes), SummaryWaiting)!)
+  expect(waiting(reading)).toContain('Pricing')
+  expect(find(render(reading), Editor)).toBeUndefined()
+  const writing = waiting({ ...reading, draft: '## ' })
+  expect(writing).not.toMatch(/Pricing|Part 2 of 2|1:01|<ol/)
+  expect(writing).toContain('Summarizing')
+})
+
+it.each([false, true])('keeps a single line until there is visible draft text (waiting phase: %s)', waiting => {
   render(initial)
   vi.advanceTimersByTime(1000)
   if (waiting) render({ ...initial, status: 'waiting' })
@@ -78,7 +91,6 @@ it.each([false, true])('keeps the outline until the retained smoother has visibl
   expect(find(first, Editor)).toBeUndefined()
   vi.advanceTimersByTime(64)
   const next = render(writing)
-  expect(next?.props).toMatchObject({ className: 'streaming', 'data-status': 'writing' })
   expect(find(next, Editor)?.props).toMatchObject({ streaming: true, editable: false })
   expect(find(next, Editor)?.props.markdown).toMatch(/^## L/)
   expect(find(next, SummaryWaiting)).toBeUndefined()
@@ -109,17 +121,29 @@ it.each(['done', 'stopped', 'failed'] as const)('shows the full saved summary on
   expect(find(tree, SummaryWaiting)).toBeUndefined()
 })
 
-it('keeps the old summary through the rewrite handoff and waits for the new stream separately', () => {
-  render(initial)
-  const first: NoteView = { ...initial, status: 'writing', draft: '## First summary' }
-  render(first); vi.advanceTimersByTime(64)
-  expect(find(render(first), Editor)?.props.streaming).toBe(true)
-  const saved = { ...initial, status: 'done' as const, enhanced: 'Old summary' }
-  render(saved)
-  const writing = { ...saved, status: 'writing' as const, draft: '## Replacement' }
-  expect(find(render(writing, 'handoff'), Editor)?.props).toMatchObject({ markdown: 'Old summary', streaming: false, editable: false })
-  expect(find(render(writing, 'reset'), Editor)?.props.markdown).toBe('Old summary')
-  expect(find(render(writing, 'streaming'), SummaryWaiting)).toBeDefined()
-  vi.advanceTimersByTime(64)
-  expect(find(render(writing, 'streaming'), Editor)?.props.streaming).toBe(true)
+it('replaces the old editor with one line until the replacement has visible text', () => {
+  hooks.reduced = true
+  const saved: NoteView = { ...initial, status: 'done', enhanced: 'Old summary' }
+  expect(find(render(saved), Editor)?.props.markdown).toBe('Old summary')
+  const waiting = render({ ...saved, status: 'waiting', reading: 'transcript' })
+  expect(find(waiting, Editor)).toBeUndefined()
+  expect(find(waiting, SummaryWaiting)).toBeDefined()
+  const writing: NoteView = { ...saved, status: 'writing', draft: '## ' }
+  expect(find(render(writing), SummaryWaiting)).toBeDefined()
+  const stream = render({ ...writing, draft: '## Replacement' })
+  expect(find(stream, Editor)?.props).toMatchObject({ markdown: '## Replacement', streaming: true, editable: false })
+  expect(find(stream, SummaryWaiting)).toBeUndefined()
+})
+
+it.each(['failed', 'stopped'] as const)('restores the exact edited text on %s before or after the swap', status => {
+  hooks.reduced = true
+  const saved: NoteView = { ...initial, status: 'done', edited: true, enhanced: '## Plan\r\n- Keep **this** edit.  \r\n' }
+  for (const draft of ['', '## ', '## Replacement']) {
+    render(saved)
+    render({ ...saved, status: 'waiting' })
+    render({ ...saved, status: 'writing', draft })
+    const tree = render({ ...saved, status, draft })
+    expect(find(tree, Editor)?.props).toMatchObject({ markdown: saved.enhanced, streaming: false, editable: true })
+    expect(find(tree, SummaryWaiting)).toBeUndefined()
+  }
 })

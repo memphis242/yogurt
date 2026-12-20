@@ -28,6 +28,19 @@ it('applies the saved alternate to the Dock on launch and does not redraw it wit
   expect(state.app.dock.setIcon).toHaveBeenCalledOnce()
 })
 
+it('draws the picked icon again when asked, for a Dock tile that has just come back', () => {
+  const update = hookAppIcon({ os: 'darwin', show: true, appIcon: () => 'sprout' })
+  update(true)
+  expect(state.app.dock.setIcon).toHaveBeenCalledTimes(2)
+  expect(lastIcon()).toBe('sprout.png')
+})
+
+it('leaves the bundle icon alone when asked to draw again with no icon picked', () => {
+  const update = hookAppIcon({ os: 'darwin', show: true, appIcon: () => 'dynamic' })
+  update(true)
+  expect(state.app.dock.setIcon).not.toHaveBeenCalled()
+})
+
 it('uses the packaged assets for the Dock icon', () => {
   const previous = Object.getOwnPropertyDescriptor(process, 'resourcesPath')
   Object.defineProperty(process, 'resourcesPath', { value: '/yogurt/Resources', configurable: true })

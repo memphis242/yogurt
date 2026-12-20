@@ -233,7 +233,7 @@ test('command ranking controls visible order, selection and Enter alongside matc
   const { app, page } = await launch()
   try {
     const id = await app.evaluate(() => (globalThis as unknown as { __fake__: { bigMeeting(n: number): string } }).__fake__.bigMeeting(0))
-    await page.evaluate(id => window.yogurt.meetings.rename(id, 'Dark light settings trash theme mode budget review'), id)
+    await page.evaluate(id => window.yogurt.meetings.rename(id, 'Dark light settings trash theme appearance budget review'), id)
     const folder = await page.evaluate(() => window.yogurt.folders.create('Dark planning'))
     await page.reload()
     await expect(page.getByTestId('home')).toBeVisible()
@@ -244,8 +244,9 @@ test('command ranking controls visible order, selection and Enter alongside matc
     for (const [query, expected] of [
       ['', `search-${id}`], ['dark', 'command-theme-dark'], ['light', 'command-theme-light'],
       ['set', 'command-settings'], ['trash', 'command-trash'], ['budget review', `search-${id}`],
-      // "mode" is a word in the meeting's title but only another name for the appearance commands, so the meeting leads
-      ['theme', 'command-theme-light'], ['mode', `search-${id}`],
+      // "appearance" is a word in the meeting's title but only another name for the appearance commands, so the meeting
+      // leads ("mode" no longer can: the Models settings page starts with it)
+      ['theme', 'command-theme-light'], ['appearance', `search-${id}`],
     ]) {
       await input.fill(query)
       await expect(results).toHaveAttribute('aria-busy', 'false')
@@ -287,7 +288,7 @@ test('Enter during a pending search follows command ranking', async () => {
   const { app, page } = await launch({ YOGURT_FAKE_SEARCH_SLOW: '1' })
   try {
     const id = await app.evaluate(() => (globalThis as unknown as { __fake__: { bigMeeting(n: number): string } }).__fake__.bigMeeting(0))
-    await page.evaluate(id => window.yogurt.meetings.rename(id, 'Dark mode planning'), id)
+    await page.evaluate(id => window.yogurt.meetings.rename(id, 'Dark appearance planning'), id)
     await page.evaluate(() => window.yogurt.settings.setTheme('light'))
     await page.keyboard.press('Meta+k')
     await expect(page.getByTestId('search-input')).toBeFocused()
@@ -298,11 +299,11 @@ test('Enter during a pending search follows command ranking', async () => {
     expect((await page.evaluate(() => window.yogurt.settings.get())).theme).toBe('dark')
     await expect(page.getByTestId('home')).toBeVisible()
     await page.keyboard.press('Meta+k')
-    // "mode" is in the meeting's title and only another name for the appearance commands: the meeting ranks first
-    await page.getByTestId('search-input').fill('mode')
+    // "appearance" is in the meeting's title and only another name for the appearance commands: the meeting ranks first
+    await page.getByTestId('search-input').fill('appearance')
     await page.keyboard.press('Enter')
     await expect(page.getByTestId('search')).toHaveCount(0)
-    await expect(page.getByTestId('note-title')).toHaveText('Dark mode planning')
+    await expect(page.getByTestId('note-title')).toHaveText('Dark appearance planning')
     expect(await page.evaluate(() => window.yogurt.nav.current())).toBe(`/note/${id}`)
     expect((await page.evaluate(() => window.yogurt.settings.get())).theme).toBe('dark')
   } finally { await app.close() }

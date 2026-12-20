@@ -169,6 +169,40 @@ it('preserves copy targets, the save guard, transcript copying and the copy shor
   expect(beforeUse).toHaveBeenCalledOnce()
 })
 
+it.each([
+  ['a Mac', 'darwin', { metaKey: true, ctrlKey: false }, 'ç'],
+  ['Windows', 'win32', { metaKey: false, ctrlKey: true }, 'c'],
+] as const)('copies the transcript from the keyboard on %s, whichever tab is showing, and says so', async (_, os, mods, typed) => {
+  Object.assign(window.yogurt, { os })
+  props = { ...props, shown: 'mine' }
+  draw(); await settle()
+  beforeUse.mockClear()
+  const key = vi.mocked(window.addEventListener).mock.calls.filter(([name]) => name === 'keydown').at(-1)![1] as (e: unknown) => void
+  const prevented = vi.fn()
+  const press = (e: object) => key({ key: typed, code: 'KeyC', shiftKey: false, altKey: true, ...mods, repeat: false, preventDefault: prevented, getModifierState: () => false, ...e })
+  press({}); await settle()
+  expect(copy).toHaveBeenCalledExactlyOnceWith('note', 'transcript', 'mine')
+  expect(prevented).toHaveBeenCalledOnce()
+  expect(beforeUse).not.toHaveBeenCalled()
+  expect(elements(tree).filter(el => el.props.role === 'status').map(el => el.props.children)).toEqual(['Copied'])
+  // a letter typed with AltGr, both modifiers at once, another key, or a held key is not the shortcut
+  press({ getModifierState: (name: string) => name === 'AltGraph' }); press({ shiftKey: true }); press({ key: 'v', code: 'KeyV' }); press({ repeat: true })
+  // off a Mac, Ctrl+Alt+C that types a letter of its own is that letter
+  if (os !== 'darwin') press({ key: 'ć' })
+  await settle()
+  expect(copy).toHaveBeenCalledOnce()
+  expect(prevented).toHaveBeenCalledOnce()
+})
+
+it('says there is nothing to copy when the shortcut finds no transcript', async () => {
+  copy.mockResolvedValue('nothing')
+  draw(); await settle()
+  const key = vi.mocked(window.addEventListener).mock.calls.filter(([name]) => name === 'keydown').at(-1)![1] as (e: unknown) => void
+  key({ key: 'ç', code: 'KeyC', shiftKey: false, altKey: true, metaKey: true, ctrlKey: false, repeat: false, preventDefault() {}, getModifierState: () => false }); await settle()
+  expect(elements(tree).filter(el => el.props.role === 'status').map(el => el.props.children)).toEqual(['Nothing to copy yet'])
+  expect(find('share-success')).toBeUndefined()
+})
+
 it.each(['enhanced', 'mine'] as const)('confirms a %s copy at Share, announces it once, then clears feedback', async shown => {
   props = { ...props, shown }
   await open()
@@ -256,16 +290,17 @@ it.each([false, true])('suppresses hover until the shared entry motion settles o
   expect(find('share-menu').props['data-suppress-hover']).toBeUndefined()
 })
 
-it.each(['darwin', 'win32', 'linux'])('shows only the existing copy shortcut on its actual target on %s', async os => {
+it.each(['darwin', 'win32', 'linux'])('shows each copy shortcut on its actual target on %s', async os => {
   Object.assign(window.yogurt, { os }); await open()
   const hinted = () => rows().filter(row => elements(row).some(el => el.type === 'kbd')).map(row => row.props['data-testid'])
-  expect(hinted()).toEqual(['share-copy-summary'])
-  const hint = () => elements(tree).find(el => el.type === 'kbd')!.props.children
+  expect(hinted()).toEqual(['share-copy-summary', 'share-copy-transcript'])
+  const hint = (id = 'share-copy-summary') => elements(find(id)).find(el => el.type === 'kbd')!.props.children
   expect(hint()).toBe(os === 'darwin' ? '⌘⇧C' : 'Ctrl+Shift+C')
+  expect(hint('share-copy-transcript')).toBe(os === 'darwin' ? '⌘⌥C' : 'Ctrl+Alt+C')
   props = { ...props, shown: 'mine' }; draw()
-  expect(hinted()).toEqual(['share-copy-notes'])
+  expect(hinted()).toEqual(['share-copy-notes', 'share-copy-transcript'])
   props = { ...props, shown: 'enhanced', status: 'failed', hasEnhanced: false }; draw()
-  expect(hinted()).toEqual(['share-copy-notes'])
+  expect(hinted()).toEqual(['share-copy-notes', 'share-copy-transcript'])
 })
 
 it('translates both new link actions in every locale', async () => {

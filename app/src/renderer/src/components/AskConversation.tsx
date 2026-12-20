@@ -12,7 +12,8 @@ import { ArrowDown, ArrowUp, Check, Ellipsis, Maximize2, Square, X, Copy, Rotate
 import { attachContext, mentionAt, type ContextTarget } from '../../../shared/askContext'
 import type { ConversationTurn, ConversationView, LibrarySource } from '../../../shared/types'
 import { moreItems, t } from '../../../shared/i18n'
-import { AgentActivity } from './AgentActivity'
+import { tx } from '../i18n'
+import { AgentActivity, AskActionCard } from './AgentActivity'
 import { useThinkingWord } from '../useThinkingWord'
 import { dayLabel } from '../dates'
 import { useAnswerReveal } from '../useAnswerReveal'
@@ -29,7 +30,7 @@ import { questionAnswerClipboard } from '../../../shared/exportNotes'
 import { copyAskSelection } from '../askClipboard'
 import { attachAskTracer } from '../askTracer'
 import { AskRecordingWait } from '../askAvailability'
-import { onMac } from '../keys'
+import { command, keys, onMac } from '../keys'
 import { Tooltip } from '@base-ui/react/tooltip'
 import { mentionPosition, textareaMentionRect } from '../mentionPlacement'
 
@@ -41,8 +42,8 @@ const starters = (chips: ContextTarget[], recording: boolean, pendingMeeting: bo
     : [t('What are my next steps this week?'), t('What did we decide last week?'), t('Catch me up on yesterday')]
 
 /** One composer and thread for both the page and the note panel. Draft writes never wait for the model. */
-export function AskConversation({ id, pendingDraftKey, initial, loadError = false, home = false, panel = false, recording = false, onSelect, onSource, onDeleted, onClose, onExpand }: {
-  id: string; pendingDraftKey?: string; initial?: ConversationView; loadError?: boolean; home?: boolean; panel?: boolean; recording?: boolean; onDeleted: () => void; onClose?: () => void; onExpand?: () => void; onSelect: (id: string) => void; onSource: (source: LibrarySource, match?: string) => void
+export function AskConversation({ id, openMeetingId, pendingDraftKey, initial, loadError = false, home = false, panel = false, recording = false, onSelect, onSource, onDeleted, onClose, onExpand }: {
+  id: string; openMeetingId?: string; pendingDraftKey?: string; initial?: ConversationView; loadError?: boolean; home?: boolean; panel?: boolean; recording?: boolean; onDeleted: () => void; onClose?: () => void; onExpand?: () => void; onSelect: (id: string) => void; onSource: (source: LibrarySource, match?: string) => void
 }) {
   const [chat, setChat] = useState(initial)
   const enhanced = chat?.askBeta === true
@@ -191,10 +192,17 @@ export function AskConversation({ id, pendingDraftKey, initial, loadError = fals
   }, [mention, text, targetResults, expanded, chat])
   const turns = chat?.turns ?? [], last = turns.at(-1)
   const active = turns.find(turn => turn.status === 'waiting' || turn.status === 'answering')
+  const queued = (turn: ConversationTurn) => turn.status === 'waiting' && turn !== active
+  const next = turns.find(queued)
+  const sendNext = () => {
+    if (!next || active?.status !== 'answering') return
+    input.current?.focus({ preventScroll: true })
+    window.yogurt.conversations.stop(id, next.id)
+  }
   const [announceId, setAnnounceId] = useState<number>()
   useEffect(() => { if (active) setAnnounceId(active.id) }, [active?.id])
   const announced = turns.find(turn => turn.id === announceId) ?? last
-  const answering = enhanced ? !!active : last?.status === 'waiting' || last?.status === 'answering'
+  const answering = !!active
   const latestAnswer = turns.filter(turn => turn.answer && turn.status !== 'waiting' && turn.status !== 'answering').at(-1)
   const busy = recordingWait || !chat || sending || changing || answering
   const unsent = (chat ? chat.firstChips === null : home || panel) && !turns.length
@@ -247,7 +255,7 @@ export function AskConversation({ id, pendingDraftKey, initial, loadError = fals
   // Sending from the box (Enter, the send button or a starter) keeps the person in it; the button turns into Stop and starters go. A disabled field would drop focus, so it is read-only while saving.
   const keepTyping = () => { const from = document.activeElement; if (from === document.body || from?.closest('.ask-box, .ask-starters')) input.current?.focus({ preventScroll: true }) }
   const submit = (q: string) => {
-    void window.yogurt.conversations.ask(id, q).then(made => {
+    void window.yogurt.conversations.ask(id, q, panel ? openMeetingId : undefined).then(made => {
       if (!made) throw new Error('Question was not saved')
       if (typeof made !== 'string') return
       setText(''); drafts.delete(id)
@@ -262,7 +270,7 @@ export function AskConversation({ id, pendingDraftKey, initial, loadError = fals
     }).catch(() => setError(true)).finally(() => setSending(false))
   }
   const send = (q: string) => {
-    if (recordingWait || !q.trim() || sending || changing || answering || loadError || readFailed || (!chat && (!panel || error))) return
+    if (recordingWait || !q.trim() || sending || changing || active?.status === 'waiting' || loadError || readFailed || (!chat && (!panel || error))) return
     keepTyping()
     follow.resume(); setSending(true); setError(false); setMention(undefined); setSelector(undefined)
     // Typing is available before the conversation loads; Enter must survive that handoff too.
@@ -283,6 +291,11 @@ export function AskConversation({ id, pendingDraftKey, initial, loadError = fals
   }
   const key = (e: KeyboardEvent<HTMLTextAreaElement | HTMLInputElement>) => {
     if (e.nativeEvent.isComposing) return
+    if (!selector && e.key === 'Enter' && command(e) && !e.altKey && !e.shiftKey && (next || e.repeat)) {
+      e.preventDefault(); e.stopPropagation()
+      if (!e.repeat) sendNext()
+      return
+    }
     if ((mention || selector) && ['ArrowDown', 'ArrowUp', 'Enter', 'Escape'].includes(e.key)) {
       e.preventDefault(); e.stopPropagation()
       if (e.key === 'Escape') { dismissedMention.current = true; setMention(undefined); setSelector(undefined) }
@@ -330,7 +343,7 @@ export function AskConversation({ id, pendingDraftKey, initial, loadError = fals
     {!targetResults && !error && <p role="status">{t('Loading…')}</p>}
     {targetResults && !targets.length && !offset && <p>{t('Nothing found for “{query}”.', { query: targetResults.query })}</p>}
   </>
-  return <div ref={root} data-testid={landing ? "chat-empty" : undefined} aria-busy={(enhanced ? active : last)?.status === 'answering'} className={`ask-conversation${landing ? ' ask-landing' : ''}`}>
+  return <div ref={root} data-testid={landing ? "chat-empty" : undefined} aria-busy={active?.status === 'answering'} className={`ask-conversation${landing ? ' ask-landing' : ''}`}>
     {landing ? <h1 className="ask-home-title">{t('Ask about your meetings')}</h1> : <header className="ask-conversation-head">
       <h2 id={panel ? 'meeting-chat-title' : undefined} title={[chat?.title || t('New chat'), ...(chat?.chips.map(chipTitle) ?? [])].join('\n')}>{chat?.title || t('New chat')}</h2>
       <div className="ask-header-actions">
@@ -343,9 +356,19 @@ export function AskConversation({ id, pendingDraftKey, initial, loadError = fals
       <ScrollFade><div className={`ask-thread${panel ? " chat-history" : ""}${unsent ? ' ask-thread-empty' : ''}`} ref={scroll}>
         <div ref={content} className="ask-thread-content">
         {/* An unresolved read does not imply that this conversation has messages. */}
-        {!landing && turns.map(turn => (turn.askBeta ?? enhanced)
-          ? <Turn key={turn.id} showCopy={turn === latestAnswer} turn={turn} chat={chat!} panel={panel} onSource={onSource} retryDisabled={!enhanced || busy || loadError || readFailed} onRetry={() => regenerate(turn.id)} />
-          : <ClassicTurn key={turn.id} showCopy={turn === last} turn={turn} chat={chat!} panel={panel} onSource={onSource} retryDisabled={recordingWait} onRetry={() => send(turn.question)} />)}
+        {!landing && turns.map(turn => {
+          const improved = turn.askBeta ?? enhanced
+          const showCopy = turn === (improved ? latestAnswer : last)
+          return <div key={turn.id} data-testid={`${prefix}-turn`} data-status={turn.status} data-show-copy={showCopy || undefined} className="ask-turn">
+            <p className="ask-question" data-testid={`${prefix}-question`}>{turn.question}</p>
+            {queued(turn) ? <button type="button" className="text-action ask-queued" onClick={sendNext} disabled={active?.status !== 'answering'}
+              aria-keyshortcuts={onMac() ? 'Meta+Enter' : 'Control+Enter'} aria-description={next?.question}>
+              {tx('Queued · {key} to send now', { key: <bdi dir="ltr">{keys('⌘↩')}</bdi> })}
+            </button> : improved
+              ? <Turn turn={turn} chat={chat!} panel={panel} onSource={onSource} retryDisabled={!enhanced || busy || loadError || readFailed} onRetry={() => regenerate(turn.id)} />
+              : <ClassicTurn turn={turn} chat={chat!} panel={panel} onSource={onSource} retryDisabled={busy} onRetry={() => send(turn.question)} />}
+          </div>
+        })}
         {panel && suggestions}
         </div>
       </div></ScrollFade>
@@ -409,10 +432,12 @@ export function AskConversation({ id, pendingDraftKey, initial, loadError = fals
       </form></LoadingContent>
     </div>
     {!panel && suggestions}
-    <p data-testid={`${prefix}-announce`} className="sr-only" aria-live="polite">{enhanced ? announced?.status === 'done' ? announced.answer : '' : last?.status === 'done' ? last.answer : ''}</p>
+    <p data-testid={`${prefix}-announce`} className="sr-only" aria-live="polite">{announced?.status === 'done' ? announced.answer : ''}</p>
   </div>
 }
-function Turn({ turn, chat, panel, showCopy, onSource, onRetry, retryDisabled }: { showCopy: boolean; turn: ConversationTurn; chat: ConversationView; panel: boolean; onSource: (s: LibrarySource, match?: string) => void; onRetry: () => void; retryDisabled: boolean }) {
+type TurnProps = { turn: ConversationTurn; chat: ConversationView; panel: boolean; onSource: (s: LibrarySource, match?: string) => void; onRetry: () => void; retryDisabled: boolean }
+
+function Turn({ turn, chat, panel, onSource, onRetry, retryDisabled }: TurnProps) {
   const live = turn.status === 'answering'
   const reveal = useAnswerReveal(turn.answer, live, turn.status === 'done', turn.sources)
   const answer = reveal.limit > 0 ? reveal.md : ''
@@ -421,13 +446,11 @@ function Turn({ turn, chat, panel, showCopy, onSource, onRetry, retryDisabled }:
   const prefix = panel ? 'chat' : 'chat-page'
   useEffect(() => { setCopied(false); setFailed(false) }, [turn.answer, turn.status])
   useEffect(() => { if (!copied) return; const timer = setTimeout(() => setCopied(false), 1800); return () => clearTimeout(timer) }, [copied])
-  return <div data-testid={`${prefix}-turn`} data-status={turn.status} data-show-copy={showCopy || undefined} className="ask-turn">
-    <p className="ask-question" data-testid={`${prefix}-question`}>{turn.question}</p>
-    {turn.status === 'waiting' && (chat.waitsForModel && turn.status === 'waiting'
-      ? <NotesModelWait downloading={percent => <p role="status" className="text-sm text-muted">{t("Your question is waiting for Yogurt's AI to download.")} <span className="whitespace-nowrap">{percent}</span></p>}><p role="status" className="text-sm text-muted">{t('Getting ready to answer. Yogurt is still setting up.')}</p></NotesModelWait>
-      : <p className="chat-progress" role="status">{chat.waitsForMeeting && turn.status === 'waiting' ? t('Yogurt will answer once the meeting ends.') : <><ThinkingDots /><StepText /></>}</p>)}
+  return <>
+    {turn.status === 'waiting' && <WaitingTurn chat={chat} />}
     <AgentActivity turn={turn} answerVisible={!!answer} onSource={onSource} />
     {answer && <div data-testid={`${prefix}-answer`} dir="auto" data-streaming={revealing || undefined} className={`note-prose chat-answer${revealing ? ' stream-caret' : ''}${reveal.animate ? ' answer-enter' : ''}`}><AnswerText md={answer} live={live} wordLimit={reveal.limit} animate={reveal.animate} sources={turn.sources} onSource={onSource} /></div>}
+    <AskActionCard id={chat.id} turn={turn} />
     {answer && !revealing && turn.status !== 'waiting' && <div className="chat-answer-actions">
       <Tooltip.Root>
         <Tooltip.Trigger type="button" className="ghost-btn workspace-icon" data-testid="chat-copy-answer" aria-label={copied ? t('Copied') : t('Copy')} onClick={() => {
@@ -446,8 +469,14 @@ function Turn({ turn, chat, panel, showCopy, onSource, onRetry, retryDisabled }:
       {turn.scope && <AnswerScope chips={turn.scope} />}<span role="status" className={failed ? 'text-danger' : 'sr-only'}>{failed ? t("Yogurt couldn't copy.") : copied ? t('Copied') : ''}</span>
     </div>}
     {turn.status === 'stopped' && <p className="text-xs text-muted">{answer ? t('Stopped') : t('Stopped before answering')}</p>}
-    {turn.status === 'failed' && <InlineError testId="chat-answer-error"><span>{t("Yogurt couldn't answer that.")}</span><button type="button" className="workspace-button" disabled={retryDisabled} onClick={onRetry}>{t('Try again')}</button></InlineError>}
-  </div>
+    {turn.fallback && turn.status === 'done' && <p data-testid="chat-answer-fallback" className="mt-2 text-[12px] text-muted">{turn.fallback}</p>}
+    {turn.status === 'failed' && <InlineError testId="chat-answer-error"><span>{t("Yogurt couldn't answer that.")}{turn.error && <> {turn.error}</>}</span><button type="button" className="workspace-button" disabled={retryDisabled} onClick={onRetry}>{t('Try again')}</button></InlineError>}
+  </>
+}
+
+function WaitingTurn({ chat, classic = false }: { chat: ConversationView; classic?: boolean }) {
+  if (chat.waitsForModel) return <NotesModelWait downloading={percent => <p role="status" className="text-sm text-muted">{t("Your question is waiting for Yogurt's AI to download.")} <span className="whitespace-nowrap">{percent}</span></p>}><p role="status" className="text-sm text-muted">{t('Getting ready to answer. Yogurt is still setting up.')}</p></NotesModelWait>
+  return <p className="chat-progress" role="status">{chat.waitsForMeeting ? t('Yogurt will answer once the meeting ends.') : <><ThinkingDots />{classic ? <ClassicStepText /> : <StepText />}</>}</p>
 }
 
 function StepText() {
@@ -455,23 +484,22 @@ function StepText() {
   return <span data-testid="chat-step" className="chat-step">{text}</span>
 }
 
-function ClassicTurn({ turn, chat, panel, showCopy, onSource, onRetry, retryDisabled }: { showCopy: boolean; turn: ConversationTurn; chat: ConversationView; panel: boolean; onSource: (s: LibrarySource, match?: string) => void; onRetry: () => void; retryDisabled: boolean }) {
+function ClassicTurn({ turn, chat, panel, onSource, onRetry, retryDisabled }: TurnProps) {
   const live = turn.status === 'answering', answer = useSmoothText(turn.answer, live)
   const [copied, setCopied] = useState(false), [failed, setFailed] = useState(false)
   const prefix = panel ? 'chat' : 'chat-page'
   useEffect(() => { if (!copied) return; const timer = setTimeout(() => setCopied(false), 1800); return () => clearTimeout(timer) }, [copied])
-  return <div data-testid={`${prefix}-turn`} data-status={turn.status} data-show-copy={showCopy || undefined} className="ask-turn">
-    <p className="ask-question" data-testid={`${prefix}-question`}>{turn.question}</p>
-    {(turn.status === 'waiting' || live && !answer) && (chat.waitsForModel && turn.status === 'waiting'
-      ? <NotesModelWait downloading={percent => <p role="status" className="text-sm text-muted">{t("Your question is waiting for Yogurt's AI to download.")} <span className="whitespace-nowrap">{percent}</span></p>}><p role="status" className="text-sm text-muted">{t('Getting ready to answer. Yogurt is still setting up.')}</p></NotesModelWait>
-      : <p className="chat-progress" role="status">{chat.waitsForMeeting && turn.status === 'waiting' ? t('Yogurt will answer once the meeting ends.') : <><ThinkingDots /><ClassicStepText step={turn.status === 'waiting' ? undefined : turn.step} /></>}</p>)}
+  return <>
+    {turn.status === 'waiting' ? <WaitingTurn chat={chat} classic />
+      : live && !answer && <p className="chat-progress" role="status"><ThinkingDots /><ClassicStepText step={turn.step} /></p>}
     {answer && <div data-testid={`${prefix}-answer`} dir="auto" data-streaming={live || undefined} className={`note-prose chat-answer${live ? ' stream-caret' : ''}`}><AnswerText md={answer} live={live} sources={turn.sources} onSource={onSource} /></div>}
     {answer && !live && <div className="chat-answer-actions"><button className="text-action chat-copy-action" data-testid="chat-copy-answer" aria-label={copied ? t('Copied') : t('Copy answer')} onClick={() => {
       void navigator.clipboard.writeText(turn.answer).then(() => { setCopied(true); setFailed(false) }).catch(() => setFailed(true))
     }}><Swap show={copied ? 'done' : 'copy'} options={{ copy: <Copy className="flex-none" size={13} />, done: <Check size={13} /> }} /><SwapText text={copied ? t('Copied') : t('Copy')} /></button>{turn.scope && <AnswerScope chips={turn.scope} />}<span role="status" className={failed ? 'text-danger' : 'sr-only'}>{failed ? t("Yogurt couldn't copy.") : copied ? t('Copied') : ''}</span></div>}
     {turn.status === 'stopped' && <p className="text-xs text-muted">{answer ? t('Stopped') : t('Stopped before answering')}</p>}
-    {turn.status === 'failed' && <InlineError testId="chat-answer-error"><span>{t("Yogurt couldn't answer that.")}</span><button type="button" className="workspace-button" disabled={retryDisabled} onClick={onRetry}>{t('Try again')}</button></InlineError>}
-  </div>
+    {turn.fallback && turn.status === 'done' && <p data-testid="chat-answer-fallback" className="mt-2 text-[12px] text-muted">{turn.fallback}</p>}
+    {turn.status === 'failed' && <InlineError testId="chat-answer-error"><span>{t("Yogurt couldn't answer that.")}{turn.error && <> {turn.error}</>}</span><button type="button" className="workspace-button" disabled={retryDisabled} onClick={onRetry}>{t('Try again')}</button></InlineError>}
+  </>
 }
 
 /** The step an answer is on; one that runs long says it is still on it every few seconds */

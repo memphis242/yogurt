@@ -22,10 +22,10 @@ it.each([{ active: true, top: 0, follows: false }, { active: true, top: 600, fol
   },
 )
 
-it('does not reset Transcript when a hidden summary is replaced', () => {
+it.each([true, false])('shows summary progress at the top without moving an open Transcript (summary visible %s)', active => {
   vi.mocked(useFollowLatest).mockReturnValue({ resume: vi.fn(), behind: false, latest: vi.fn() })
   const scroll = { current: { scrollTop: 600 } as HTMLElement }
-  NoteReadingPane({ active: false, summary: true, generating: true, writing: false, resetting: true, scroll, children: null })
+  NoteReadingPane({ active, summary: true, generating: true, writing: false, scroll, children: null })
   vi.mocked(useLayoutEffect).mock.calls.forEach(([run]) => run())
-  expect(scroll.current.scrollTop).toBe(600)
+  expect(scroll.current.scrollTop).toBe(active ? 0 : 600)
 })

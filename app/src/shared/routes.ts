@@ -1,5 +1,5 @@
 import { BETA_FEATURES } from './beta'
-const allSections = ['general', 'notifications', 'recording', 'dictionary', 'dictation', 'connections', 'import', 'storage', 'beta'] as const
+const allSections = ['general', 'notifications', 'recording', 'dictionary', 'dictation', 'models', 'connections', 'import', 'storage', 'beta'] as const
 export type SettingsSection = typeof allSections[number]
 /** Beta shows only while it has something to try (shared/beta.ts) */
 export const settingsSections: readonly SettingsSection[] = allSections.filter((id) => id !== 'beta' || BETA_FEATURES.length > 0)
@@ -9,7 +9,7 @@ export const settingsDetails = {
   'recording-options': ['recording'], language: ['recording'], 'summary-options': ['recording'],
   'dictation-options': ['dictation'],
   calendars: ['connections'], 'ai-apps': ['connections'], phone: ['connections'],
-  models: ['storage'], backup: ['storage'],
+  backup: ['storage'],
 } as const satisfies Record<string, readonly SettingsSection[]>
 export type SettingsDetail = keyof typeof settingsDetails
 export const settingsDetailRoute = (section: SettingsSection, detail: SettingsDetail) => `/settings/${section}/${detail}`

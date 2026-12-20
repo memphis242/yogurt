@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Gemma4ChatWrapper, HarmonyChatWrapper, type LlamaChatSessionOptions, type GgufMetadataGeneral } from 'node-llama-cpp'
 import { GemmaTools } from '../src/engine/gemmaTools'
+import { actionTools } from '../src/main/library/agentActions'
 import { askTools } from '../src/main/library/agentTools'
 import type { AgentRequest } from '../src/main/library/agent'
 import { createLlm } from '../src/engine/llm'
@@ -305,5 +306,21 @@ it.each([
     }
     await llm.agent({ history, maxTokens: 1024 }, () => {})
     expect(fake.agentOptions.at(-1)).toMatchObject({ abortOnNonText: true, budgets: { thoughtTokens: 0 } })
+  } finally { await llm.unload() }
+})
+
+it.each(['gemma4', 'gpt-oss'])('only declares and enables rename for the request that allows it on %s', async architecture => {
+  fake.architecture = architecture
+  const llm = createLlm()
+  await llm.load('fixture.gguf', 8192, 8192)
+  try {
+    const history: AgentRequest['history'] = [{ type: 'user', text: 'Question' }, { type: 'model', response: [] }]
+    for (const tools of [askTools, { ...askTools, ...actionTools }, askTools]) {
+      await llm.agent({ history, tools, maxTokens: 1024 }, () => {})
+      const wrapper = fake.agentWrappers.at(-1)!
+      const prompt = wrapper.generateContextState({ chatHistory: history }).contextText.toString()
+      expect(prompt.includes('rename_meeting')).toBe('rename_meeting' in tools)
+      expect(fake.agentOptions.at(-1).functions).toEqual(tools)
+    }
   } finally { await llm.unload() }
 })

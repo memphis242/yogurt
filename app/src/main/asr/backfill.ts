@@ -29,6 +29,8 @@ export async function feedRecording(p: {
   fromMs?: Partial<Record<Track, number>>
   tracks: Partial<Record<Track, AsyncIterable<Float32Array>>>
   push: (track: Track, ms: number, samples: Float32Array) => void
+  /** the audio before fromMs, which is not read again: for what only listens to it */
+  heard?: (track: Track, ms: number, samples: Float32Array) => void
   backlogMs: () => number
   maxBacklogMs?: number
   wait?: (ms: number) => Promise<void>
@@ -47,6 +49,7 @@ export async function feedRecording(p: {
     while (p.backlogMs() > max && !p.stopped?.()) await wait(250)
     if (p.stopped?.()) break
     const skip = Math.min(r.value.length, Math.max(0, Math.ceil(((p.fromMs?.[f.track] ?? 0) - f.ms) * 16)))
+    if (skip > 0) p.heard?.(f.track, f.ms, r.value.subarray(0, skip))
     if (skip < r.value.length) p.push(f.track, f.ms + skip / 16, r.value.subarray(skip))
     f.ms += r.value.length / 16
   }

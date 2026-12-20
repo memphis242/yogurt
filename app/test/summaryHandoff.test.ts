@@ -1,90 +1,85 @@
-import { useEffect, useState } from 'react'
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { useSummaryPresentation } from '../src/renderer/src/summaryPresentation'
-import { motion } from '../src/renderer/src/motion'
-import type { NoteView } from '../src/shared/types'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { expect, it, vi } from 'vitest'
+import { Enhanced } from '../src/renderer/src/screens/Note'
+import { summaryPresentation } from '../src/renderer/src/summaryPresentation'
+import { PageUndo } from '../src/renderer/src/pageUndo'
+import { setLanguage } from '../src/shared/i18n'
+import type { NoteView, SetupState } from '../src/shared/types'
 
-vi.mock('react', async original => ({ ...await original<typeof import('react')>(), useState: vi.fn(), useEffect: vi.fn() }))
-beforeEach(() => {
-  vi.stubGlobal('requestAnimationFrame', (fn: () => void) => setTimeout(fn, 16))
-  vi.stubGlobal('cancelAnimationFrame', clearTimeout)
-})
-afterEach(() => { vi.useRealTimers(); vi.clearAllMocks(); vi.unstubAllGlobals() })
-const note = (patch: Partial<NoteView> = {}): NoteView => ({ meetingId: 'meeting', status: 'waiting', enhanced: 'Previous summary', draft: '', mine: '', edited: false, peopleChanged: false, ...patch })
+vi.mock('../src/renderer/src/components/Editor', () => ({ Editor: ({ markdown }: { markdown: string }) => markdown }))
+vi.mock('../src/renderer/src/useSmoothText', () => ({ useSmoothText: (text: string) => text }))
 
-function harness() {
-  let state: unknown, dirty = false, dependencies: unknown[] | undefined, cleanup: (() => void) | void
-  return (notes: NoteView | undefined, reduced = false) => {
-    vi.mocked(useState).mockImplementation((initial?: unknown): [unknown, (next: unknown) => void] => {
-      state ??= typeof initial === 'function' ? initial() : initial
-      return [state, next => { state = typeof next === 'function' ? next(state) : next; dirty = true }]
-    })
-    let result: ReturnType<typeof useSummaryPresentation>
-    do { dirty = false; result = useSummaryPresentation(notes, reduced) } while (dirty)
-    const [effect, deps] = vi.mocked(useEffect).mock.lastCall!
-    if (!dependencies || deps!.some((dep, i) => dep !== dependencies![i])) {
-      cleanup?.(); dependencies = [...deps!]; cleanup = effect()
-    }
-    return result
-  }
+function render(patch: Partial<NoteView>, setup?: SetupState) {
+  const notes: NoteView = { meetingId: 'meeting', status: 'waiting', enhanced: 'Previous summary', draft: '', mine: '', edited: false, peopleChanged: false, ...patch }
+  return renderToStaticMarkup(createElement(Enhanced, {
+    notes, setup, presentation: summaryPresentation(notes),
+    pageUndo: { history: new PageUndo(), field: 'enhanced', reveal() {} },
+    onChange() {}, onBlur() {}, onRetry() {},
+  }))
 }
 
-it('fades on the first words once, without restarting for more chunks or animating completion', () => {
-  vi.useFakeTimers()
-  const render = harness()
-  expect(render(note())).toBe('rewriting')
-  expect(render(note({ status: 'writing', draft: '## ' }))).toBe('rewriting')
-  expect(render(note({ status: 'writing', draft: '## Release' }))).toBe('handoff')
-  vi.advanceTimersByTime(motion.micro / 2)
-  expect(render(note({ status: 'writing', draft: '## Release plan' }))).toBe('handoff')
-  vi.advanceTimersByTime(motion.micro / 2)
-  expect(render(note({ status: 'writing', draft: '## Release plan' }))).toBe('reset')
-  vi.advanceTimersByTime(16)
-  expect(render(note({ status: 'writing', draft: '## Release plan' }))).toBe('streaming')
-  expect(render(note({ status: 'done', enhanced: 'New summary' }))).toBe('saved')
-  expect(vi.getTimerCount()).toBe(0)
-})
-
-it.each(['failed', 'done', 'stopped'] as const)('restores the old result on %s before writing, during the fade, or after writing', status => {
-  vi.useFakeTimers()
-  for (const elapsed of [undefined, 0, motion.micro]) {
-    const render = harness()
-    render(note())
-    if (elapsed !== undefined) {
-      render(note({ status: 'writing', draft: 'New draft' }))
-      vi.advanceTimersByTime(elapsed)
-    }
-    expect(render(note({ status, draft: 'Abandoned partial' }))).toBe('saved')
-    vi.advanceTimersByTime(motion.micro)
-    expect(render(note({ status }))).toBe('saved')
-    expect(vi.getTimerCount()).toBe(0)
+it.each([null, 'Previous summary'])('has one polite status from the queue through the stream (previous %j)', enhanced => {
+  function announced(patch: Partial<NoteView>) {
+    const html = render({ enhanced, ...patch })
+    expect(html).not.toContain('Previous summary')
+    expect(html.match(/aria-live="polite"|role="status"/g)).toHaveLength(1)
+    return html.match(/aria-live="polite" aria-atomic="true">([^<]*)</)?.[1]
+  }
+  expect(announced({})).toBe('Preparing…')
+  expect(announced({ step: 'queued' })).toBe('Waiting for another task to finish')
+  expect(announced({ held: 'dictation' })).toBe('Waiting for dictation to finish')
+  expect(announced({ step: 'loading' })).toBe('Loading the model…')
+  expect(announced({ reading: 'notes' })).toBe('Reading your notes')
+  expect(announced({ reading: 'transcript' })).toBe('Reading the transcript')
+  const parts = [{ startMs: 0, endMs: 60000 }, { startMs: 61000, endMs: 120000 }]
+  for (const current of [1, 2]) {
+    expect(announced({ status: 'writing', reading: { current, parts } })).toBe(`Reading the transcript Part ${current} of 2`)
+  }
+  for (const draft of ['## ', '## Release', '## Release plan']) {
+    expect(announced({ status: 'writing', draft })).toBe('Summarizing')
   }
 })
 
-it('skips fading first summaries and reopened streams, but still resets hidden scroll for reduced motion', () => {
-  vi.useFakeTimers()
-  const first = harness()
-  expect(first(note({ enhanced: null }))).toBe('waiting')
-  expect(first(note({ enhanced: null, status: 'writing', draft: 'First words' }))).toBe('streaming')
-  expect(harness()(note({ status: 'writing', draft: 'Already writing' }))).toBe('streaming')
-  const reduced = harness()
-  reduced(note(), true)
-  expect(reduced(note({ status: 'writing', draft: 'New draft' }), true)).toBe('reset')
-  vi.advanceTimersByTime(16)
-  expect(reduced(note({ status: 'writing', draft: 'New draft' }), true)).toBe('streaming')
-  expect(vi.getTimerCount()).toBe(0)
+it('keeps the same localized announcement when only a completed topic changes', () => {
+  setLanguage('fr')
+  try {
+    for (const name of [undefined, 'Calendrier']) {
+      const parts = [{ startMs: 0, endMs: 60000, name }, { startMs: 61000, endMs: 120000 }]
+      const html = render({ status: 'writing', reading: { current: 2, parts } })
+      expect(html.match(/aria-live="polite"|role="status"/g)).toHaveLength(1)
+      expect(html).toContain('Lecture de la transcription Partie 2 sur 2')
+    }
+  } finally { setLanguage('en') }
 })
 
-it('cancels the fade on navigation or a live reduced-motion change', () => {
-  vi.useFakeTimers()
-  const render = harness()
-  render(note()); render(note({ status: 'writing', draft: 'New draft' }))
-  expect(render(note({ meetingId: 'other', status: 'done' }))).toBe('saved')
-  expect(vi.getTimerCount()).toBe(0)
-  render(note()); render(note({ status: 'writing', draft: 'New draft' }))
-  render(note({ status: 'writing', draft: 'New draft' }), true)
-  expect(render(note({ status: 'writing', draft: 'New draft' }), true)).toBe('reset')
-  vi.advanceTimersByTime(16)
-  expect(render(note({ status: 'writing', draft: 'New draft' }), false)).toBe('streaming')
-  expect(vi.getTimerCount()).toBe(0)
+it.each([null, 'Previous summary'])('swaps at the first visible content (previous %j)', enhanced => {
+  const writing = (draft: string) => render({ enhanced, status: 'writing', draft })
+  expect(writing('## ')).toContain('note-enhanced-waiting')
+  const stream = writing('## 🚀')
+  expect(stream).toContain('🚀')
+  expect(stream).not.toMatch(/note-enhanced-waiting|<ol|Previous summary/)
+})
+
+it('keeps a private revision off the page until the revised summary is saved', () => {
+  const waiting = render({ status: 'writing' })
+  expect(waiting).toContain('note-enhanced-waiting')
+  expect(waiting).not.toContain('Previous summary')
+  const done = render({ status: 'done', enhanced: 'Revised summary' })
+  expect(done).toContain('Revised summary')
+  expect(done).not.toContain('note-enhanced-waiting')
+})
+
+it('shows download progress or retry controls in place of the loading line and the old editor', () => {
+  const ready = { phase: 'ready', fraction: 1 } as const
+  const error = render({ step: 'loading' }, { ...ready, notesError: 'Offline' })
+  expect(error).toContain('Offline')
+  expect(error).toContain('Retry download')
+  const download = render({ step: 'loading' }, { ...ready, notesDownloading: true, notesFraction: .4 })
+  expect(download).toContain('role="status">Waiting for Yogurt AI to download</span>')
+  expect(download).toContain('40%')
+  for (const html of [error, download]) {
+    expect(html).not.toMatch(/Previous summary|note-enhanced-waiting/)
+    expect(html.match(/aria-live="polite"|role="status"/g)).toHaveLength(1)
+  }
 })

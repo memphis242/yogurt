@@ -1,26 +1,26 @@
 import { ActionTooltip } from './ActionTooltip'
-import { AudioLines, Circle, Loader } from './Icons'
-import { InlineError } from './InlineError'
+import { Circle, Loader } from './Icons'
 import { t } from '../../../shared/i18n'
 import { transcriptionLabel, type TranscriptionState } from '../../../shared/transcription'
 import { SwapText } from './Swap'
 import { useSwapGuard } from '../useSwapGuard'
 
 /**
- * Without onStop it only says so: the transcript being finished after Stop has nothing to stop (notes step 'transcribing').
- * waiting: the work is held for now, and why. It says Waiting, still, with the reason on hover; Stop stays what it was.
+ * Stop stops what the label says is going on: a saved recording being transcribed, a meeting being finished off after
+ * its recording (its last words, the names, the voices: all of it), or the summary. Without onStop it only says so.
+ * A held job shows the reason beside a still dot. Stop remains available.
  */
-export function TranscriptionControl({state,onStop,summarizing=false,waiting,arriving=false,leaving=false}:{state?:TranscriptionState;onStop?:()=>void;summarizing?:boolean;waiting?:string;arriving?:boolean;leaving?:boolean}) {
-  const guard = useSwapGuard(summarizing ? 'summarizing' : 'transcribing')
+export function TranscriptionControl({state,onStop,summary,waiting,arriving=false,leaving=false}:{state?:TranscriptionState;onStop?:()=>void;summary?:string;waiting?:string;arriving?:boolean;leaving?:boolean}) {
+  const guard = useSwapGuard(summary ? 'summarizing' : 'transcribing')
   if(!onStop)return <span role="status" data-testid="transcription-status" className="ghost-btn note-resume-action pointer-events-none">
     <Loader className="flex-none" size={12} />
     <SwapText text={t('Transcribing…')}/>
   </span>
-  const title=summarizing?t('Stop summarizing'):state==='preparing'?t('Cancel'):t('Stop transcription')
-  return <ActionTooltip visibleText=".swap-text" label={waiting}><button {...guard} className="ghost-btn note-resume-action meeting-status" data-processing="true" aria-busy="true" aria-description={waiting} data-arriving={arriving || undefined} data-leaving={leaving || undefined} inert={leaving || undefined} aria-hidden={leaving || undefined} data-testid={summarizing?'summary-stop':'transcription-stop'} aria-label={title} onClick={onStop}>
+  const title=summary?t('Stop summarizing'):state==='preparing'?t('Cancel'):t('Stop transcription')
+  return <ActionTooltip visibleText=".swap-text" label={waiting}><button {...guard} className="ghost-btn note-resume-action meeting-status" data-processing="true" aria-busy="true" aria-description={waiting} data-arriving={arriving || undefined} data-leaving={leaving || undefined} inert={leaving || undefined} aria-hidden={leaving || undefined} data-testid={summary?'summary-stop':'transcription-stop'} aria-label={title} onClick={onStop}>
     {state !== 'preparing' && <span className="meeting-progress" aria-hidden="true">
       {waiting ? <span className="meeting-waiting-dot"><Circle size={6} fill="currentColor" /></span> : <Loader size={12} />}
-      <span className="swap-text">{waiting ? t('Waiting') : summarizing ? t('Summarizing') : t('Transcribing')}</span>
+      <span className="swap-text">{waiting ?? summary ?? t('Transcribing')}</span>
     </span>}
     <span className="meeting-stop" aria-hidden="true">
       <span className="summary-stop-square" />
@@ -56,17 +56,13 @@ export function TranscriptionNotice({ notice, centered, hasLines }: { notice: Tr
   if (notice.kind === 'manual-call' || notice.kind === 'after-call' || notice.kind === 'waiting') return <p role="status" className={centered ? undefined : 'transcription-notice text-xs text-muted'}>{notice.kind === 'manual-call' ? t('You can transcribe this call when you are ready.') : notice.kind === 'after-call' ? t('Yogurt will transcribe this call after you stop recording.') : transcriptionLabel(notice.state)}</p>
 
   const upload = notice.kind === 'upload'
-  const message = upload ? t("Yogurt couldn't read this audio file.") : notice.state === 'manual' ? t('You can transcribe this call when you are ready.') : transcriptionLabel(notice.state)
+  const message = upload ? t("Yogurt couldn't read this audio file.") : transcriptionLabel(notice.state)
   const label = upload ? t('Upload a file') : notice.state === 'error' ? t('Try again') : notice.state === 'stopped' && hasLines ? t('Continue transcription') : t('Transcribe')
-  const button = <button type="button" data-testid={upload ? undefined : 'transcription-continue'} disabled={!upload && notice.disabled} onClick={notice.run}
-    className={centered || upload ? `workspace-button${!upload && notice.state === 'manual' ? ' primary' : ''}` : 'summary-generate flex items-center gap-2.5 rounded-xl px-3 py-2 text-start text-sm whitespace-nowrap text-ink hover:bg-[var(--line)] focus-visible:bg-[var(--line)] disabled:opacity-50'}>
-    {!centered && !upload && <AudioLines size={15} className="text-muted" aria-hidden="true" />}{label}
-  </button>
-
-  if (upload && !centered) return <InlineError testId="upload-preparation-failed"><span>{message}</span>{button}</InlineError>
   return <div data-testid={upload ? 'upload-preparation-failed' : 'transcription-notice'} data-state={upload ? 'failed' : undefined} role={upload ? 'alert' : undefined}
-    className={centered ? 'transcript-empty-notice' : 'summary-stopped transcription-notice'}>
-    {message && <p role={upload ? undefined : 'status'}>{message}</p>}
-    {button}
+    className="inline-error transcription-notice">
+    <span role={upload ? undefined : 'status'}>{message}</span>
+    <button type="button" className="workspace-button" data-testid={upload ? undefined : 'transcription-continue'} disabled={!upload && notice.disabled} onClick={notice.run}>
+      {label}
+    </button>
   </div>
 }

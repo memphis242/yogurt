@@ -15,6 +15,50 @@ import { useLoadingState } from '../useLoadingState'
 import { nearestEvents, shiftCalendarDay } from '../../../shared/calendarPicker'
 import { matchesEvent } from '../../../shared/calendarIdentity'
 
+/** Keep the ellipsis in the text so the comma follows the last glyph. */
+export function fitEventName(title: string, fits: (text: string) => boolean) {
+  if (fits(title)) return title
+  const ends: number[] = []
+  for (const { index, segment } of new Intl.Segmenter().segment(title)) {
+    if (segment.trim()) ends.push(index + segment.length)
+  }
+  const shorten = (count: number) => title.slice(0, ends[count - 1]) + '…'
+  let low = 0, high = ends.length
+  while (low + 1 < high) {
+    const mid = Math.floor((low + high) / 2)
+    if (fits(shorten(mid))) low = mid
+    else high = mid
+  }
+  return low >= 3 ? shorten(low) : ''
+}
+
+function useEventName(title: string | undefined) {
+  const slot = useRef<HTMLSpanElement>(null)
+  const [fitted, setFitted] = useState<string | null>(null)
+  useLayoutEffect(() => {
+    const el = slot.current, name = el?.querySelector('.note-date-chip-name')
+    if (!el || !name || !title) return
+    const context = document.createElement('canvas').getContext('2d')!
+    const style = getComputedStyle(name)
+    context.letterSpacing = style.letterSpacing
+    context.font = getComputedStyle(el).font
+    const separator = context.measureText(', ').width
+    context.font = style.font
+    const measure = (text: string) => context.measureText(text).width + separator
+    // Shortening the text must not shrink the space we observe for it.
+    el.style.setProperty('--event-width', `${Math.ceil(measure(title))}px`)
+    const fit = () => {
+      const available = el.getBoundingClientRect().width
+      setFitted(available ? fitEventName(title, text => measure(text) <= available) : '')
+    }
+    fit()
+    const observer = new ResizeObserver(fit)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [title])
+  return { slot, name: fitted ?? title }
+}
+
 export function NoteDate({ m }: { m: Meeting }) {
   const [open, setOpen] = useState<false | 'pointer' | 'keyboard'>(false)
   const presence = usePopoverPresence(open)
@@ -31,16 +75,19 @@ export function NoteDate({ m }: { m: Meeting }) {
     : t('Created {date}', { date: date.toLocaleString(language(), { ...dateOptions, hour: 'numeric', minute: '2-digit' }) })
   const canLink = window.yogurt.capabilities.calendar
   const label = eventTitle ? `${eventTitle}, ${when}` : canLink ? `${t('Link a calendar event')} · ${when}` : when
-  const repeat = !!eventTitle && eventTitle === m.title
-  useNoteGlyphAlignment(chip, `${eventTitle}|${when}|${color}|${repeat}`)
+  const alternate = eventTitle !== m.title ? eventTitle?.replace(/[ \t\r\n\f]+/g, ' ').trim() : undefined
+  const { slot, name } = useEventName(alternate)
+  useNoteGlyphAlignment(chip, `${eventTitle}|${when}|${color}|${!!alternate}`)
   const close = useCallback(() => { setOpen(false); chip.current?.focus({ preventScroll: true }) }, [])
   return <div className="relative note-date-anchor">
     <button ref={chip} title={eventTitle ?? label} data-testid="note-date" data-empty={!eventTitle || undefined} aria-label={label} aria-haspopup="dialog" aria-expanded={!!open} onClick={e => setOpen(o => o ? false : e.detail > 0 ? 'pointer' : 'keyboard')}
       className="note-chip note-date-chip flex items-center gap-1.5 rounded-md border border-line px-2.5 text-[13px] text-muted">
       <span className="note-date-chip-icon" aria-hidden="true">{eventTitle ? color && <span className="note-date-chip-dot" style={{ backgroundColor: color }} /> : canLink ? <CalendarDays size={14} aria-hidden="true" /> : <Clock size={14} aria-hidden="true" />}</span>
-      <span className="note-date-chip-label">
-        {eventTitle && <span className="note-date-chip-name" dir="auto" hidden={repeat}>{eventTitle}</span>}
-        <span className="note-date-chip-time">{eventTitle && !repeat ? ', ' : ''}{when}</span>
+      <span className="note-date-chip-label" data-when={alternate ? when : undefined}>
+        {alternate && <span ref={slot} className="note-date-chip-event">
+          <span><span className="note-date-chip-name" dir="auto">{name}</span>{name && ', '}</span>
+        </span>}
+        <span className="note-date-chip-time">{when}</span>
       </span>
     </button>
     {presence.value && <DateCard key={m.id} m={m} details={details} event={event} eventTitle={eventTitle} color={color} refreshLinked={refresh} chip={chip} motionProps={presence.props} onClose={close} />}

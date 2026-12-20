@@ -14,8 +14,7 @@ import type { AgentMeeting, AgentStep } from '../../shared/askAgent'
 const string = { type: 'string', minLength: 1, maxLength: 400 } as const
 const optionalString = { oneOf: [string, { type: 'null' }] } as const
 const ids = { type: 'array', items: { type: 'string', minLength: 1, maxLength: 80 }, minItems: 1, maxItems: 40 } as const
-// Reads never need approval. Future write definitions must carry needsApproval: true outside the model's arguments.
-// The dispatcher must pause for approval of the exact proposed change, then apply only that change and offer Undo.
+// Reads never need approval. Keep writes and their approval policy in agentActions.
 export const askTools = {
   find_meetings: { description: 'Find meetings by title words, date range, person or folder name or id. Dates are YYYY-MM-DD, from inclusive and to exclusive. Use null for unused filters.', params: { type: 'object', properties: { title: optionalString, from: optionalString, to: optionalString, person: optionalString, folder: optionalString }, required: [] } },
   search_words: { description: 'Search words in titles, summaries and transcripts. Null meeting_ids inherits the question or previous meeting context. Explicit IDs can select other meetings within the selected folder or meeting context.', params: { type: 'object', properties: { words: string, meeting_ids: { oneOf: [ids, { type: 'null' }] } }, required: ['words'] } },

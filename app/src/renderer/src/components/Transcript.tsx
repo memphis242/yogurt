@@ -441,7 +441,8 @@ export function Transcript({ id, notice, processing=false, replacing=false, reco
     if (open) { setShowAll(true); stick.current = false; ours.current?.stop(); ours.current = null }
   }, [])
   const empty = loaded && !failed && timeline.length === 0 && (!processing || !!notice)
-  const noticeContent = notice && <TranscriptionNotice notice={notice} centered={empty} hasLines={timeline.length > 0} />
+  const centered = empty && notice?.kind !== 'transcribe' && notice?.kind !== 'upload'
+  const noticeContent = notice && <TranscriptionNotice notice={notice} centered={centered} hasLines={timeline.length > 0} />
   const Surface = inline ? 'section' : 'aside'
   const latest = <>
     {active && recording && behind && !finding && <button data-testid="transcript-latest" onClick={toLatest} className="workspace-button absolute bottom-3 start-1/2 -translate-x-1/2 rtl:translate-x-1/2"><ArrowDown size={12} aria-hidden="true" />{t('Latest')}</button>}
@@ -460,12 +461,12 @@ export function Transcript({ id, notice, processing=false, replacing=false, reco
       <TranscriptFind key={id} lines={lines} list={list} active={active} pageScroll={!!scroll} playbackInset={playbackInset} beforeScroll={() => visibility.current?.programmatic()} onFinding={find} toolbar={toolbar} onClose={!inline ? onClose : undefined} />
       <div className="transcript-scroll-wrap relative flex min-h-0 flex-1 flex-col">
         <ScrollFade enabled={!scroll && active && loaded}><ol id="transcript-lines" data-loaded={loaded} data-loading-phase={loadingPhase} data-testid="transcript" data-replacing={replacing&&processing} ref={scroll ? undefined : el => { list.current = el }} onScroll={scroll ? undefined : onScroll} onWheel={theirs} onTouchStart={theirs} onPointerDown={theirs} onKeyDownCapture={theirs} onKeyDown={onKeyDown} onCopy={copyAsShown} className="loading-content transcript-loading-content flex flex-1 flex-col gap-2 overflow-y-auto px-4 pb-4 pt-2 text-sm leading-[1.55]">
-          {!empty && noticeContent && <li className="transcription-notice-slot">{noticeContent}</li>}
+          {!centered && noticeContent && <li className="transcription-notice-slot" data-testid={empty ? 'transcript-empty' : undefined}>{noticeContent}</li>}
           {processing&&!notice&&!replacing&&timeline.length===0&&<li className="transcription-placeholder" aria-hidden="true"><p className="turn-head"><span className="loading-bar" style={{width:42}}/></p><p className="bubble bubble-them"><span className="loading-bar" style={{width:180}}/></p></li>}
           {failed && (timeline.length || processing || playable || notice ? <li><InlineError testId="transcript-read-error" retry={() => retry.current()} /></li>
             : <li className="flex flex-1"><ReadError testId="transcript-read-error" retry={() => retry.current()} /></li>)}
           {!failed && loadingPhase !== 'ready' && timeline.length===0 && <li className="loading-placeholder"><Loading layout="transcript" /></li>}
-          {empty && <li data-testid="transcript-empty" className="note-empty empty-state">
+          {centered && <li data-testid="transcript-empty" className="note-empty empty-state">
             <div className="empty-state-content">
               <div className="empty-tile">{recording || notice ? <AudioLines size={28} aria-hidden="true" /> : <FileText size={28} aria-hidden="true" />}</div>
               {noticeContent ?? (recording ? t('Nothing heard yet.') : t('This meeting has no transcript.'))}

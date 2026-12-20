@@ -2,11 +2,11 @@ import { ActionTooltip } from './ActionTooltip'
 import { DirectionProvider } from '@base-ui/react/direction-provider'
 import { Menu } from '@base-ui/react/menu'
 import { retryToast, toasts } from './TrashToast'
-import { Copy, Check, CircleAlert, FileDown, Link, Lock } from './Icons'
+import { Copy, Check, CircleAlert, FileDown, Link, ShareTray } from './Icons'
 import { ShareDialog } from './ShareDialog'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { dirOf, language, t } from '../../../shared/i18n'
-import { command, keys, onMac } from '../keys'
+import { command, keys, onMac, pressed } from '../keys'
 import { flushOpenNotes } from '../noteAutosave'
 import { shareTarget } from '../../../shared/exportNotes'
 import type { NoteStatus } from '../../../shared/types'
@@ -125,10 +125,13 @@ export function ShareMenu({ id, shown, status, summaryLabel, hasEnhanced, hasNot
 
   useEffect(() => {
     const key = (e: globalThis.KeyboardEvent) => {
-      if (!e.repeat && command(e) && e.shiftKey && !e.altKey && !(onMac() && e.ctrlKey) && e.key.toLowerCase() === 'c') {
-        e.preventDefault()
-        void copy('notes')
-      }
+      // Shift copies the notes, Option (Alt) the transcript. AltGr also reports Ctrl and Alt on Windows, and there it types a letter.
+      if (e.repeat || !command(e) || (onMac() && e.ctrlKey) || e.shiftKey === e.altKey || e.getModifierState?.('AltGraph')) return
+      // With Option held a Mac's C key types another letter, so that press is matched by its key. Elsewhere a press that
+      // types another letter (Ctrl+Alt is AltGr on Windows) is that letter, not the shortcut.
+      if (e.altKey && onMac() ? pressed(e) !== 'KeyC' : e.key.toLowerCase() !== 'c') return
+      e.preventDefault()
+      void copy(e.altKey ? 'transcript' : 'notes')
     }
     window.addEventListener('keydown', key)
     return () => window.removeEventListener('keydown', key)
@@ -154,7 +157,7 @@ export function ShareMenu({ id, shown, status, summaryLabel, hasEnhanced, hasNot
         if (next) destination.current = false
       }}>
       <ActionTooltip visibleText=":scope > span"><Menu.Trigger aria-label={t('Share')} ref={button} data-testid="share-button" data-state={copied ? 'copied' : 'idle'} aria-haspopup="menu" aria-expanded={open} className="ghost-btn">
-        <Lock size={14} aria-hidden="true" /><span>{t('Share')}</span>
+        <ShareTray size={14} aria-hidden="true" /><span>{t('Share')}</span>
       </Menu.Trigger></ActionTooltip>
       <Menu.Portal>
         <Menu.Positioner side="bottom" align="end" sideOffset={8} collisionPadding={12} positionMethod="fixed" className="z-[80] no-drag">
@@ -179,7 +182,7 @@ export function ShareMenu({ id, shown, status, summaryLabel, hasEnhanced, hasNot
             <Copy size={15} aria-hidden="true" /><span>{t('Copy my notes')}</span>{side === 'mine' && <kbd>{keys('⌘⇧C')}</kbd>}
           </Menu.Item>
           <Menu.Item data-testid="share-copy-transcript" label={t('Copy transcript')} disabled={!hasTranscript} onClick={() => void copy('transcript')}>
-            <Copy size={15} aria-hidden="true" /><span>{t('Copy transcript')}</span>
+            <Copy size={15} aria-hidden="true" /><span>{t('Copy transcript')}</span><kbd>{keys('⌘⌥C')}</kbd>
           </Menu.Item>
           <Menu.Separator className="workspace-menu-divider" />
           <Menu.Item data-testid="share-export" className="share-export" label={t('Download a copy…')} disabled={summaryWriting} aria-description={summaryReason} title={summaryReason} onClick={() => void save()}>

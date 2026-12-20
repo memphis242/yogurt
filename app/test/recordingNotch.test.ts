@@ -34,18 +34,27 @@ it.each(['live', 'manual', 'deferred'])('opens the whole panel, with an independ
   }
 })
 
-it('keeps elapsed time outside the compact ears and accessible only while expanded', () => {
+it('shows the meter, and no elapsed time, open or closed', () => {
   const model = recording()
   for (const open of [false, true, false]) {
     hover.open = open
     const html = render(model)
     expect(html).toContain('class="notch-indicator" aria-hidden="true"')
     expect(html).toContain('data-testid="notch-level"')
-    expect(html).toContain(`<time class="notch-time" role="timer" dir="ltr" aria-hidden="${!open}" aria-label="Recorded time">1:37</time>`)
-    expect(html.slice(html.indexOf('class="notch-ears"'), html.indexOf('<time'))).not.toContain('1:37')
-    expect(html).toContain('class="notch-reduced-header" aria-hidden="true"')
-    expect(html.match(/role="timer"/g)).toHaveLength(1)
+    expect(html).not.toContain('1:37')
+    expect(html).not.toContain('role="timer"')
   }
+})
+
+it('keeps the meter live while muted and widens both ears for the mute button', () => {
+  const model = recording()
+  const unmuted = render(model)
+  model.micState = 'off'
+  const html = render(model)
+  expect(html).toContain('data-testid="notch-level"')
+  expect(html).toContain('data-muted="true"')
+  const width = (h: string) => Number(h.match(/--compact-width:(\d+)px/)![1])
+  expect(width(html)).toBe(width(unmuted) + 64)
 })
 
 it('carries mute on the microphone without repeating it in the row, tooltip or announcement', () => {
@@ -70,7 +79,6 @@ it('keeps the paused, warning and stopping messages below the expanded clock', (
   model.micState = 'on'; model.stop(97_000)
   const html = render(model)
   expect(html).toMatch(/class="notch-status"[^>]*>Stopping…<\/p>/)
-  expect(html).toContain('class="notch-time" role="timer" dir="ltr" aria-hidden="false"')
   expect(html).not.toContain('class="notch-stopping"')
 })
 

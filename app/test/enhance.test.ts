@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { existsSync } from 'node:fs'
 import { cleanTitle, enhance as enhanceWithPass, FOLLOW_UP_HEAD, withoutNextSteps, enhancePrompt, guessLanguage, languageName, noYouIn, peopleRule, peopleRuleFor, summaryPrompt, titlePrompt, transcriptHead, type Llm, markMine, splitForContext, tidyNotes, transcriptText } from '../src/main/notes/enhance'
 import type { Segment } from '../src/main/store'
+import type { SummaryReading } from '../src/shared/types'
 import { REWRITE_NOTE_MAX } from '../src/shared/rewriteNote'
 
 // The next-steps pass (its own tests below) answers NONE here, so the tests about the notes see one call as before
@@ -567,29 +568,37 @@ describe('enhance', () => {
   })
   it('summarises each piece of a long meeting, then writes from the summaries, covering start and end', async () => {
     const prompts: string[] = []
-    const parts: Array<[number, number]> = []
+    const progress: (SummaryReading | undefined)[] = []
     const md = await enhance({ meeting, mine: '- my point', segments: segs, language: 'en' }, {
       contextSize: 8192, count: async (xs) => xs.map(words),
       chat: async (prompt, onToken, o) => {
         prompts.push(prompt)
-        if (o?.summary) { const topics = prompt.match(/topic\d+/g) ?? []; return `- ${topics.join(' ')}` }
+        if (o?.summary) { const topics = prompt.match(/topic\d+/g) ?? []; return `### **Launch plan**\n- ${topics.join(' ')}\n### Staffing` }
+        expect(progress.at(-1)).toBeUndefined()
         onToken('## Done\n- **You:** x'); return '## Done\n- **You:** x'
       },
-    }, () => {}, (part, of) => parts.push([part, of]))
-    expect(parts).toEqual([[1, 2], [2, 2]])
+    }, () => {}, reading => progress.push(reading))
+    const cut = prompts[0].match(/topic\d+/g)!.length * 1000
+    const first = { startMs: 0, endMs: cut }, second = { startMs: cut, endMs: 400_000 }
+    expect(progress).toEqual([
+      { current: 1, parts: [first, second] },
+      { current: 2, parts: [{ ...first, name: 'Launch plan' }, second] },
+      undefined,
+    ])
     expect(prompts.length).toBeGreaterThan(2)
     const last = prompts.at(-1)!
     expect(last).toContain('topic0')
     expect(last).toContain('topic399')
+    expect(last).toContain('### **Launch plan**')
     expect(last).toContain('- my point')
     // their notes steer the summary; nothing of theirs is pasted in after it
     expect(md).toBe('## Done\n- **You:** x')
   })
   it.each([undefined, 'Write a shorter summary in Spanish'])('a long meeting reuses part summaries and applies the rewrite note only to the final summary (%s)', async note => {
     const lines = transcriptText(segs).split('\n')
-    const earlier = [{ lines: lines.slice(0, 150), summary: '- early topic0' }]
+    const earlier = [{ lines: lines.slice(0, 150), summary: '### Pricing\n- early topic0' }]
     const summarised: string[] = []
-    const parts: Array<[number, number]> = []
+    const progress: (SummaryReading | undefined)[] = []
     let last = ''
     await enhance({ meeting, mine: '', segments: segs, language: 'en', note }, {
       contextSize: 8192, count: async (xs) => xs.map(words),
@@ -597,14 +606,69 @@ describe('enhance', () => {
         if (o?.summary) { summarised.push(prompt); return `- ${(prompt.match(/topic\d+/g) ?? []).join(' ')}` }
         last = prompt; onToken('## Done\n- **You:** x'); return '## Done\n- **You:** x'
       },
-    }, () => {}, (part, of) => parts.push([part, of]), earlier)
+    }, () => {}, reading => progress.push(reading), earlier)
     // nothing from the reused part is summarised again
     expect(summarised.join('\n')).not.toMatch(/\btopic(0|149)\b/)
     expect(summarised.join('\n')).toContain('topic150')
-    expect(parts[0][0]).toBe(2)
+    expect(progress[0]).toEqual({ current: 2, parts: [
+      { startMs: 0, endMs: 150_000, name: 'Pricing' }, { startMs: 150_000, endMs: 400_000 },
+    ] })
     expect(last).toContain('- early topic0')
     expect(last).toContain('topic399')
     if (note) { expect(last).toContain(note); expect(summarised.join('\n')).not.toContain(note) }
+  })
+  it('tracks repeated sentences within a single speaker turn across gaps in the recording', async () => {
+    const sentence = 'detail '.repeat(2100) + 'end.'
+    const segments = [seg('me', 1000, sentence), seg('me', 90_000, '  ' + sentence), seg('me', 330_000, sentence)]
+    const progress: (SummaryReading | undefined)[] = []
+    const answers = ['**Release dates**\n- Tuesday', 'Here are the notes:\n- Keep the plan.', '### Budget']
+    await enhance({ meeting, mine: '', segments, language: 'en' }, {
+      contextSize: 8192, count: async xs => xs.map(s => Math.ceil(s.length / 3)),
+      chat: async (prompt, _, o) => {
+        if (!o?.summary) return '## Plan\n- **You:** launch'
+        expect(prompt).toContain(`<transcript>\nYou: ${sentence}\n</transcript>`)
+        return answers.shift()!
+      },
+    }, () => {}, reading => progress.push(reading))
+    expect(progress[2]).toEqual({ current: 3, parts: [
+      { startMs: 1000, endMs: 2000, name: 'Release dates' },
+      { startMs: 90_000, endMs: 91_000 }, { startMs: 330_000, endMs: 331_000 },
+    ] })
+  })
+  it('keeps only short topics from matching earlier notes, preserving merged turns and overlaps', async () => {
+    const segments = [
+      { ...seg('me', 2000, 'Hi.'), endMs: 9000 }, seg('me', 5000, 'Again.'),
+      ...segs.slice(10, 18),
+    ]
+    const lines = transcriptText(segments).split('\n')
+    const earlier = [
+      '## 予算：', '- A bullet', '### ' + 'Long '.repeat(12), '### [Link](url)', '### ---',
+      'Staffing:', 'Support hours\n- Monday', 'We discussed a few dates.',
+    ].map((summary, i) => ({ lines: [lines[i]], summary }))
+    earlier.push({ lines: ['Old name: different words'], summary: '### Stale' })
+    const progress: (SummaryReading | undefined)[] = []
+    await enhance({ meeting, mine: '', segments, language: 'en' }, {
+      contextSize: 8192, count: async xs => xs.map(words), chat: async () => '## Plan\n- **You:** launch',
+    }, () => {}, reading => progress.push(reading), earlier)
+    expect(progress[0]?.current).toBe(9)
+    expect(progress[0]?.parts.map(p => p.name)).toEqual(['予算', undefined, undefined, undefined, undefined, 'Staffing', 'Support hours', undefined, undefined])
+    expect(progress[0]?.parts[0]).toEqual({ startMs: 2000, endMs: 9000, name: '予算' })
+    expect(progress[0]?.parts.at(-1)).toEqual({ startMs: 17_000, endMs: 18_000 })
+  })
+  it('does not restart transcript progress when the model needs to condense the part notes again', async () => {
+    const progress: (SummaryReading | undefined)[] = []
+    let condensed = false
+    await enhance({ meeting, mine: '', segments: segs, language: 'en' }, {
+      contextSize: 8192, count: async xs => xs.map(words),
+      chat: async (prompt, _, o) => {
+        if (!o?.summary) return '## Plan\n- **You:** launch'
+        if (/topic\d/.test(prompt)) return '### Schedule\n- ' + 'detail '.repeat(4000)
+        condensed = true
+        return '### Schedule\n- Tuesday'
+      },
+    }, () => {}, reading => progress.push(reading))
+    expect(condensed).toBe(true)
+    expect(progress.map(p => p?.current)).toEqual([1, 2, undefined])
   })
   it('a part whose lines changed since (new speaker letters) is summarised again', async () => {
     const earlier = [{ lines: ['Speaker Z: not what was said'], summary: '- stale' }]

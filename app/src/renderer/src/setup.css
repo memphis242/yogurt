@@ -682,6 +682,8 @@ button.settings-row:focus-visible { --arrow-offset:2px;background-color:var(--ro
 .settings-model-size { font-variant-numeric:tabular-nums; }
 .settings-model-name { overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
 .settings-model-row .settings-action { white-space:nowrap; }
+/* a server's address and model are longer than a name */
+.settings-name-field.notes-ai-field { width:280px; }
 
 .meeting-reminder-setting { flex-wrap:wrap; }
 .meeting-reminder-setting .settings-row-copy { flex:1 1 220px; }
@@ -767,6 +769,12 @@ button.settings-row:focus-visible { --arrow-offset:2px;background-color:var(--ro
 .settings-status.settings-fn-info { flex:1 1 100%;min-width:0;flex-wrap:nowrap;align-items:flex-start;gap:8px;margin-top:0;padding:10px 12px;border-radius:8px;background:var(--card); }
 .settings-fn-info>svg { margin-top:2px; }
 .settings-fn-info>div { display:grid;gap:4px;min-width:0; }
+/* the words in plain ink, the icon carries the tone */
+.settings-status.notes-ai-banner { color:var(--ink); }
+.notes-ai-banner>svg { color:var(--muted); }
+.notes-ai-banner[role=alert]>svg { color:var(--danger); }
+.notes-ai-backup { margin-top:16px; }
+.settings-screen .settings-actions.notes-ai-banner-actions { margin-top:6px; }
 .settings-screen .settings-select-wrap { max-width:min(240px,100%); }
 .settings-screen .settings-select { min-width:140px; }
 .settings-screen .settings-actions { margin-top:12px; }

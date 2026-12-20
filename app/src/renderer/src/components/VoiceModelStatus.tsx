@@ -4,7 +4,7 @@ import { t } from '../../../shared/i18n'
 import { notesPercent } from '../notesSetup'
 import { CircleAlert, Clock } from './Icons'
 import { SettingsStatus } from './SettingsKit'
-import { modelSize } from './ModelsSettings'
+import { modelSize } from '../notesSetup'
 
 export function VoiceModelStatus() {
   const [state, setState] = useState<VoiceModelState>()

@@ -86,8 +86,8 @@ export function spellingLine(w: MeetingWords): string {
   return words.length ? `- Spelling: the transcript was typed by speech to text, which mishears names. These are spelled right: ${words.join(', ')}. Wherever the transcript has a word that sounds like one of them, write it as spelled here.` : ''
 }
 
-/** edits between two words, a swap of neighbours counting as one; anything over 2 is 3, found early */
-function distance(a: string, b: string): number {
+/** Edits between words, counting a swap of neighbours as one. Stop early above the requested limit. */
+export function editDistance(a: string, b: string, limit = Infinity): number {
   let prev2: number[] = [], prev = Array.from({ length: b.length + 1 }, (_, j) => j)
   for (let i = 1; i <= a.length; i++) {
     const row = [i]
@@ -95,11 +95,11 @@ function distance(a: string, b: string): number {
       row[j] = Math.min(prev[j] + 1, row[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1))
       if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) row[j] = Math.min(row[j], prev2[j - 2] + 1)
     }
-    if (Math.min(...row) > 2) return 3
+    if (Math.min(...row) > limit) return limit + 1
     prev2 = prev
     prev = row
   }
-  return Math.min(prev[b.length], 3)
+  return Math.min(prev[b.length], limit + 1)
 }
 
 /**
@@ -180,7 +180,7 @@ function nearness(heard: string, sound: () => string, t: Term): number | null {
   if (heard === t.key) return 0
   if (t.acronym) return null
   if (heard.length >= MIN_RESPELL && t.key.length - heard.length <= 2 && t.key.startsWith(heard) && !isWord(heard)) return t.key.length - heard.length
-  const d = Math.abs(heard.length - t.key.length) <= 2 ? distance(heard, t.key) : 9
+  const d = Math.abs(heard.length - t.key.length) <= 2 ? editDistance(heard, t.key, 2) : 9
   if (d === 1 && t.key.length >= MIN_RESPELL) return 1
   if (d <= 2 && sound() === t.sound && (d === 1 || (d === 2 && t.key.length >= 6))) return d
   // a short name heard as a longer one it starts like ("Ronald" for Ron); only for a capitalised word no dictionary has

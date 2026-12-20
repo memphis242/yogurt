@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest'
+import { NotesAiError } from '../src/main/notesAi/error'
 import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -170,6 +171,20 @@ describe('conversations across meetings', () => {
     have = true
     expect(t.chats.view(id)!.waitsForModel).toBe(false)
     await done
+  })
+
+  it('an answer written by the local backup says so quietly', async () => {
+    const t = await rig({ llm: { chat: async (_p, onToken) => { onToken('Fine.'); return 'Fine.' }, fallback: () => 'Written on this Mac because Claude couldn’t be reached.' } })
+    const a = t.chats.ask(null, 'Q?')
+    await a.done
+    expect(t.chats.view(a.id)!.turns[0]).toMatchObject({ status: 'done', fallback: 'Written on this Mac because Claude couldn’t be reached.' })
+  })
+
+  it('another AI that fails says why in plain words', async () => {
+    const t = await rig({ llm: { chat: async () => { throw new NotesAiError('Codex isn’t on this computer anymore.') } } })
+    const a = t.chats.ask(null, 'Q?')
+    await a.done
+    expect(t.chats.view(a.id)!.turns[0]).toMatchObject({ status: 'failed', error: 'Codex isn’t on this computer anymore.' })
   })
 
   it('an answer that fails says so, and asking again replaces it', async () => {

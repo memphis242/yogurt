@@ -76,7 +76,7 @@ export function DictationPill({ view, illustration = false }: { view: DictationV
     // leave their place in a pause.
     const words = line.getBoundingClientRect().width, dots = live?.paused ? 0 : 25
     const available = illustration ? stage.current!.clientWidth : window.innerWidth
-    const width = Math.min(360, available - 8, Math.ceil(53 + words + dots))
+    const width = Math.min(360, available - 20, Math.ceil(53 + words + dots))
     pill.style.width = `${width}px`
     // Past that, the oldest words slide out under the fade and the newest stay in view.
     const over = Math.max(0, words - (width - 53 - dots))

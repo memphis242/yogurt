@@ -64,7 +64,7 @@ it('puts a failed file and its working retry in one empty row', () => {
   expect(list).toHaveLength(1)
   expect(list[0].props['data-testid']).toBe('transcript-empty')
   const html = renderToStaticMarkup(list[0])
-  expect(html).toContain('empty-tile')
+  expect(html).not.toContain('empty-tile')
   expect(html).toContain('couldn&#x27;t transcribe this file.')
   expect(html).toContain('>Try again</button>')
   expect(html).not.toContain('Nothing heard yet.')
@@ -90,7 +90,7 @@ it.each([
   ['stopped', true, 'Transcription stopped.', 'Continue transcription'],
   ['error', true, 'couldn&#x27;t transcribe this file.', 'Try again'],
   ['manual', false, 'You can transcribe this call when you are ready.', 'Transcribe'],
-] as const)('a %s transcription says why above its one action', (state, hasLines, message, action) => {
+] as const)('a %s transcription says why alongside its one action', (state, hasLines, message, action) => {
   const html = renderToStaticMarkup(TranscriptionNotice({ notice: transcriptionNotice(state, () => {}, false)!, centered: !hasLines, hasLines }))
   expect(html).toContain(message)
   expect(html.match(/<button[^>]*>(?:<svg.*?<\/svg>)?([^<]*)<\/button>/)?.[1]).toBe(action)
@@ -124,7 +124,8 @@ it('keeps the upload recovery action and alert in both presentations', () => {
     const html = renderToStaticMarkup(first)
     expect(html).toContain('role="alert"')
     expect(html).toContain('>Upload a file</button>')
-    expect(html.includes('empty-tile')).toBe(!hasLines)
+    expect(first.props['data-testid']).toBe(hasLines ? undefined : 'transcript-empty')
+    expect(html).not.toContain('empty-tile')
   }
 })
 it('pairs transcription progress with Stop and keeps Cancel during upload preparation',()=>{
@@ -152,28 +153,28 @@ it('pairs transcription progress with Stop and keeps Cancel during upload prepar
   expect(onStop).toHaveBeenCalledOnce()
  }
 })
-it('says Waiting, still, with the reason on hover while the work is held, and keeps Stop as it was',()=>{
+it('shows the reason for a hold in the toolbar and keeps Stop available',()=>{
  const reason='Waiting for dictation to finish'
  for(const summarizing of [true,false]) {
   const onStop=vi.fn()
-  const tip=TranscriptionControl({state:summarizing?undefined:'transcribing',summarizing,onStop,waiting:reason})
+  const tip=TranscriptionControl({state:summarizing?undefined:'transcribing',summary:summarizing?reason:undefined,onStop,waiting:reason})
   expect(tip.props.label).toBe(reason)
   const control=tip.props.children
   expect(control.props['aria-label']).toBe(summarizing?'Stop summarizing':'Stop transcription')
   expect(control.props['aria-description']).toBe(reason)
   expect(control.props['data-testid']).toBe(summarizing?'summary-stop':'transcription-stop')
   const html=renderToStaticMarkup(control)
-  expect(html).toContain('>Waiting<')
+  expect(html).toContain('>'+reason+'<')
   expect(html).toContain('>Stop<')
   expect(html).not.toMatch(/>(Summarizing|Transcribing)</)
   expect(html).not.toContain('data-icon="Loader"')
   control.props.onClick()
   expect(onStop).toHaveBeenCalledOnce()
-  const running=TranscriptionControl({state:summarizing?undefined:'transcribing',summarizing,onStop})
+  const running=TranscriptionControl({state:summarizing?undefined:'transcribing',summary:summarizing?'Reading the transcript':undefined,onStop})
   expect(running.props.label).toBeUndefined()
   expect(running.props.children.props['aria-description']).toBeUndefined()
   const busy=renderToStaticMarkup(running.props.children)
-  expect(busy).toContain(summarizing?'>Summarizing<':'>Transcribing<')
+  expect(busy).toContain(summarizing?'>Reading the transcript<':'>Transcribing<')
   expect(busy).toContain('data-icon="Loader"')
   expect(busy).not.toContain('>Waiting<')
  }
@@ -186,7 +187,7 @@ it('steps minutes and hours without changing the chosen date, including midnight
  expect(new Date(stepUploadClock(uploadClock('2:45 PM',at,'en')!,1))).toEqual(new Date(2026,10,17,14,46))
 })
 
-it('keeps manual transcription quiet during the call and offers a primary action after Stop', () => {
+it('keeps manual transcription quiet during the call and offers Transcribe after Stop', () => {
  const run=vi.fn()
  const during=TranscriptionNotice({notice:{kind:'manual-call'},centered:true,hasLines:false})
  expect(elements(during).some(e=>e.type==='button')).toBe(false)
@@ -195,7 +196,7 @@ it('keeps manual transcription quiet during the call and offers a primary action
  const after=TranscriptionNotice({notice,centered:true,hasLines:false})
  const button=elements(after).find(e=>e.type==='button')!
  expect(button.props.children).toContain('Transcribe')
- expect(button.props.className).toBe('workspace-button primary')
+ expect(button.props.className).toBe('workspace-button')
  button.props.onClick();expect(run).toHaveBeenCalledOnce()
  const disabled=TranscriptionNotice({notice:transcriptionNotice('manual',run,true)!,centered:true,hasLines:false})
  expect(elements(disabled).find(e=>e.type==='button')!.props.disabled).toBe(true)

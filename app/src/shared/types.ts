@@ -60,6 +60,21 @@ export type YogurtApi = {
   models: {
     list(): Promise<ModelInventory>
     remove(id: string): Promise<RemoveModelResult>
+    /** a model listed as not on this computer: downloaded on its own; false if it is not one Yogurt would use here */
+    download(id: string): Promise<boolean>
+  }
+  /** Settings → Models → AI model: this computer's model, or another AI the person picked */
+  notesAi: {
+    /** what is chosen, and what this computer offers (looked for each time) */
+    state(): Promise<import('./notesAi').NotesAiState>
+    /** a server's models, for the picker; the key typed, else the one saved for that address */
+    models(url: string, key?: string): Promise<string[]>
+    /** asks the AI a short question first; only if it answers is it saved, and this computer's notes models removed */
+    use(choice: import('./notesAi').NotesAi & { key?: string }): Promise<import('./notesAi').NotesAiResult>
+    /** deletes the local notes models kept as a backup, between jobs: the space freed */
+    deleteLocal(): Promise<number>
+    /** opens a terminal running Claude Code or Codex to sign in; the command to run by hand when it can't */
+    signIn(kind: 'claude' | 'codex'): Promise<string | undefined>
   }
   setup: {
     state(): Promise<SetupState>
@@ -366,11 +381,14 @@ export type YogurtApi = {
     targets(query: string): Promise<ContextTarget[]>
     get(id: string): Promise<ConversationView | null>
     /** id null starts a new conversation; resolves to its id once the question is saved (null for an invalid request), or the active recording wait. The answer streams in through onChange */
-    ask(id: string | null, question: string): Promise<string | null | { waitsForMeeting: true } | { waitsForTranscript: true }>
+    ask(id: string | null, question: string, openMeetingId?: string): Promise<string | null | { waitsForMeeting: true } | { waitsForTranscript: true }>
     /** a conversation about one meeting opened: its meeting is read into the model ahead of a question */
     warm(id: string): void
+    decideAction(id: string, turnId: number, approve: boolean): Promise<boolean>
+    undoAction(id: string, turnId: number): Promise<boolean>
     regenerate(id: string, turnId: number): Promise<string | { waitsForMeeting: true } | { waitsForTranscript: true } | null>
-    stop(id: string): void
+    /** With a queued turn, stop only if that question is still next. */
+    stop(id: string, nextTurnId?: number): void
     rename(id: string, title: string): Promise<void>
     delete(id: string): Promise<void>
     onChange(cb: (v: ConversationView) => void): () => void
@@ -578,20 +596,26 @@ export type AutoExportState = { on: boolean; folder: string | null; failed: bool
 export type NoteStatus = 'idle' | 'waiting' | 'writing' | 'done' | 'failed' | 'empty' | 'stopped'
 export type NoteSide = 'mine' | 'enhanced'
 export type NoteSaveResult = { revision: number; status: 'saved' | 'failed'; retained?: boolean; reason?: 'too-long' }
+/** Parts in transcript order. Only parts before the current one (starting at 1) can have a topic. */
+export type SummaryReading = { current: number; parts: { startMs: number; endMs: number; name?: string }[] }
 export type NoteView = {
   meetingId: string; mine: string; enhanced: string | null; edited: boolean; status: NoteStatus; draft: string
-  /** a long meeting is read in parts before the notes are written: which one */
-  part?: { part: number; of: number }
+  /** Input being processed by the loaded model, with ranges once a split is known. */
+  reading?: 'transcript' | 'notes' | SummaryReading
   /**
-   * What a waiting note waits for. loading: Windows and Linux, the notes model loads (it can take a while there).
-   * transcribing: after Stop, until the summary is queued: the transcript is finished and the speakers told apart.
+   * After Stop, 'transcribing' covers the last words and identifying the speakers. A queued summary
+   * can be behind another job, a recording or a transcription backlog. Only its own job reports loading.
    */
-  step?: 'loading' | 'transcribing'
+  step?: 'transcribing' | 'queued' | 'recording' | 'backlog' | 'loading'
   /**
    * A waiting note's work is held for now: the person is dictating, and the summary or the speakers wait for that. Set
    * only once the dictation has lasted a moment, and gone when the work goes on.
    */
   held?: 'dictation'
+  /** failed: why, in plain words, when another AI writes the notes (Settings → Models) */
+  error?: string
+  /** written by the local model kept as a backup because the chosen AI couldn't be reached: the line that says so */
+  fallback?: string
   /** Show the notice for a changed attendee list until this membership is dismissed. */
   peopleChanged: boolean
   /** the notes were just written again (for new people): what they replaced, so an open editor with no edits since takes them */
@@ -666,7 +690,11 @@ export type LibrarySource = {
 /** One question across meetings and its answer as it is written; sources: what [1], [2]… in the answer point to */
 /** what an answer is doing before its first words: the model loading, searching meetings, or reading what it found */
 export type AskStep = { kind: 'loading' | 'searching' | 'reading' | 'thinking'; title?: string; meetings?: number }
-export type ConversationTurn = { id: number; question: string; answer: string; scope?: ContextTarget[]; status: ChatTurn['status']; sources: LibrarySource[]; step?: AskStep; askBeta?: boolean; startedAt?: number; steps?: import('./askAgent').AgentStep[] }
+export type ConversationTurn = { id: number; canUndo?: boolean; question: string; answer: string; scope?: ContextTarget[]; status: ChatTurn['status']; sources: LibrarySource[]; step?: AskStep; askBeta?: boolean; startedAt?: number; steps?: import('./askAgent').AgentStep[]
+  /** failed: why, in plain words, when another AI writes the answers (Settings → Models) */
+  error?: string
+  /** written by the local model kept as a backup because the chosen AI couldn't be reached: the line that says so */
+  fallback?: string }
 export type ConversationView = {
   askBeta?: boolean
   waitsForTranscript?: boolean

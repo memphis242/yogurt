@@ -31,10 +31,19 @@ describe('Mac text', () => {
     'Everything stays on your Mac.',
     'Its notes, transcript and recording are removed from this Mac for good.',
     'Kept on this Mac, even after the meeting is deleted.',
+    'Local model on this Mac',
     'Match my Mac',
     'No calendars found on this Mac.',
+    'Not on this Mac',
+    'On this Mac',
+    'Runs on this Mac. Nothing leaves it.',
     'Saved on this Mac',
+    'Switching downloads {name} ({size}) to this Mac.',
     'This conversation is removed from this Mac for good. Your meetings stay as they are.',
+    'Uses the Claude Code app on this Mac with your Claude account. Yogurt never sees your sign-in.',
+    'Uses the Codex app on this Mac with your ChatGPT account. Yogurt never sees your sign-in.',
+    'Uses {name} on this Mac. Nothing leaves it.',
+    'Written on this Mac because {name} couldn’t be reached.',
     'Yogurt needs a Mac with at least 8 GB of memory.',
     'this Mac',
     '{count} meetings, with their notes, transcripts and recordings, are removed from this Mac for good.',
@@ -48,7 +57,7 @@ describe('Mac text', () => {
   })
   it('has a Windows and Linux sentence beside each one shown there', () => {
     for (const k of [
-      'Everything stays on your computer.', 'Saved on this computer',
+      'Everything stays on your computer.', 'Saved on this computer', 'Local model on this PC', 'On this PC', 'Not on this PC', 'Switching downloads {name} ({size}) to this PC.',
       'Yogurt stores your meetings, notes and audio on this computer.', 'Apps on this computer can read your meetings, notes, transcripts and recordings. If an app uses an online AI, what it reads goes to that AI.',
       'Match Windows', 'Match my system', 'Open at login',
       'Show Yogurt in the notification area', 'Show Yogurt in the tray', 'Show in File Explorer', 'Show in Files',

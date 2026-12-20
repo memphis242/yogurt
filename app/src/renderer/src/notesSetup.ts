@@ -6,6 +6,12 @@ export const notesPercent = (fraction: number) => new Intl.NumberFormat(language
 
 export const notesUpgradeActive = (setup: SetupState) => !setup.notesDownloading && !setup.notesError && !!(setup.notesUpgradePending || setup.notesUpgradeDownloading || setup.notesUpgradeError)
 
+export function modelSize(bytes: number) {
+  const unit = bytes >= 1e9 ? 'gigabyte' : bytes >= 1e6 ? 'megabyte' : bytes >= 1e3 ? 'kilobyte' : 'byte'
+  const divisor = bytes >= 1e9 ? 1e9 : bytes >= 1e6 ? 1e6 : bytes >= 1e3 ? 1e3 : 1
+  return new Intl.NumberFormat(language(), { style: 'unit', unit, unitDisplay: 'short', maximumFractionDigits: 1 }).format(bytes / divisor)
+}
+
 export const notesUpgradeSize = (bytes: number) => new Intl.NumberFormat(language(), { maximumFractionDigits: 1 }).format(bytes / 1e9)
 
 export const notesDownloadVisible = (setup?: SetupState) => !!setup && !!(setup.notesDownloading || setup.notesError || notesUpgradeActive(setup))

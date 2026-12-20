@@ -155,7 +155,7 @@ export function Ask({ id, recording, anchor, onSource }: { id: string; recording
           {error && <InlineError testId="chat-open-error"><span>{t("Couldn't load this conversation.")}</span>
             <button className="workspace-button" onClick={() => setAttempt(n => n + 1)}>{t('Try again')}</button>
           </InlineError>}
-          <AskConversation key={`${id}/${conversationVersion}`} id={conversationId ?? ''} pendingDraftKey={`meeting/${id}`} loadError={error} panel recording={recording} onSelect={next => { setConversationId(next); setConversationVersion(version => version + 1) }} onClose={() => close()}
+          <AskConversation key={`${id}/${conversationVersion}`} id={conversationId ?? ''} pendingDraftKey={`meeting/${id}`} loadError={error} panel openMeetingId={id} recording={recording} onSelect={next => { setConversationId(next); setConversationVersion(version => version + 1) }} onClose={() => close()}
             onExpand={conversationId ? () => { rememberScrollPositions(); close(false); window.yogurt.nav.go(`/chat/${conversationId}`) } : undefined}
             onDeleted={() => { close(false); setConversationId(undefined); window.yogurt.nav.go('/chat') }}
             onSource={(source, match) => { close(false); onSource(source, match) }} />

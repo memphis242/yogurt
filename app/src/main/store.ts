@@ -53,6 +53,8 @@ export type Meeting = {
   /** This recording is transcribed from its saved audio rather than live. */
   transcriptionDeferred?: boolean
   summaryManual?: boolean
+  /** Stop holds an automatic summary until the person continues the transcript. */
+  summaryOnContinue?: boolean
   transcriptionState?: TranscriptionState | null
   transcriptionAgain?: boolean
   /** A confirmed language re-read, retained until its replacement succeeds or is cancelled. */
@@ -72,6 +74,7 @@ export type Notes = { mine: string; enhanced: string | null; edited: boolean }
 
 const toMeeting = (r: Row): Meeting => ({
   ...(r.summary_manual ? { summaryManual: true } : {}),
+  ...(r.summary_on_continue ? { summaryOnContinue: true } : {}),
   ...(r.transcription_state ? { transcriptionState: r.transcription_state as TranscriptionState } : {}),
   ...(r.transcription_again ? { transcriptionAgain: true } : {}),
   ...(isSpoken(r.transcription_spoken) ? { transcriptionSpoken: r.transcription_spoken } : {}),
@@ -342,6 +345,8 @@ export class Store {
         added_at INTEGER NOT NULL, PRIMARY KEY (folder_id, meeting_id));
       CREATE INDEX IF NOT EXISTS folder_meetings_meeting ON folder_meetings(meeting_id);
     `)
+    // Removing and re-adding a meeting makes a new link that an old Ask card must never remove.
+    if (!(this.db.prepare('PRAGMA table_info(folder_meetings)').all() as Row[]).some(r => r.name === 'ask_move')) this.db.exec('ALTER TABLE folder_meetings ADD COLUMN ask_move TEXT')
     const folderCols = (this.db.prepare('PRAGMA table_info(folders)').all() as Row[]).map((r) => r.name)
     if (!folderCols.includes('icon')) this.db.exec("ALTER TABLE folders ADD COLUMN icon TEXT NOT NULL DEFAULT 'folder'")
     if (!folderCols.includes('color')) this.db.exec("ALTER TABLE folders ADD COLUMN color TEXT NOT NULL DEFAULT 'default'")
@@ -377,6 +382,7 @@ export class Store {
     this.db.exec('CREATE TABLE IF NOT EXISTS recording_speakers (meeting_id TEXT NOT NULL REFERENCES meetings(id) ON DELETE CASCADE, samples TEXT NOT NULL)')
     this.db.exec('CREATE TABLE IF NOT EXISTS transcription_drafts (meeting_id TEXT NOT NULL REFERENCES meetings(id) ON DELETE CASCADE, payload TEXT NOT NULL)')
     if (!meetingCols.includes('summary_manual')) this.db.exec('ALTER TABLE meetings ADD COLUMN summary_manual INTEGER NOT NULL DEFAULT 0')
+    if (!meetingCols.includes('summary_on_continue')) this.db.exec('ALTER TABLE meetings ADD COLUMN summary_on_continue INTEGER NOT NULL DEFAULT 0')
     if (!meetingCols.includes('transcription_deferred')) this.db.exec('ALTER TABLE meetings ADD COLUMN transcription_deferred INTEGER NOT NULL DEFAULT 0')
     if (!meetingCols.includes('transcription_pending')) this.db.exec('ALTER TABLE meetings ADD COLUMN transcription_pending INTEGER NOT NULL DEFAULT 0')
     if (!meetingCols.includes('duration_ms')) this.db.exec('ALTER TABLE meetings ADD COLUMN duration_ms INTEGER')
@@ -503,7 +509,7 @@ export class Store {
   }
   close() { this.db.close() }
 
-  private writeAtomically<T>(write: () => T): T {
+  writeAtomically<T>(write: () => T): T {
     this.db.exec('SAVEPOINT meeting_write')
     try {
       const result = write()
@@ -521,8 +527,8 @@ export class Store {
       const ownEmail = m.eventId ? normalizedEmail(m.ownEmail) : null
       this.rememberOwnEmail(ownEmail)
       const titleSource = m.titleSource ?? sourceOf(m.title, m.eventId)
-      this.db.prepare('INSERT INTO meetings (id, title, started_at, ended_at, event_id, app, attendees, state, language, title_source, duration_ms, event_started_at, event_ended_at, event_title, event_calendar_name, event_calendar_source, source, source_id, transcription_pending, transcription_deferred, own_email, keep_attendees, summary_manual, transcription_state, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-        .run(id, m.title, m.startedAt, m.endedAt, m.eventId, m.app, JSON.stringify(m.attendees), m.state, language, titleSource, m.durationMs ?? null, m.eventStartedAt ?? null, m.eventEndedAt ?? null, m.eventTitle ?? null, m.eventCalendarName ?? null, m.eventCalendarSource ?? null, m.source ?? null, m.sourceId ?? null, Number(!!m.transcriptionPending), Number(!!m.transcriptionDeferred), ownEmail, Number(!!m.keepAttendees), Number(!!m.summaryManual), m.transcriptionState ?? null, m.createdAt ?? Date.now())
+      this.db.prepare('INSERT INTO meetings (id, title, started_at, ended_at, event_id, app, attendees, state, language, title_source, duration_ms, event_started_at, event_ended_at, event_title, event_calendar_name, event_calendar_source, source, source_id, transcription_pending, transcription_deferred, own_email, keep_attendees, summary_manual, summary_on_continue, transcription_state, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        .run(id, m.title, m.startedAt, m.endedAt, m.eventId, m.app, JSON.stringify(m.attendees), m.state, language, titleSource, m.durationMs ?? null, m.eventStartedAt ?? null, m.eventEndedAt ?? null, m.eventTitle ?? null, m.eventCalendarName ?? null, m.eventCalendarSource ?? null, m.source ?? null, m.sourceId ?? null, Number(!!m.transcriptionPending), Number(!!m.transcriptionDeferred), ownEmail, Number(!!m.keepAttendees), Number(!!m.summaryManual), Number(!!m.summaryOnContinue), m.transcriptionState ?? null, m.createdAt ?? Date.now())
       rememberPeople(this.db, m.attendees)
       if (m.trashedAt != null) this.trashMeeting(id, m.trashedAt)
       if (m.folderId !== undefined) this.addToFolder(m.folderId, id)
@@ -533,7 +539,7 @@ export class Store {
     if (patch.attendees) patch = { ...patch, attendees: this.mergeNames(id, patch.attendees, patch.ownEmail) }
     if (patch.ownEmail) this.rememberOwnEmail(patch.ownEmail)
     if (patch.attendees) rememberPeople(this.db, patch.attendees)
-    const col: Record<string, string> = { title: 'title', startedAt: 'started_at', endedAt: 'ended_at', eventId: 'event_id', eventStartedAt: 'event_started_at', eventEndedAt: 'event_ended_at', eventTitle: 'event_title', eventCalendarName: 'event_calendar_name', eventCalendarSource: 'event_calendar_source', ownEmail: 'own_email', app: 'app', attendees: 'attendees', keepAttendees: 'keep_attendees', state: 'state', language: 'language', titleSource: 'title_source', durationMs: 'duration_ms', transcriptionPending: 'transcription_pending', transcriptionDeferred: 'transcription_deferred', summaryManual: 'summary_manual', transcriptionState: 'transcription_state', transcriptionAgain: 'transcription_again', transcriptionSpoken: 'transcription_spoken', sourceId: 'source_id' }
+    const col: Record<string, string> = { title: 'title', startedAt: 'started_at', endedAt: 'ended_at', eventId: 'event_id', eventStartedAt: 'event_started_at', eventEndedAt: 'event_ended_at', eventTitle: 'event_title', eventCalendarName: 'event_calendar_name', eventCalendarSource: 'event_calendar_source', ownEmail: 'own_email', app: 'app', attendees: 'attendees', keepAttendees: 'keep_attendees', state: 'state', language: 'language', titleSource: 'title_source', durationMs: 'duration_ms', transcriptionPending: 'transcription_pending', transcriptionDeferred: 'transcription_deferred', summaryManual: 'summary_manual', summaryOnContinue: 'summary_on_continue', transcriptionState: 'transcription_state', transcriptionAgain: 'transcription_again', transcriptionSpoken: 'transcription_spoken', sourceId: 'source_id' }
     const keys = Object.keys(patch).filter((k) => k in col && (patch as Row)[k] !== undefined)
     if (!keys.length) return
     const vals = keys.map(k => {
@@ -701,7 +707,7 @@ export class Store {
       this.clearTranscriptionDraft(id)
       // A replacement can keep the same line count, text length and timestamps.
       this.db.prepare("UPDATE library_sources SET signature='' WHERE meeting_id=?").run(id)
-      this.updateMeeting(id,{transcriptionAgain:false,transcriptionPending:false,transcriptionDeferred:false,transcriptionState:'done',transcriptionSpoken:null})
+      this.updateMeeting(id,{transcriptionAgain:false,transcriptionPending:false,transcriptionDeferred:false,transcriptionState:'done',transcriptionSpoken:null,summaryOnContinue:false})
       this.db.exec('COMMIT')
     } catch(error) { this.db.exec('ROLLBACK'); throw error }
   }
@@ -1158,11 +1164,15 @@ export class Store {
     })
   }
   /** in a folder already: nothing changes */
-  addToFolder(folderId: string, meetingId: string) {
+  addToFolder(folderId: string, meetingId: string, moveId?: string) {
     this.writeAtomically(() => {
-      this.db.prepare('INSERT OR IGNORE INTO folder_meetings (folder_id, meeting_id, added_at) VALUES (?, ?, ?)').run(folderId, meetingId, Date.now())
+      this.db.prepare('INSERT OR IGNORE INTO folder_meetings (folder_id, meeting_id, added_at, ask_move) VALUES (?, ?, ?, ?)').run(folderId, meetingId, Date.now(), moveId ?? null)
       this.db.prepare("UPDATE meetings SET suggestion_state = CASE WHEN suggested_folder_id = ? THEN 'accepted' ELSE 'dismissed' END WHERE id = ? AND (suggestion_state IS NULL OR suggestion_state = 'pending')").run(folderId, meetingId)
     })
+  }
+  canUndoMove(folderId: string, meetingId: string, moveId: string) {
+    return !!this.db.prepare(`SELECT 1 FROM folder_meetings f JOIN meetings m ON m.id = f.meeting_id
+      WHERE f.folder_id = ? AND f.meeting_id = ? AND f.ask_move = ? AND m.trashed_at IS NULL`).get(folderId, meetingId, moveId)
   }
   folderSuggestion(id: string): FolderSuggestionRecord {
     const r = this.db.prepare('SELECT suggested_folder_id, suggestion_state, suggestion_confidence, suggestion_attempt FROM meetings WHERE id = ?').get(id) as Row | undefined
@@ -1171,6 +1181,10 @@ export class Store {
   saveFolderSuggestion(id: string, result: { folderId: string | null; confidence: number | null }, attempt: string) {
     this.db.prepare('UPDATE meetings SET suggested_folder_id = ?, suggestion_state = ?, suggestion_confidence = ?, suggestion_attempt = ? WHERE id = ? AND suggestion_state IS NULL')
       .run(result.folderId, result.folderId ? 'pending' : null, result.confidence, attempt, id)
+  }
+  /** a suggestion settled by a move that was undone: offered again */
+  reopenFolderSuggestion(id: string) {
+    this.db.prepare("UPDATE meetings SET suggestion_state = 'pending' WHERE id = ? AND suggested_folder_id IS NOT NULL AND suggestion_state IN ('accepted', 'dismissed')").run(id)
   }
   dismissFolderSuggestion(id: string) {
     this.db.prepare("UPDATE meetings SET suggestion_state = 'dismissed' WHERE id = ? AND (suggestion_state IS NULL OR suggestion_state = 'pending')").run(id)

@@ -3,7 +3,8 @@ import { join } from 'node:path'
 import { linuxIconTheme } from './linuxIconTheme'
 import type { AppIcon } from '../shared/appIcon'
 
-/** One owner for the icon picked in Settings: the Dock on a Mac, every window on Windows and Linux. */
+/** One owner for the icon picked in Settings: the Dock on a Mac, every window on Windows and Linux.
+ *  The returned update takes `true` to draw the Dock icon again when the choice has not changed. */
 export function hookAppIcon(d: { show: boolean; appIcon?(): AppIcon; os?: string }) {
   const os = d.os ?? process.platform
   if (!d.show || !['darwin', 'win32', 'linux'].includes(os)) return () => {}
@@ -20,13 +21,13 @@ export function hookAppIcon(d: { show: boolean; appIcon?(): AppIcon; os?: string
     images.set(name, icon)
     return icon
   }
-  const update = () => {
+  const update = (again = false) => {
     const choice = d.appIcon?.() ?? 'dynamic'
     try {
       if (os === 'darwin') {
         if (!app.dock) return
         const name = choice === 'dynamic' ? null : `app-icons/${choice}`
-        if (name === dockImage) return
+        if (name === dockImage && (!again || name === null)) return
         // Electron's native implementation accepts null to restore NSApp's bundle icon.
         if (name === null) (app.dock.setIcon as (image: NativeImage | null) => void)(null)
         else app.dock.setIcon(image(name))
@@ -42,8 +43,8 @@ export function hookAppIcon(d: { show: boolean; appIcon?(): AppIcon; os?: string
       }
     } catch (error) { console.error('App icon update failed', error) }
   }
-  nativeTheme.on('updated', update)
-  if (os !== 'darwin') app.on('browser-window-created', update)
+  nativeTheme.on('updated', () => update())
+  if (os !== 'darwin') app.on('browser-window-created', () => update())
   if (os === 'linux') {
     const stop = linuxIconTheme(dark => { linuxDark = dark; update() })
     app.once('will-quit', stop)

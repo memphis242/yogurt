@@ -8,6 +8,8 @@
   user-select: none;
   --notch-duration: var(--dur-base);
   --notch-inset: 20px;
+  /* The meter's closed centre: the right ear's centre, or beside the mute button when muted. */
+  --meter-x: calc(var(--compact-x) + var(--compact-width) - var(--mark-ear) / 2 - 1.5px);
   background: #000;
   clip-path: inset(0 calc(100% - var(--compact-x) - var(--compact-width)) calc(100% - var(--compact-height)) var(--compact-x) round 0 0 12px 12px);
 }
@@ -46,28 +48,25 @@
 .recording-notch[data-open=true] .notch-ears > .notch-mark {
   transform: translateX(calc(var(--notch-inset) - var(--compact-x) - var(--mark-ear) + 28px));
 }
+/* The pill's own mic button, 9px in from the right ear; it slides out to the open notch's right edge. Closed it shows
+   only while muted, and a press there opens the meeting. */
 .notch-mic {
-  /* The 24pt mic glyph sits 16pt after the 20pt logo, inside its 44pt target. */
-  position: absolute; left: calc(var(--mark-ear) - 2px); top: 0; z-index: 2;
-  height: max(44px, var(--ear-height)); opacity: 0; visibility: hidden;
+  position: absolute; right: 9px; top: 0; z-index: 2; height: var(--ear-height);
+  display: grid; place-items: center; opacity: 0; visibility: hidden; pointer-events: none;
 }
-.recording-notch[data-open=true] .notch-mic { opacity: 1; visibility: visible; }
-.notch-mic .widget-mic {
-  position: static; transform: none; width: 44px; height: 100%; border-radius: 0;
-  grid-template-rows: var(--ear-height); color: #fff; --mic-fill: #333;
-  background: radial-gradient(circle 12px at 50% calc(var(--ear-height) / 2), var(--mic-fill) 97%, transparent);
+.recording-notch[data-muted] .notch-mic, .recording-notch[data-open=true] .notch-mic { opacity: 1; visibility: visible; }
+.recording-notch[data-open=true] .notch-mic {
+  pointer-events: auto;
+  transform: translateX(calc(var(--open-width) - 14px - var(--compact-x) - var(--compact-width) + 9px));
 }
-.notch-mic .widget-mic[aria-pressed=true] { color: #000; --mic-fill: var(--pill-accent); }
+.notch-mic .widget-mic { position: static; transform: none; }
 .notch-mic .widget-mic:disabled { opacity: .48; }
 .notch-readout { grid-column: 3; display: flex; align-items: center; justify-content: center; padding-inline: 8px 11px; }
+.recording-notch[data-muted] .notch-readout { justify-content: flex-start; }
+.recording-notch[data-muted] { --meter-x: calc(var(--compact-x) + var(--compact-width) - var(--mark-ear) + 18px); }
 .notch-indicator { display: flex; width: 20px; justify-content: center; }
-.recording-notch[data-open=true] .notch-indicator { opacity: 0; }
-.notch-time {
-  position: absolute; top: 0; right: var(--notch-inset); height: var(--ear-height);
-  display: flex; align-items: center; opacity: 0; visibility: hidden;
-  font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums;
-}
-.recording-notch[data-open=true] .notch-time { opacity: 1; visibility: visible; }
+/* Open, the meter stays and slides over to sit 8px left of the mic button. */
+.recording-notch[data-open=true] .notch-indicator { transform: translateX(calc(var(--open-width) - 60px - var(--meter-x))); }
 .notch-reduced-header { display: none; }
 .recording-notch:is([data-state=paused], [data-state=muted]) .notch-indicator > svg { color: var(--pill-accent); }
 .notch-panel {
@@ -107,18 +106,13 @@
   .recording-notch { transition: clip-path var(--notch-duration) var(--ease-out); }
   .notch-shape { transition: transform var(--notch-duration) var(--ease-out), border-radius var(--notch-duration) var(--ease-out); }
   .notch-ears > .notch-mark { transition: transform var(--notch-duration) var(--ease-out); }
-  .notch-mic { transform: translateX(0) scale(.96); transform-origin: center calc(var(--ear-height) / 2); }
-  .recording-notch[data-open=true] .notch-mic {
-    transform: translateX(calc(var(--notch-inset) - var(--compact-x) - var(--mark-ear) + 28px)) scale(1);
-  }
-  .notch-mic, .notch-panel, .notch-time {
+  .notch-mic, .notch-panel {
     transition: transform var(--notch-duration) var(--ease-out), opacity var(--notch-duration) var(--ease-out), visibility 0s var(--notch-duration);
   }
-  .recording-notch[data-open=true] :is(.notch-mic, .notch-panel, .notch-time) { transition-delay: 0s; }
-  .notch-indicator { transition: opacity var(--notch-duration) var(--ease-out); }
+  .recording-notch[data-open=true] :is(.notch-mic, .notch-panel), .recording-notch[data-muted] .notch-mic { transition-delay: 0s; }
+  .notch-indicator { transition: opacity var(--notch-duration) var(--ease-out), transform var(--notch-duration) var(--ease-out); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .notch-mic { left: calc(var(--notch-inset) + 26px - var(--compact-x)); }
   .recording-notch { clip-path: none; background: none; isolation: isolate; }
   .recording-notch::before, .recording-notch::after {
     content: ''; position: absolute; z-index: -1; background: #000; pointer-events: none;
@@ -146,6 +140,6 @@
   }
   .recording-notch[data-open=true] .notch-ears > .notch-mark { transform: none; opacity: 0; }
   .recording-notch[data-open=true] .notch-reduced-header { opacity: 1; }
-  .notch-mic, .notch-panel, .notch-time { transition: opacity var(--notch-duration) var(--ease-out), visibility 0s var(--notch-duration); }
-  .recording-notch[data-open=true] :is(.notch-mic, .notch-panel, .notch-time) { transition-delay: 0s; }
+  .notch-mic, .notch-panel { transition: opacity var(--notch-duration) var(--ease-out), visibility 0s var(--notch-duration); }
+  .recording-notch[data-open=true] :is(.notch-mic, .notch-panel), .recording-notch[data-muted] .notch-mic { transition-delay: 0s; }
 }

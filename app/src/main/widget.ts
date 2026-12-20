@@ -9,6 +9,7 @@ import { onRecordingEvent, recordingFinished } from './capture'
 import { onMeetingChange, onMeetingStart, onMeetingStop, stopSavePending } from './meeting'
 import { micIsOff, type RecordingIndicator } from '../shared/types'
 import { floatingType, floatOverFullScreen } from './float'
+import { keepPanelStill, preventPanelActivation } from './notificationBridge'
 import { isFake } from './paths'
 import { t, onLanguage } from '../shared/i18n'
 import { MAX_WIDGET_SURFACE, notchLayout, type DisplayNotch, widgetLayout, widgetDragLayout, widgetRestLayout, widgetSizedPill, widgetContains, type WidgetSurface, type WidgetLayout } from '../shared/widgetMorph'
@@ -50,6 +51,8 @@ function createWindow(os = 'darwin'): BrowserWindow {
     webPreferences: { preload: join(__dirname, '../preload/index.cjs'), sandbox: false, backgroundThrottling: false },
   })
   floatOverFullScreen(w)
+  preventPanelActivation(w)
+  keepPanelStill(w, false)
   w.setIgnoreMouseEvents(true, { forward: true })
   const hash = 'widget'
   if (process.env.ELECTRON_RENDERER_URL) void w.loadURL(`${process.env.ELECTRON_RENDERER_URL}#${hash}`)
@@ -151,7 +154,10 @@ export function createWidget(d: { open(meetingId: string): void; stop(meetingId:
     // Wait for a hit region from the newly painted surface before accepting clicks.
     if (!BACKGROUND) win.hide()
     surface = null; sized = false; pressed = false; dragPosition = null; dragFrame = null; sentPointer = null
-    if (!!layout?.notch !== !!next) win.setAlwaysOnTop(true, next ? 'status' : 'floating', next ? 1 : 0)
+    if (!!layout?.notch !== !!next) {
+      win.setAlwaysOnTop(true, next ? 'status' : 'floating', next ? 1 : 0)
+      keepPanelStill(win, !!next) // after the level change, which marks the window managed again
+    }
     place(next ?? undefined)
   }
 

@@ -120,7 +120,7 @@ test('Share beside the meeting controls offers explicit copy choices and Downloa
     await finished(app, page)
     await expect(page.locator('#workspace-note-actions').getByTestId('share-button')).toHaveText('Share')
     await page.getByTestId('share-button').click()
-    await expect(page.getByTestId('share-menu').getByRole('menuitem')).toHaveText(['Create link…', /^Copy summary/, /^Copy my notes/, 'Copy transcript', 'Download a copy…'])
+    await expect(page.getByTestId('share-menu').getByRole('menuitem')).toHaveText(['Create link…', /^Copy summary/, /^Copy my notes/, /^Copy transcript/, 'Download a copy…'])
     await page.keyboard.press('Escape')
     await expect(page.getByTestId('share-menu')).toHaveCount(0)
     await page.getByTestId('share-button').click()
@@ -144,7 +144,6 @@ test('My notes and Summary tabs switch versions; summary actions regenerate', as
     await page.getByTestId('note-menu-button').click()
     await page.getByTestId('note-write-again').click()
     await page.getByTestId('note-write-again-confirm').click()
-    // The previous summary stays dimmed while reading, then the replacement writes in.
     await expect(page.getByTestId('note-notes-tab')).toHaveAttribute('data-version', 'enhanced')
     await expect(page.getByTestId('note-enhanced')).toHaveAttribute('data-status', 'writing', { timeout: 30_000 })
     await expect(page.getByTestId('note-enhanced')).toHaveAttribute('data-status', 'done', { timeout: 30_000 })
@@ -262,7 +261,8 @@ test('linking an event updates the date chip, people chip and Summary separately
   const { app, page } = await launch()
   try {
     const id = await finished(app, page)
-    await expect(page.getByTestId('note-metadata').getByRole('term')).toHaveText(['Meeting', 'People', 'Folder'])
+    const row = page.getByTestId('note-metadata')
+    await expect(row.getByRole('term')).toHaveText(['Meeting', 'People', 'Folder'])
     const date = page.getByTestId('note-date')
     await date.click()
     await expect(page.getByTestId('note-date-events-toggle')).toHaveCount(0)
@@ -273,12 +273,45 @@ test('linking an event updates the date chip, people chip and Summary separately
     await expect(page.getByTestId('note-attendees-summary')).toHaveText('Ann, Bo')
     await page.keyboard.press('Escape')
     await expect(date).toBeFocused()
+    const timeOffset = () => date.evaluate(el =>
+      el.querySelector('.note-date-chip-time')!.getBoundingClientRect().left - el.getBoundingClientRect().left)
+    const withoutName = await timeOffset()
+    const fittedWidth = await row.evaluate(el => Array.from(el.children).reduce(
+      (sum, item) => sum + item.getBoundingClientRect().width, 2 * parseFloat(getComputedStyle(el).columnGap)))
     await page.getByTestId('note-title').getByRole('button').click()
     await page.getByTestId('note-title-input').fill('Launch decisions')
     await page.getByTestId('note-title-input').press('Enter')
     await expect(date).toContainText('Team standup', { useInnerText: true })
-    await page.getByTestId('note-attendees').click()
+    expect(await timeOffset()).toBeGreaterThan(withoutName)
+    // A little room for the name must not leave a gap when it disappears.
+    const partial = await page.addStyleTag({ content: `.note-properties { width:calc(${fittedWidth}px + 2ch) }` })
+    await expect(date.locator('.note-date-chip-name')).toBeHidden()
+    await expect(date.locator('.note-date-chip-time')).toBeVisible()
+    expect(await timeOffset()).toBeCloseTo(withoutName)
+    await partial.evaluate(style => { style.parentNode?.removeChild(style) })
+    // The note can be much narrower than the window with both side panels open.
+    const narrow = await page.addStyleTag({ content: '.home-note { width:320px }' })
+    await expect(date.locator('.note-date-chip-name')).toBeHidden()
+    await expect(date.locator('.note-date-chip-time')).toBeVisible()
+    await expect(date).toHaveAccessibleName(/^Team standup, /)
+    const people = page.getByTestId('note-attendees')
+    await expect(people.locator('.note-people-icon')).toBeVisible()
+    await expect(people.getByTestId('note-attendees-summary').locator('span')).toBeHidden()
+    await expect(people).toHaveAccessibleName('Ann, Bo')
+    await expect(people).toHaveAttribute('title', /Ann Lee.*Bo Park/)
+    const layout = await row.evaluate(el => {
+      const bounds = el.getBoundingClientRect()
+      const chips = ['note-date', 'note-attendees', 'note-folders'].map(id =>
+        el.querySelector(`[data-testid="${id}"]`)!.getBoundingClientRect())
+      return {
+        oneLine: chips.every(r => Math.abs(r.top - chips[0].top) < 2 && r.height === chips[0].height),
+        fits: chips.every((r, i) => r.width > 0 && r.left >= (i ? chips[i - 1].right : bounds.left) && r.right <= bounds.right),
+      }
+    })
+    expect(layout).toEqual({ oneLine: true, fits: true })
+    await people.click()
     await expect(page.getByTestId('people-row')).toHaveCount(3)
+    await narrow.evaluate(style => { style.parentNode?.removeChild(style) })
     expect((await page.evaluate((id) => window.yogurt.meetings.get(id), id))?.eventId).toMatch(/^fake-standup:/)
     await expect(page.getByTestId('note-enhanced-editor')).toContainText('With Ann Lee, Bo Park.', { timeout: 30_000 })
   } finally { await app.close() }

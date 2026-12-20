@@ -36,6 +36,15 @@ export function libraryTables(db: DatabaseSync) {
   if (!(db.prepare('PRAGMA table_info(conversation_turns)').all() as Row[]).some(r => r.name === 'scope')) db.exec('ALTER TABLE conversation_turns ADD COLUMN scope TEXT')
   if (!(db.prepare('PRAGMA table_info(conversation_turns)').all() as Row[]).some(r => r.name === 'steps')) db.exec('ALTER TABLE conversation_turns ADD COLUMN steps TEXT')
   if (!(db.prepare('PRAGMA table_info(conversation_turns)').all() as Row[]).some(r => r.name === 'ask_beta')) db.exec('ALTER TABLE conversation_turns ADD COLUMN ask_beta INTEGER')
+  if (!(db.prepare('PRAGMA table_info(conversation_turns)').all() as Row[]).some(r => r.name === 'undo_rename')) db.exec('ALTER TABLE conversation_turns ADD COLUMN undo_rename TEXT')
+  // An intervening edit ends Undo even if a later edit returns to the same words.
+  db.exec(`
+    CREATE INDEX IF NOT EXISTS conversation_renames ON conversation_turns(undo_rename) WHERE undo_rename IS NOT NULL;
+    CREATE TRIGGER IF NOT EXISTS expire_rename AFTER UPDATE OF title, title_source ON meetings
+    WHEN old.title IS NOT new.title OR old.title_source IS NOT new.title_source BEGIN
+      UPDATE conversation_turns SET undo_rename = NULL WHERE undo_rename = new.id;
+    END;
+  `)
   const cols = (db.prepare('PRAGMA table_info(conversations)').all() as Row[]).map(r => r.name)
   for (const [name, definition] of Object.entries({ chips: "TEXT NOT NULL DEFAULT '[]'", draft: "TEXT NOT NULL DEFAULT ''", draft_chips: "TEXT NOT NULL DEFAULT '[]'", current_key: 'TEXT', legacy_meeting_id: 'TEXT', first_chips: 'TEXT' })) {
     if (!cols.includes(name)) db.exec(`ALTER TABLE conversations ADD COLUMN ${name} ${definition}`)
@@ -346,6 +355,16 @@ export class Library {
   }
   setTurn(id: number, answer: string, stopped: boolean, sources: LibrarySource[], steps?: AgentStep[], askBeta?: boolean) {
     this.db.prepare('UPDATE conversation_turns SET answer = ?, stopped = ?, sources = ?, steps = ?, ask_beta = ?, waiting_model = 0 WHERE id = ?').run(answer, stopped ? 1 : 0, JSON.stringify(sources), steps ? JSON.stringify(steps) : null, askBeta === undefined ? null : Number(askBeta), id)
+  }
+  saveAction(id: number, steps: AgentStep[]) {
+    const action = steps.find(s => s.action)?.action
+    const undoRename = action?.kind === 'rename' && !action.undone ? action.meetingId : null
+    const saved = this.db.prepare('UPDATE conversation_turns SET steps = ?, undo_rename = ? WHERE id = ?').run(JSON.stringify(steps), undoRename, id)
+    if (!saved.changes) throw new Error('Turn not found')
+  }
+  canUndoRename(id: number, meetingId: string, title: string) {
+    return !!this.each(`SELECT 1 FROM conversation_turns t JOIN meetings m ON m.id = t.undo_rename
+      WHERE t.id = ? AND m.id = ? AND m.title = ? AND m.title_source = 'user' AND m.trashed_at IS NULL`).get(id, meetingId, title)
   }
   setTurnMode(id: number, on: boolean) { this.db.prepare('UPDATE conversation_turns SET ask_beta = ? WHERE id = ?').run(Number(on), id) }
   waitingTurns(): Array<{ conversationId: string; id: number; question: string }> {

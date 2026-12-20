@@ -1,4 +1,9 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import { initMeetings } from '../src/main/meeting'
+import { hookConversations, type Conversations } from '../src/main/library/conversations'
+import { Library } from '../src/main/library/store'
+import { createQueue } from '../src/main/notes/queue'
+import type { AgentModel } from '../src/main/library/agent'
 import { setup, call, json, EVENT } from './mcpRig'
 
 describe('reading more through MCP', () => {
@@ -8,6 +13,21 @@ describe('reading more through MCP', () => {
     const got = await json(mcp, 'ask', { question: 'What happened to travel?', folder: 'finance', meeting_ids: [older.id] })
     expect(got).toEqual({ answer: 'Travel stays flat [1].', sources: [{ n: 1, meeting_id: older.id, link: `yogurt://meeting/${older.id}`, title: 'Budget review', start: '2026-11-01T17:00:00.000Z', at: '01:05', excerpt: 'Travel spend is down a little.' }] })
     expect(calls).toContainEqual(['ask', 'What happened to travel?', [{ kind: 'folder', id: f.id }, { kind: 'meeting', id: older.id }]])
+  })
+  it.each([false, true])('keeps ask read-only for a single meeting with change permission %s', async changes => {
+    let api: Conversations
+    const { mcp, store, older } = setup({ changes, app: { ask: (question, chips) => api.askOnce(question, chips) } })
+    initMeetings(store)
+    const agent = vi.fn<AgentModel['turn']>(async req => ({ history: req.history, text: 'Open the note first.', calls: [], read: 1, written: 1 }))
+    agent.mockImplementationOnce(async req => ({ history: req.history, text: '', calls: [{ name: 'rename_meeting', args: { title: 'New title' } }], read: 1, written: 1 }))
+    const queue = createQueue({ recording: () => false, smallMac: false })
+    api = hookConversations({ store, library: new Library(store.db), queue, indexer: { ensure: vi.fn(), vectors: vi.fn() }, embedder: { ready: () => false, query: vi.fn() },
+      model: { llm: async () => ({ agent, count: async texts => texts.map(s => s.length), contextSize: 32768, chat: vi.fn() }) },
+      send: vi.fn(), sendList: vi.fn(), waitsForMeeting: () => false, waitsForModel: () => false, agentEnabled: () => true, betaEnabled: () => true })
+    await json(mcp, 'ask', { question: 'Rename this to New title', meeting_ids: [older.id] })
+    expect(agent).toHaveBeenCalledTimes(2)
+    for (const [req] of agent.mock.calls) expect(req.tools).not.toHaveProperty('rename_meeting')
+    expect(store.meeting(older.id)?.title).toBe(older.title)
   })
   it('ask says plainly when the notes model is not there yet, or a recording needs the room', async () => {
     // one Yogurt for both: a slow Windows runner took over 30 s to set up two

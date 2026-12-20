@@ -15,6 +15,26 @@ describe('notes queue', () => {
     expect(ask).toHaveBeenCalledOnce()
     expect(other).toHaveBeenCalledOnce()
   })
+  it('a meeting\'s voices pass is stopped only when asked for by name: cancelling its analysis leaves it, and other meetings\' are untouched', async () => {
+    const q = createQueue({ recording: () => false, smallMac: false })
+    let aborted = false, release!: () => void
+    const running = q.enqueue(async (signal) => {
+      await new Promise<void>((resolve) => { release = resolve; signal.addEventListener('abort', () => { aborted = true; resolve() }) })
+    }, 'voices', 'note')
+    const summary = vi.fn(async () => {}), other = vi.fn(async () => {})
+    const jobs = [q.enqueue(summary, 'enhance', 'note'), q.enqueue(other, 'voices', 'other')]
+    await q.cancelAnalysis('note')
+    await tick()
+    expect(aborted).toBe(false)
+    expect(summary).not.toHaveBeenCalled()
+    let settled = false
+    const stopped = q.cancelAnalysis('note', 'voices').then(() => { settled = true })
+    expect(aborted).toBe(true)
+    await Promise.all([running, stopped, ...jobs])
+    expect(settled).toBe(true)
+    expect(other).toHaveBeenCalledOnce()
+    release()
+  })
   it('cancelling obsolete summary work waits for the running job and allows future jobs for the same note', async () => {
     const q = createQueue({ recording: () => false, smallMac: false })
     let release!: () => void, aborted = false

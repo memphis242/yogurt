@@ -1,6 +1,7 @@
 import { AUDIO_SPEAKER } from '../../shared/audioUpload'
 import { inRoom, micVoice } from '../../shared/micVoice'
 import { REWRITE_NOTE_MAX } from '../../shared/rewriteNote'
+import type { SummaryReading } from '../../shared/types'
 import type { Person, Segment } from '../store'
 import { LOCALES } from '../../shared/i18n'
 import { respell, spellingLine, type MeetingWords } from '../vocab'
@@ -21,12 +22,14 @@ export type Llm = {
   /** tokens in each text, by the loaded model's own tokenizer */
   count(texts: string[]): Promise<number[]>
   /**
-   * one answer; onToken gets the text as it is written. summary: a part of a long meeting, not shown.
+   * one answer; onToken gets the text as it is written. summary: notes on a part of a long meeting.
    * before: an earlier prompt and its answer, in that order, that this one follows on from
    */
   chat(prompt: string, onToken: (text: string) => void, o?: { summary?: boolean; maxTokens?: number; before?: string[]; /** colder sampling for an answer that must come out the same each time */ temperature?: number }): Promise<string>
   /** reads the start of a prompt into the model without answering, so a prompt that starts the same way later reads only the rest */
   readAhead?(text: string, signal?: AbortSignal): Promise<void>
+  /** another AI couldn't be reached, so the local model kept as a backup wrote this: the quiet line that says so */
+  fallback?(): string | undefined
 }
 
 /** A long meeting's part summarised while it was recorded: its transcript lines and the summary */
@@ -47,17 +50,22 @@ export function languageName(code: string | null | undefined): string {
   try { return new Intl.DisplayNames(['en'], { type: 'language' }).of(code) ?? '' } catch { return '' }
 }
 
-/** "You: …" for the mic, "<Name>: …" for the other side when the call app showed who talked, "Them: …" otherwise */
-export function transcriptText(segments: Segment[]): string {
-  const who = (s: Segment) => (s.speaker === AUDIO_SPEAKER ? 'Audio' : s.track === 'me' ? micVoice(s) ?? 'You' : s.speaker || 'Them')
-  const turns: Array<{ who: string; text: string }> = []
+type TimedText = { from: number; to: number; startMs: number; endMs: number }
+
+/** Keep each segment's place in the prompt when several become one turn. */
+export function transcriptText(segments: Segment[], times?: TimedText[]): string {
+  let text = '', last: string | undefined
   for (const s of segments) {
-    const w = who(s)
-    const last = turns.at(-1)
-    if (last && last.who === w) last.text += ` ${s.text}`
-    else turns.push({ who: w, text: s.text })
+    const who = s.speaker === AUDIO_SPEAKER ? 'Audio' : s.track === 'me' ? micVoice(s) ?? 'You' : s.speaker || 'Them'
+    text += who === last ? ' ' : `${last === undefined ? '' : '\n'}${who}: `
+    if (times && s.text.trim()) {
+      const from = text.length + s.text.search(/\S/)
+      times.push({ from, to: text.length + s.text.trimEnd().length, startMs: s.startMs, endMs: s.endMs })
+    }
+    text += s.text
+    last = who
   }
-  return turns.map((t) => `${t.who}: ${t.text}`).join('\n')
+  return text
 }
 
 type PromptInput = {
@@ -197,33 +205,47 @@ export function summaryPrompt(part: string, n: number, language: string): string
 /**
  * Cuts a transcript ("Name: words" a line) into pieces of at most maxTokens, only between turns.
  * A single turn longer than that is cut between sentences, each piece starting with who said it.
+ * starts records offsets in the original text, before repeating a speaker's name.
  */
-export function splitForContext(transcript: string, maxTokens: number, count: (s: string) => number): string[] {
-  if (count(transcript) <= maxTokens) return [transcript]
-  const turns = transcript.split('\n').flatMap((t) => (count(t) <= maxTokens ? [t] : cutTurn(t, maxTokens, count)))
+export function splitForContext(transcript: string, maxTokens: number, count: (s: string) => number, starts?: number[]): string[] {
+  if (count(transcript) <= maxTokens) { starts?.push(0); return [transcript] }
   const pieces: string[] = []
-  let cur: string[] = [], size = 0
-  for (const t of turns) {
-    // +1 for the line break between turns
-    const n = count(t) + 1
-    if (cur.length && size + n > maxTokens) { pieces.push(cur.join('\n')); cur = []; size = 0 }
-    cur.push(t); size += n
+  let cur: string[] = [], size = 0, at = 0
+  for (const line of transcript.split('\n')) {
+    const turns = count(line) <= maxTokens ? [{ text: line, start: 0 }] : turnPieces(line, maxTokens, count)
+    for (const { text, start } of turns) {
+      // +1 for the line break between turns
+      const n = count(text) + 1
+      if (cur.length && size + n > maxTokens) { pieces.push(cur.join('\n')); cur = []; size = 0 }
+      if (!cur.length) starts?.push(at + start)
+      cur.push(text); size += n
+    }
+    at += line.length + 1
   }
   if (cur.length) pieces.push(cur.join('\n'))
   return pieces
 }
 
 export function cutTurn(turn: string, maxTokens: number, count: (s: string) => number): string[] {
+  return turnPieces(turn, maxTokens, count).map(piece => piece.text)
+}
+
+function turnPieces(turn: string, maxTokens: number, count: (s: string) => number) {
   const m = /^([^:]{1,60}: )([\s\S]*)$/.exec(turn)
   const who = m?.[1] ?? '', words = m?.[2] ?? turn
-  const sentences = words.match(/[^.!?。！？]+[.!?。！？]*\s*/g) ?? [words]
-  const out: string[] = []
-  let cur = ''
-  for (const s of sentences) {
+  const out: { text: string; start: number }[] = []
+  let cur = '', start = 0
+  for (const match of words.matchAll(/[^.!?。！？]+[.!?。！？]*\s*/g)) {
+    const s = match[0]
     const next = cur + s
-    if (cur && count(who + next.trim()) > maxTokens) { out.push(who + cur.trim()); cur = s } else cur = next
+    if (cur && count(who + next.trim()) > maxTokens) {
+      out.push({ text: who + cur.trim(), start })
+      start = who.length + match.index
+      cur = s
+    } else cur = next
   }
-  if (cur.trim()) out.push(who + cur.trim())
+  if (!cur) cur = words
+  if (cur.trim()) out.push({ text: who + cur.trim(), start })
   return out
 }
 
@@ -392,6 +414,37 @@ export function reusable(lines: string[], earlier: PartSummary[]): PartSummary[]
   return out
 }
 
+/** Only a short topic from the notes themselves, never a bullet or a shortened sentence. */
+function partName(notes: string): string | undefined {
+  const heading = /^[ \t]*#{1,6}[ \t]+(.+)$/m.exec(notes)?.[1]
+  const [topic, next = ''] = (heading ?? tidyNotes(notes, true)).split('\n', 2)
+  if (!heading && !LIST.test(next) && !/^(\*\*|__).+\1[:：]?$/.test(topic) && !/[:：]$/.test(topic)) return
+  const name = topic.trim().replace(/\s+#+$/, '').replace(/(\*\*|__)(.+?)\1/g, '$2').replace(/[:：]$/, '').trim()
+  if (name.length > 60 || name.split(/\s+/).length > 8 || !/\p{L}/u.test(name)) return
+  if (LIST.test(name) || /[<>`*\[\]{}|]|^#|__|https?:|[.!?。！？…]$/i.test(name) || /^(?:none|part \d+|topic \d+)$/i.test(name)) return
+  return name
+}
+
+/** The model can cut between sentences of the same segment. Both parts then include that segment's time. */
+function readingParts(times: TimedText[], done: PartSummary[], cuts: number[]): SummaryReading['parts'] {
+  let offset = 0
+  const starts = done.map(p => {
+    const start = offset
+    for (const line of p.lines) offset += line.length + 1
+    return start
+  })
+  for (const cut of cuts) starts.push(offset + cut)
+  let at = 0
+  return starts.map((start, i) => {
+    while (at + 1 < times.length && times[at].to <= start) at++
+    const end = starts[i + 1] ?? Infinity
+    let endMs = times[at].endMs
+    for (let j = at + 1; j < times.length && times[j].from < end; j++) endMs = Math.max(endMs, times[j].endMs)
+    const name = done[i] && partName(done[i].summary)
+    return { startMs: times[at].startMs, endMs, ...(name ? { name } : {}) }
+  })
+}
+
 /** everyone on one microphone and nobody told apart: every line says "You" whoever spoke (voices told apart have their own names) */
 const oneMic = (segments: Segment[]): boolean => inRoom(segments) && !segments.some((s) => micVoice(s))
 
@@ -400,7 +453,7 @@ const oneMic = (segments: Segment[]): boolean => inRoom(segments) && !segments.s
  * summarised first and the notes are written from the summaries (in order) plus the person's own notes.
  * earlier: parts summarised while the meeting was recorded; those still matching the transcript are used as they are.
  */
-export async function enhance(input: EnhanceInput, llm: Llm, onToken: (text: string) => void, onPart?: (part: number, of: number) => void, earlier: PartSummary[] = []): Promise<string> {
+export async function enhance(input: EnhanceInput, llm: Llm, onToken: (text: string) => void, onReading?: (reading: SummaryReading | undefined) => void, earlier: PartSummary[] = []): Promise<string> {
   input.signal?.throwIfAborted()
   const language = languageName(input.language)
   const summaryLanguage = LOCALES.find((l) => l.id === input.summaryLanguage)?.english
@@ -413,7 +466,8 @@ export async function enhance(input: EnhanceInput, llm: Llm, onToken: (text: str
   const promptBudget = llm.contextSize - NOTES_TOKENS - (blocks ? 64 : 0)
   const base = { note: input.note, revision, title: input.meeting.title, attendees: input.meeting.attendees, mine: input.mine, language, summaryLanguage, minutes, me: input.me, spelling: input.words && spellingLine(input.words), oneMic: oneMic(input.segments) }
   const segments = input.words ? input.segments.map((x) => ({ ...x, text: respell(x.text, input.words!) })) : input.segments
-  let transcript = transcriptText(segments)
+  const times: TimedText[] = []
+  let transcript = transcriptText(segments, onReading ? times : undefined)
   // worked out here, from the lines themselves: once a long meeting is notes on its parts there are none to tell by
   const noYou = noYouIn(transcript)
   let parts = false
@@ -436,15 +490,25 @@ export async function enhance(input: EnhanceInput, llm: Llm, onToken: (text: str
     const target = Math.min(max, Math.ceil(rest / Math.ceil(rest / max)) + 256)
     const known = new Map(lines.map((l, i) => [l, lineTokens[i]]))
     const count = (s: string) => known.get(s) ?? Math.ceil(s.length / 3)
-    const pieces = from < lines.length ? splitForContext(lines.slice(from).join('\n'), target, count) : []
+    // Later passes condense the notes on the parts. Only the first pass reads the transcript.
+    const cuts: number[] | undefined = round === 0 && times.length ? [] : undefined
+    const pieces = from < lines.length ? splitForContext(lines.slice(from).join('\n'), target, count, cuts) : []
+    const ranges = cuts?.length ? readingParts(times, done, cuts) : undefined
     const summaries = done.map((p) => p.summary)
     for (const piece of pieces) {
       input.signal?.throwIfAborted()
       const n = summaries.length + 1
-      onPart?.(n, done.length + pieces.length)
-      summaries.push(tidyNotes(await llm.chat(summaryPrompt(piece, n, language), () => {}, { summary: true, maxTokens: SUMMARY_TOKENS })))
+      if (ranges) onReading?.({ current: n, parts: ranges.slice() })
+      const notes = await llm.chat(summaryPrompt(piece, n, language), () => {}, { summary: true, maxTokens: SUMMARY_TOKENS })
+      summaries.push(tidyNotes(notes))
+      if (ranges && n < ranges.length) {
+        const name = partName(notes)
+        if (name) ranges[n - 1] = { ...ranges[n - 1], name }
+      }
     }
     input.signal?.throwIfAborted()
+    // If every part was read earlier there's no remaining range to report.
+    if (round === 0) onReading?.(undefined)
     transcript = summaries.map((s, i) => `Part ${i + 1}:\n${s}`).join('\n')
     parts = true
   }
@@ -457,7 +521,8 @@ export async function enhance(input: EnhanceInput, llm: Llm, onToken: (text: str
 
   const prompt = enhancePrompt({ ...base, noYou, transcript, parts })
   if (blocks) {
-    // Only the short final instruction changes. Keep the saved text visible until every change is ready.
+    // The first reply selects the blocks to change. Only the finished revision is public.
+    let readingInput = !parts
     const revised = await revise(blocks, async (instruction, maxTokens = NOTES_TOKENS) => {
       const request = prompt + '\n\n' + instruction
       const [size] = await llm.count([request])
@@ -465,6 +530,7 @@ export async function enhance(input: EnhanceInput, llm: Llm, onToken: (text: str
       if (size > promptBudget) throw new Error('The summary is too long to revise')
       const answer = await llm.chat(request, () => {}, { maxTokens, temperature: 0.3 })
       input.signal?.throwIfAborted()
+      if (readingInput) { readingInput = false; onReading?.(undefined) }
       return answer
     })
     titleLater(prompt + '\n\n' + wholeInstruction, revised)

@@ -34,6 +34,10 @@ type Session = { abort: AbortController; complete?: () => boolean; pipeline: Pip
   /** a live meeting whose speech engine was there: a transcript left incomplete is queued for its saved recording */
   liveEngine?: boolean
   replacement?: boolean
+  /** reads a saved recording (transcribeRecorded), not a meeting as it is recorded */
+  later?: boolean
+  /** the person stopped it while it was being finished (stopTranscript): the rest waits in the recording for them */
+  stopped?: boolean
   /** the mic without echo, for listening back (cleanMic.ts) */
   cleanMic?: CleanMic
   aborted?: () => boolean
@@ -345,6 +349,9 @@ export function hookTranscription(p: {
     // A later live session cannot finish audio awaiting deferred transcription; the recording itself can.
     const priorSegments=later?p.store.segments?.(id)??[]:[]
     const pendingBefore = later ? false : p.store.meeting?.(id)?.transcriptionPending
+    // a recording read on from where its lines end: the other side's lines around that point are there to check the mic's against
+    const readFrom = Math.min(...Object.values(options?.fromMs ?? {}).filter((ms): ms is number => typeof ms === 'number' && ms > 0))
+    const theirs = options?.save ? [] : priorSegments.filter((line) => line.track === 'them' && line.endMs >= readFrom - 5000).map(({ track, startMs, endMs, text }) => ({ track, startMs, endMs, text }))
     p.store.updateMeeting(id, { transcriptionPending: true })
     let saveFailed = false
     const warned = new Set<TranscribeWarn>()
@@ -504,7 +511,7 @@ export function hookTranscription(p: {
     const s: Session = {
       abort, cleanMic, aborted: () => signal.aborted,
       complete: () => !!transcribe && !pendingBefore && !saveFailed && !warned.has('transcribe-failed') && !s.failed && !signal.aborted && !s.pipeline?.paused() && !Object.keys(s.pipeline?.gaps() ?? {}).length,
-      replacement: !!options?.save, liveEngine: !later && !!transcribe, store: p.store, refresh: p.refresh, speech: later ? null : speechLocaleFor(id), priorLines: new Set(p.store.segments?.(id).map((s) => s.id) ?? []),
+      replacement: !!options?.save, later, liveEngine: !later && !!transcribe, store: p.store, refresh: p.refresh, speech: later ? null : speechLocaleFor(id), priorLines: new Set(p.store.segments?.(id).map((s) => s.id) ?? []),
       pipeline: transcribe ? createPipeline({ meetingId: id, transcribe, save: (segs) => {
         try { if(options?.save) options.save(segs); else p.store.addSegments(segs) } catch (e) { saveFailed = true; throw e }
         if (segs.some(s => s.hidden)) p.refresh?.(id)
@@ -516,6 +523,7 @@ export function hookTranscription(p: {
         p.sendPartial?.(part)
         if (part.track === 'me' && s.micQuickAfterFinal !== undefined && !part.words?.length) micQuickReads(s, s.micQuickAfterFinal)
       }, holdMs: p.holdMs, extraWaitMs: p.extraWaitMs, onWarn: warnOnce,
+        ...(theirs.length ? { theirs } : {}),
         nameOf: (a, b) => p.store.meeting?.(id)?.source === 'audio-file' ? AUDIO_SPEAKER : options?.nameOf?.(a, b) ?? p.nameOf?.(id, a, b) ?? previousSpeaker(priorSegments,'them',a,b),
         respell: (t) => { const m = p.store.meeting?.(id); return applyDictionary(t, p.dictionary?.() ?? [], text => m ? respell(text, meetingWords(m)) : text) },
         cleanMic: cleanMic && ((ms, x) => cleanMic.push(ms, x)) }) : null,
@@ -541,7 +549,7 @@ export function hookTranscription(p: {
     // no live view to keep up with: only the saved lines
     pipe.setQuickReads(false)
     let ms = 0
-    try { ms = await feedRecording({ tracks, fromMs: options?.fromMs, push: (t, at, x) => pipe.push(t, at, x), backlogMs: () => pipe.backlogMs(), stopped: () => !!stopped?.() || !!options?.signal?.aborted }) } catch (e) { s.failed = true; console.error('reading a saved recording failed', id, e) }
+    try { ms = await feedRecording({ tracks, fromMs: options?.fromMs, push: (t, at, x) => pipe.push(t, at, x), heard: (t, at, x) => pipe.hear(t, at, x), backlogMs: () => pipe.backlogMs(), stopped: () => !!stopped?.() || !!options?.signal?.aborted }) } catch (e) { s.failed = true; console.error('reading a saved recording failed', id, e) }
     if (stopped?.() || options?.signal?.aborted) s.failed = true
     await finishSession(id, s, undefined, p.store)
     console.log(`ASR transcribed ${Math.round(ms / 1000)} s of a saved recording${s.failed ? ', not all of it' : ''}`)
@@ -669,10 +677,13 @@ function finishSession(id: string, s: Session, audioDone: () => Promise<void> = 
   s.store ??= store
   let queued = false
   s.done ??= audioDone().then(() => s.pipeline?.finish()).then(() => {
-    if (s.cleanMic && s.pipeline) s.cleanMic.finish({ echo: s.pipeline.echoPresent(), ...s.pipeline.span(), failed: !!s.failed || !!s.aborted?.() })
+    // stopped by the person: the recorder was done, so all of the mic has been through the echo canceller and its copy is whole
+    if (s.cleanMic && s.pipeline) s.cleanMic.finish({ echo: s.pipeline.echoPresent(), ...s.pipeline.span(), failed: !!s.failed || (!!s.aborted?.() && !s.stopped) })
     if (!s.replacement) clearAfterGaps(id, s)
     if (!s.replacement) sweepEcho(id, s)
-    if (!s.replacement && s.complete?.()) {
+    // stopped by the person: it stays stopped until they continue it (nothing is queued, at launch either)
+    if (s.stopped) s.store?.updateMeeting(id, { transcriptionPending: true, transcriptionState: 'stopped' })
+    else if (!s.replacement && s.complete?.()) {
       if (!s.store?.meeting?.(id)?.transcriptionDeferred) s.store?.updateMeeting(id, { transcriptionPending: false })
     }
     // whisper-server went down partway (#127): the audio is all in the saved recording, so the rest is transcribed from
@@ -700,6 +711,23 @@ export async function cancelTranscript(id: string): Promise<void> {
   s.abort.abort()
   s.pipeline?.pause()
   await finishSession(id, s)
+}
+
+/**
+ * The person stopped a meeting whose last words were still being read after its recording ended. Reading stops now:
+ * the request in flight is dropped, what waited is dropped, the lines already read are saved and swept for echoes.
+ * The meeting's transcription is left stopped: the rest is read from the saved recording, from where each track's
+ * lines end, when they continue it. false: nothing of the meeting was being finished.
+ */
+export async function stopTranscript(id: string): Promise<boolean> {
+  const s = sessions.get(id)
+  // only a meeting whose recorder has been told to stop: its audio is all in the recording
+  if (!s || s.later || !s.done) return false
+  s.stopped = true
+  s.abort.abort()
+  s.pipeline?.pause()
+  await s.done
+  return true
 }
 
 /** Resolves when the meeting's transcript is all saved (after it stops); at once when there is nothing left to do */

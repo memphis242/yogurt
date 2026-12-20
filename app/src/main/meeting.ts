@@ -48,6 +48,7 @@ function recordingMode(previous?: Meeting) {
   // Appending live lines beyond an unfinished batch would skip the earlier audio on its next pass.
   return {
     summaryManual: summaryTimingSetting(settings) === 'manual',
+    summaryOnContinue: false,
     transcriptionDeferred: transcribe !== 'live' || !!pending,
     ...(transcribe !== 'live' || pending ? { transcriptionPending: true } : {}),
     transcriptionState: transcribe === 'manual' || (pending && previous.transcriptionState === 'manual') ? 'manual' as const : null,
@@ -209,11 +210,18 @@ export function retryStopSave(id: string): boolean {
 /** The longest title kept; a pasted paragraph is cut */
 export const TITLE_MAX = 200
 /** The person's own title: spaces tidied, at most TITLE_MAX characters; blank leaves it as it was */
-export function renameMeeting(id: string, raw: string): Meeting | undefined {
+export function renameMeeting(id: string, raw: string, save?: (before: Meeting, title: string) => void): Meeting | undefined {
   if (!store) return undefined
   const title = raw.replace(/\s+/g, ' ').trim().slice(0, TITLE_MAX)
-  if (!title || !store.meeting(id)) return undefined
-  return update(id, { title, titleSource: 'user' })
+  const before = store.meeting(id)
+  if (!title || !before) return undefined
+  if (save && (before.title === title || before.trashedAt != null || before.transcriptionDeferred)) return undefined
+  return update(id, { title, titleSource: 'user' }, save && (() => save(before, title)))
+}
+
+/** A saved calendar or imported title can contain spaces or exceed the input limit. */
+export function restoreMeetingTitle(id: string, before: Pick<Meeting, 'title' | 'titleSource'>, save: () => void) {
+  return update(id, { title: before.title, titleSource: before.titleSource }, save)
 }
 
 /** At most this many people on one meeting; a pasted list is cut */
@@ -288,8 +296,10 @@ export function unlinkEvent(id: string): Meeting | undefined {
   return update(id, { eventId: null, eventStartedAt: null, eventEndedAt: null, eventTitle: null, eventCalendarName: null, eventCalendarSource: null, ownEmail: null })
 }
 
-function update(id: string, patch: Partial<Omit<Meeting, 'id'>>): Meeting {
-  store!.updateMeeting(id, patch)
+function update(id: string, patch: Partial<Omit<Meeting, 'id'>>, save?: () => void): Meeting {
+  // Commit the change and its saved activity together before notifying the windows.
+  if (save) store!.writeAtomically(() => { store!.updateMeeting(id, patch); save() })
+  else store!.updateMeeting(id, patch)
   return publishMeetingChange(id)
 }
 

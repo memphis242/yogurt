@@ -249,7 +249,6 @@ export function Settings({ revision = 0, indexing = false, focus }: { revision?:
         {detailPage('dictation', 'dictation-options', t('Dictation options'), () => <DictationSettings page="options" />)}
         {detailPage('connections', 'calendars', t('Calendars'), () => window.yogurt.capabilities.calendar && <CalendarSettings heading={false} connect={focus === 'calendar'} access={perms?.calendar} onAccessChanged={reload} />)}
         {detailPage('connections', 'ai-apps', t('AI apps'), () => <AiApps heading={false} />)}
-        {detailPage('storage', 'models', t('Models'), () => <ModelsSettings heading={false} />)}
         {detailPage('storage', 'backup', t('Backup'), () => <Backup heading={false} onImported={() => { void window.yogurt.settings.get().then(setPrefs) }} />)}
         {page('general', () => <>
           <section aria-labelledby="settings-personalization-heading">
@@ -459,6 +458,7 @@ export function Settings({ revision = 0, indexing = false, focus }: { revision?:
           </div>
           {(!detail || indexing) && <PhoneSettings />}
         </>)}
+        {page('models', () => <ModelsSettings />)}
         {page('import', () => <ImportSettings />)}
         {page('storage', () => <>
           <div className="settings-group"><LoadingContent pending={!prefs} testId="settings-loading" onReady={() => setStorageReady(true)}>
@@ -469,7 +469,6 @@ export function Settings({ revision = 0, indexing = false, focus }: { revision?:
           </LoadingContent></div>
           <div className="settings-group">
             {(!detail || indexing) && <AutoExport summary />}
-            {(!detail || indexing) && <ModelsSettings summary />}
           </div>
           <p className="settings-privacy">{t("Meetings you remove stay in the Trash for {count} days, then they're deleted for good.", { count: TRASH_DAYS })}</p>
           <p className="settings-privacy">{t('Yogurt stores your meetings, notes and audio on this computer.')}</p>

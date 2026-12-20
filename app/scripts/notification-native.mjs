@@ -26,7 +26,7 @@ if (!existsSync(join(headers, 'node_api.h'))) {
 }
 mkdirSync(dirname(output), { recursive: true })
 const result = spawnSync('xcrun', ['clang', '-O2', '-fobjc-arc', '-fblocks', '-DNAPI_VERSION=8', '-arch', 'arm64', '-mmacosx-version-min=14.4',
-  '-bundle', '-undefined', 'dynamic_lookup', '-I', headers, '-framework', 'Foundation', '-framework', 'UserNotifications', source, '-o', output], { stdio: 'inherit' })
+  '-bundle', '-undefined', 'dynamic_lookup', '-I', headers, '-framework', 'Foundation', '-framework', 'UserNotifications', '-framework', 'AppKit', source, '-o', output], { stdio: 'inherit' })
 if (result.error) throw result.error
 if (result.status !== 0) process.exit(result.status ?? 1)
 // The stamp belongs outside resources/bin so signing never treats it as a native binary.

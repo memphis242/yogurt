@@ -78,15 +78,16 @@ it.each(['en', 'fr', 'de', 'ja'])('localizes linked event ranges and unlinked cr
   if (locale === 'en') expect(day).toBe('Thu, Dec 10')
   const expected = `${day}, ${eventTimeRange(start, end)}`
   h.values = []; h.index = 0
-  const linkedValue = NoteDate({ m: { ...linked, eventStartedAt: start, eventEndedAt: end } })
-  expect(find(linkedValue, node => node.props?.className === 'note-date-chip-time').props.children).toEqual([', ', expected])
+  const linkedValue = NoteDate({ m: { ...linked, title: 'Launch review', eventStartedAt: start, eventEndedAt: end } })
+  expect(find(linkedValue, node => node.props?.className === 'note-date-chip-label').props['data-when']).toBe(expected)
+  expect(find(linkedValue, node => node.props?.className === 'note-date-chip-time').props.children).toBe(expected)
   h.values = []; h.index = 0
   const createdAt = start - 3_600_000
   const recordedValue = NoteDate({ m: { ...unlinked, startedAt: start, endedAt: end, createdAt } })
   const created = t('Created {date}', { date: new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(createdAt) })
   expect(find(recordedValue, node => node.props?.className === 'note-date-chip-name')).toBeUndefined()
   expect(byId(recordedValue, 'note-date').props.title).toBe(`${t('Link a calendar event')} · ${created}`)
-  expect(find(recordedValue, node => node.props?.className === 'note-date-chip-time').props.children).toEqual(['', created])
+  expect(find(recordedValue, node => node.props?.className === 'note-date-chip-time').props.children).toBe(created)
   expect(byId(recordedValue, 'note-date').props['aria-label']).toBe(`${t('Link a calendar event')} · ${created}`)
 })
 it('shows the unchanged creation date after unlinking or starting a recording, including today', () => {
@@ -96,9 +97,9 @@ it('shows the unchanged creation date after unlinking or starting a recording, i
     h.values = []; h.index = 0
     const tree = NoteDate({ m })
     return { name: find(tree, node => node.props?.className === 'note-date-chip-name')?.props.children,
-      time: find(tree, node => node.props?.className === 'note-date-chip-time').props.children.join('') }
+      time: find(tree, node => node.props?.className === 'note-date-chip-time').props.children }
   }
-  expect(value({ ...recorded, eventId: 'event', eventTitle: 'Planning', eventStartedAt: at - 86_400_000 }).name).toBe('Planning')
+  expect(value({ ...recorded, eventId: 'event', eventTitle: 'Sprint planning', eventStartedAt: at - 86_400_000 }).name).toBe('Sprint planning')
   expect(value(recorded)).toEqual({ name: undefined, time: 'Created Nov 10, 11:24 AM' })
   expect(value({ ...recorded, endedAt: null, state: 'recording' })).toEqual(value(recorded))
   expect(value({ ...recorded, createdAt: undefined }).time).toBe('Created Nov 10, 12:24 PM')

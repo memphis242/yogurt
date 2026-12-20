@@ -44,7 +44,7 @@ Audio, transcripts, notes, and questions are processed locally. Yogurt does not 
 
 Yogurt connects to the internet to download models from Hugging Face, to get Apple's optional on-device speech assets (on a Mac), and to check GitHub for updates. After setup it keeps downloading in the background: first a smaller notes model, then the best one your computer can run, which can be large (about 14 GB on a Mac with 64 GB of memory, about 63 GB with 96 GB or more). Updates download in the background and install when you quit. Links open in your browser. Copying and exporting does not upload your content.
 
-If you [connect an AI app](#connect-an-ai-app), it may send what it reads to its own online model.
+If you [connect an AI app](#connect-an-ai-app), it may send what it reads to its own online model. If you pick [another AI for notes](#another-ai-for-notes), meeting text goes to it: Settings says where.
 
 ## Your data
 
@@ -83,6 +83,10 @@ These times describe the meeting, not the calendar schedule. Lists are `[]` when
 In **Settings → AI apps**, turn on access, copy the helper command, and add it as a local MCP server in your AI app. MCP lets that app read your meetings, notes and transcripts. It can make changes (filing, renaming, notes, recording and a few settings) only if you also turn on **Let AI apps make changes**, which is off by default; it can never delete meetings for good or change privacy settings. Yogurt does not edit the other app's configuration.
 
 Access is off by default. A connected AI app may send what it reads to its own online model. Turn access off in Yogurt to stop further reads.
+
+## Another AI for notes
+
+Yogurt writes summaries, titles and Ask's answers with its own model on your computer. In **Settings → Models**, **AI model** can hand that to Claude Code or Codex (when installed), Ollama or LM Studio (while running), or any OpenAI-compatible server. Yogurt asks it a short question first; only if it answers is it used. Yogurt then asks whether to delete its own notes model to free the space, or keep it as a backup: a kept model writes a note or answer whenever the chosen AI can't be reached, and says so. If Claude Code or Codex isn't signed in, Settings opens it in a terminal so you can sign in. Transcription, search and voices stay on your computer. Pick **Local model on this Mac** (or **on this PC**) to go back: at once if you kept it, else it downloads again and notes wait for it as on a first run. Claude Code, Codex and servers elsewhere get your meeting text; Ollama, LM Studio and a server on your computer keep it there.
 
 ## Link to a meeting
 

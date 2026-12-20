@@ -6,8 +6,9 @@ import { openStore, type Meeting, type Store } from '../src/main/store'
 import { hookNotes, NOTES_MAX } from '../src/main/notes'
 import { createQueue } from '../src/main/notes/queue'
 import { gistPrompt } from '../src/main/notes/gist'
-import { FOLLOW_UP_HEAD, type Llm } from '../src/main/notes/enhance'
+import { FOLLOW_UP_HEAD, transcriptText, type Llm } from '../src/main/notes/enhance'
 import type { NoteView } from '../src/shared/types'
+import { NotesAiError } from '../src/main/notesAi/error'
 import { attendeeMembership, matchingEmailAttendee } from '../src/shared/people'
 
 const dirs: string[] = []
@@ -24,7 +25,7 @@ const stopsOf = (s: { store: Store; m: Meeting; stopWith: (m: Meeting) => void }
 /** waits for what an assertion needs, up to 5 s: a fixed sleep was too short on a slow Windows runner */
 const until = (check: () => void) => vi.waitFor(check, { timeout: 5000, interval: 10 })
 
-function setup(o: { source?: string; summaryLanguage?: () => string; me?: string; named?: () => Promise<void>; namesWaitMs?: number; voiced?: (id: string) => Promise<void>; reply?: string | ((prompt: string) => string); during?: () => void; load?: Promise<void>; title?: string; recording?: () => boolean; smallMac?: boolean; showLoading?: boolean; dictating?: () => boolean } = {}) {
+function setup(o: { source?: string; summaryLanguage?: () => string; me?: string; named?: () => Promise<void>; namesWaitMs?: number; voiced?: (id: string) => Promise<void>; earlier?: Parameters<typeof hookNotes>[0]['earlier']; reply?: string | ((prompt: string) => string); during?: () => void; load?: Promise<void>; title?: string; recording?: () => boolean; smallMac?: boolean; needsLoad?: boolean; backlogMs?: () => number; dictating?: () => boolean } = {}) {
   const d = mkdtempSync(join(tmpdir(), 'yogurt-notes-'))
   dirs.push(d)
   const store = openStore(join(d, 'yogurt.db'))
@@ -44,12 +45,12 @@ function setup(o: { source?: string; summaryLanguage?: () => string; me?: string
     // the next-steps pass after the notes (its own tests are in enhance.test.ts) finds nothing here
     chat: async (prompt, onToken) => { if (prompt.startsWith(FOLLOW_UP_HEAD)) return 'NONE'; prompts.push(prompt); o.during?.(); const r = typeof o.reply === 'function' ? o.reply(prompt) : o.reply ?? '## Plan\n- We ship Tuesday\n## Next steps\n- **Ann:** Send it.'; onToken(r); return r },
   }
-  const queue = createQueue({ recording: o.recording ?? (() => false), smallMac: o.smallMac ?? false, dictating: o.dictating, heldAfterMs: 30 })
+  const queue = createQueue({ recording: o.recording ?? (() => false), smallMac: o.smallMac ?? false, dictating: o.dictating, backlogMs: o.backlogMs, heldAfterMs: 30 })
   const heldChanged: string[] = []
   const notes = hookNotes({
     // Short lines have their own fake-engine coverage; this stand-in answers summaries and titles.
-    store, queue, model: { llm: async (signal) => { if (signal) signals.push(signal); await o.load; return { ...llm, chat: (prompt, token, options) => prompt.startsWith(gistPrompt) ? Promise.resolve('NONE') : llm.chat(prompt, token, options) } }, needsLoad: () => true }, showLoading: o.showLoading,
-    transcribed: () => transcript, named: o.named, namesWaitMs: o.namesWaitMs, voiced: o.voiced, language: () => 'spanish', summaryLanguage: o.summaryLanguage,
+    store, queue, model: { llm: async (signal) => { if (signal) signals.push(signal); await o.load; return { ...llm, chat: (prompt, token, options) => prompt.startsWith(gistPrompt) ? Promise.resolve('NONE') : llm.chat(prompt, token, options) } }, needsLoad: () => !!o.needsLoad },
+    transcribed: () => transcript, named: o.named, namesWaitMs: o.namesWaitMs, voiced: o.voiced, earlier: o.earlier, language: () => 'spanish', summaryLanguage: o.summaryLanguage,
     onStop: (fn) => stops.push(fn), send: (v) => sent.push(v), changed: (id) => changed.push(id), heldChanged: (id) => heldChanged.push(id), peopleRewriteMs: 30, me: () => o.me ?? '',
   })
   hooks.push(notes)
@@ -59,7 +60,7 @@ function setup(o: { source?: string; summaryLanguage?: () => string; me?: string
 describe('hookNotes', () => {
   it('refreshes the list when post-recording transcription becomes a queued summary', async () => {
     let release!: () => void
-    const s = setup({ load: new Promise<void>(resolve => { release = resolve }) })
+    const s = setup({ needsLoad: true, load: new Promise<void>(resolve => { release = resolve }) })
     s.stop()
     expect(s.notes.status(s.m.id)).toBe('transcribing')
     expect(s.changed).toHaveLength(1)
@@ -137,6 +138,22 @@ describe('hookNotes', () => {
     expect(s.notes.view(s.m.id).status).toBe('done')
   })
 
+  it.each([true, false])('Stop during resumed voices reports whether a summary was cancelled (summary requested: %s)', async requested => {
+    const s = setup()
+    const info = vi.spyOn(console, 'info')
+    try {
+      let release!: () => void
+      const voices = new Promise<void>(resolve => { release = resolve })
+      const finished = s.notes.finishOff(s.m.id, voices, requested ? {} : undefined)
+      await s.notes.stop(s.m.id)
+      release()
+      await finished
+      expect(s.prompts).toEqual([])
+      expect(s.notes.view(s.m.id).status).toBe('stopped')
+      expect(info).toHaveBeenCalledWith('NOTES', `stop meeting=${s.m.id} by=user tail=done voices=cancelled summary=${requested ? 'cancelled' : 'not-requested'}`)
+    } finally { info.mockRestore() }
+  })
+
   it('stops a queued summary without deleting the meeting or preventing a later retry', async () => {
     let recording = true
     const s = setup({ recording: () => recording, smallMac: true })
@@ -151,8 +168,9 @@ describe('hookNotes', () => {
 
   it('aborts model loading and never starts generation after the load settles', async () => {
     let release!: () => void
-    const s = setup({ load: new Promise<void>(resolve => { release = resolve }) })
+    const s = setup({ needsLoad: true, load: new Promise<void>(resolve => { release = resolve }) })
     const run = s.notes.writeAgain(s.m.id)
+    expect(s.notes.view(s.m.id).step).toBe('loading')
     expect(s.signals).toHaveLength(1)
     const stopped = s.notes.stop(s.m.id)
     expect(s.signals[0].aborted).toBe(true)
@@ -211,13 +229,51 @@ describe('hookNotes', () => {
     expect(s.store.notes(s.m.id).mine).toBe(before.mine)
   })
 
+  it('shows reused parts in the live note only until the rewrite starts, even without a streaming draft', async () => {
+    const s = setup({ earlier: () => [{ lines: ['Priya Nair: We ship Tuesday.'], summary: '### Schedule\n- Tuesday' }] })
+    const id = s.m.id, saved = '## Plan\n- Ship Tuesday.'
+    s.notes.setEnhanced(id, saved)
+    s.store.addSegments([{ meetingId: id, track: 'me', startMs: 9000, endMs: 12_000, text: 'Review on Monday.', speaker: 'me' }])
+    const replies = ['### Review\n- Monday', 'ALL', '## Plan\n- Review Monday and ship Tuesday.']
+    const views: NoteView[] = []
+    s.llm.chat = async () => { views.push(s.notes.view(id)); return replies.shift()! }
+    await s.notes.writeAgain(id, 'Add the review date')
+    const reading = { current: 2, parts: [
+      { startMs: 0, endMs: 1000, name: 'Schedule' }, { startMs: 9000, endMs: 12_000 },
+    ] }
+    expect(views.map(v => v.reading)).toEqual([reading, undefined, undefined])
+    expect(s.sent.filter(v => v.reading).map(v => v.reading)).toEqual(['transcript', reading])
+    expect(views.every(v => v.enhanced === saved && !v.draft)).toBe(true)
+    expect(s.notes.view(id).reading).toBeUndefined()
+    expect(s.store.notes(id)).toEqual({ mine: '- ship tuesday', edited: true, enhanced: '## Plan\n- Review Monday and ship Tuesday.' })
+  })
+
+  it('goes straight to writing when earlier notes already cover every part', async () => {
+    const lines: string[] = []
+    const s = setup({ earlier: () => [{ lines, summary: '### Schedule\n- Tuesday' }] })
+    const id = s.m.id
+    lines.push(...transcriptText(s.store.segments(id)).split('\n'))
+    const requests: NoteView[] = []
+    s.llm.chat = async () => {
+      requests.push(s.notes.view(id))
+      return '## Schedule\n- **You:** Confirm Tuesday.'
+    }
+    await s.notes.writeAgain(id)
+    expect(requests[0]).toMatchObject({ status: 'writing', draft: '' })
+    expect(requests[0].reading).toBeUndefined()
+    expect(s.sent.some(v => typeof v.reading === 'object')).toBe(false)
+  })
+
   it('revises the saved edit and leaves the other blocks and their spacing alone', async () => {
     const replies = ['4', '- Ship Tuesday.']
-    const s = setup({ reply: () => replies.shift()! })
+    const views: NoteView[] = []
+    const s = setup({ reply: () => replies.shift()!, during: () => { views.push(s.notes.view(s.m.id)) } })
     const first = '## Plan\r\n- Ship Tuesday  \r\n\r\n'
     const last = '## Next steps\n- **You:** <mine>Check the final copy.</mine>\n'
     s.notes.setEnhanced(s.m.id, first + '## Timing\n- My edited date.\n\n' + last)
     await s.notes.writeAgain(s.m.id, '  Correct the date in Timing  ')
+    expect(views.map(v => v.reading)).toEqual(['transcript', undefined])
+    expect(s.sent.every(v => !v.draft)).toBe(true)
     expect(s.prompts).toHaveLength(2)
     expect(s.prompts[0]).toContain('We ship Tuesday.')
     expect(s.prompts[0]).toContain('- ship tuesday')
@@ -230,7 +286,7 @@ describe('hookNotes', () => {
     expect(s.notes.view(s.m.id).status).toBe('done')
   })
 
-  it('keeps showing the saved summary and ignores a late revision after Stop', async () => {
+  it('keeps the saved summary and ignores a late revision after Stop', async () => {
     const s = setup()
     const enhanced = '## Plan\n- Keep this.\n- And this.\n- Another point.\n'
     s.notes.setEnhanced(s.m.id, enhanced)
@@ -301,10 +357,10 @@ describe('hookNotes', () => {
     expect(s.prompts.every(prompt => !prompt.includes('Use a concise formal tone'))).toBe(true)
   })
 
-  it('off a Mac, a note waiting on the model to load says so; then it writes', async () => {
+  it.each([true, false])('reports a cold model load before reading (small Mac %s)', async smallMac => {
     let release!: () => void
     const load = new Promise<void>((resolve) => { release = resolve })
-    const s = setup({ load, showLoading: true })
+    const s = setup({ load, needsLoad: true, smallMac })
     s.stop(); s.transcribed()
     await vi.waitFor(() => expect(s.sent.at(-1)).toMatchObject({ status: 'waiting', step: 'loading' }))
     release(); await s.notes.written(s.m.id)
@@ -312,16 +368,86 @@ describe('hookNotes', () => {
     expect(s.sent.at(-1)?.step).toBeUndefined()
   })
 
-  it('a Mac shows no loading step (as before)', async () => {
+  it('never says the model is loading when it is already available', async () => {
     let release!: () => void
     const load = new Promise<void>((resolve) => { release = resolve })
     const s = setup({ load })
-    s.stop(); s.transcribed(); await wait(20)
+    s.stop(); s.transcribed()
+    await until(() => expect(s.signals).toHaveLength(1))
+    expect(s.sent.at(-1)?.step).toBeUndefined()
     expect(s.sent.some((v) => v.step === 'loading')).toBe(false)
     release(); await s.notes.written(s.m.id)
   })
 
-  it('from Stop until the summary is queued the notes say the transcript is being finished, then Summarizing as before', async () => {
+  it('reports the task ahead of a summary until its turn to load and read', async () => {
+    let finish!: () => void, load!: () => void
+    const s = setup({ needsLoad: true, load: new Promise<void>(resolve => { load = resolve }) })
+    const id = s.m.id
+    const other = s.queue.enqueue(() => new Promise<void>(resolve => { finish = resolve }), 'enhance', id)
+    const run = s.notes.writeAgain(id)
+    expect(s.sent.at(-1)).toMatchObject({ status: 'waiting', step: 'queued' })
+    expect(s.notes.view(id).reading).toBeUndefined()
+    expect(s.signals).toHaveLength(0)
+    finish(); await other
+    expect(s.sent.at(-1)).toMatchObject({ status: 'waiting', step: 'loading' })
+    load(); await run
+    expect(s.sent.find(v => v.reading)?.reading).toBe('transcript')
+    expect(s.sent.filter(v => v.step).map(v => v.step)).toEqual(['queued', 'loading'])
+    expect(s.notes.view(id).status).toBe('done')
+  })
+
+  it('stops a summary behind another task without starting it when the queue clears', async () => {
+    const s = setup()
+    const id = s.m.id, enhanced = '## Decisions\n- Keep this edit.  \n'
+    s.store.setNotes(id, { enhanced, edited: true })
+    let finish!: () => void
+    const other = s.queue.enqueue(() => new Promise<void>(resolve => { finish = resolve }), 'chat')
+    const run = s.notes.writeAgain(id)
+    expect(s.notes.view(id).step).toBe('queued')
+    await s.notes.stop(id)
+    finish(); await Promise.all([other, run])
+    expect(s.signals).toHaveLength(0)
+    expect(s.notes.view(id)).toMatchObject({ status: 'stopped', draft: '', enhanced, edited: true })
+    expect(s.sent.at(-1)?.step).toBeUndefined()
+  })
+
+  it('reports a transcription backlog without another job, then the job ahead when transcription catches up', async () => {
+    let backlog = 40_000, finish!: () => void
+    const s = setup({ backlogMs: () => backlog })
+    const id = s.m.id
+    const run = s.notes.writeAgain(id)
+    expect(s.notes.view(id).step).toBe('backlog')
+    const question = s.queue.enqueue(() => new Promise<void>(resolve => { finish = resolve }), 'chat')
+    expect(s.notes.view(id).step).toBe('backlog')
+    backlog = 0
+    s.queue.recordingChanged()
+    expect(s.sent.at(-1)?.step).toBe('queued')
+    finish(); await Promise.all([run, question])
+    expect(s.notes.view(id).status).toBe('done')
+    expect(s.sent.find(v => v.reading)?.step).toBeUndefined()
+  })
+
+  it('replaces an interrupted draft with the recording hold while the model winds down', async () => {
+    let recording = false, finish!: () => void
+    const s = setup({ smallMac: true, recording: () => recording })
+    const id = s.m.id, enhanced = 'Keep this summary.'
+    s.store.setNotes(id, { enhanced, edited: true })
+    vi.spyOn(s.llm, 'chat').mockImplementationOnce(async (_prompt, token) => {
+      token('Partial')
+      await new Promise<void>(resolve => { finish = resolve })
+      return 'Abandoned draft'
+    })
+    const run = s.notes.writeAgain(id)
+    await until(() => expect(s.notes.view(id).draft).toBe('Partial'))
+    recording = true; s.queue.recordingChanged()
+    expect(s.sent.at(-1)).toMatchObject({ status: 'waiting', step: 'recording', draft: '', enhanced })
+    const stop = s.notes.stop(id)
+    finish(); await Promise.all([stop, run])
+    recording = false; s.queue.recordingChanged()
+    expect(s.sent.at(-1)).toMatchObject({ status: 'stopped', enhanced, edited: true })
+  })
+
+  it('finishes the transcript and identifies speakers before starting the summary', async () => {
     let named!: () => void, voiced!: () => void
     const s = setup({ named: () => new Promise<void>((r) => { named = r }), voiced: () => new Promise<void>((r) => { voiced = r }) })
     const seen = () => s.sent.map((v) => `${v.status}${v.step ? `/${v.step}` : ''}`).filter((x, i, all) => x !== all[i - 1])
@@ -334,7 +460,7 @@ describe('hookNotes', () => {
     expect(seen()).toEqual(['waiting/transcribing'])
     expect(s.prompts).toEqual([])
     // voices.forSummary resolves when the pass is done, or at VOICES_WAIT_MS with the pass put behind the summary
-    // (voicesPass.test.ts): either way the summary is queued now, and the status moves to Summarizing at that moment
+    // (voicesPass.test.ts): either way the summary is queued now
     voiced()
     await s.notes.written(s.m.id)
     expect(seen()).toEqual(['waiting/transcribing', 'waiting', 'writing', 'done'])
@@ -442,15 +568,38 @@ describe('hookNotes', () => {
     expect(s.store.meeting(s.m.id)!.state).toBe('done')
     expect(s.sent.map((v) => v.status)).toContain('writing')
   })
-  it('says "writing" only once the first words come; loading the model is still getting ready', async () => {
-    let loaded!: () => void
+  it.each([null, '## Previous summary\n- Keep this.\n'])('reads the whole transcript after loading and clears progress on the first words (previous summary %j)', async enhanced => {
+    let loaded!: () => void, token!: (text: string) => void, finish!: (text: string) => void
     const s = setup({ load: new Promise<void>((r) => { loaded = r }) })
-    s.stop(); s.transcribed(); await wait(10)
-    expect(s.notes.view(s.m.id).status).toBe('waiting')
-    expect(s.sent.map((v) => v.status)).not.toContain('writing')
-    loaded(); await wait(20)
-    // the first view that says writing already has words in it
-    expect(s.sent.find((v) => v.status === 'writing')?.draft).toContain('Plan')
+    const id = s.m.id
+    if (enhanced) s.notes.setEnhanced(id, enhanced)
+    const saved = s.store.notes(id)
+    vi.spyOn(s.llm, 'chat').mockImplementationOnce((_prompt, onToken) => new Promise<string>(resolve => {
+      token = onToken
+      finish = resolve
+    }))
+    if (!enhanced) { s.stop(); s.transcribed() }
+    const run = enhanced ? s.notes.writeAgain(id) : s.notes.written(id)
+    await until(() => expect(s.signals).toHaveLength(1))
+    expect(s.notes.view(id).status).toBe('waiting')
+    expect(s.sent.some(v => v.reading || v.status === 'writing')).toBe(false)
+    loaded()
+    await until(() => expect(token).toBeDefined())
+    expect(s.notes.view(id)).toMatchObject({ status: 'waiting', reading: 'transcript', enhanced, draft: '' })
+    token('## Plan')
+    expect(s.notes.view(id)).toMatchObject({ status: 'writing', enhanced, draft: '## Plan' })
+    expect(s.notes.view(id).reading).toBeUndefined()
+    expect(s.store.notes(id)).toEqual(saved)
+    finish('## Plan\n- Ship Tuesday.\n## Next steps\n- **You:** Send the plan.')
+    await run
+    expect(s.notes.view(id).status).toBe('done')
+    expect(s.notes.view(id).reading).toBeUndefined()
+  })
+  it('reads typed notes when there is no transcript', async () => {
+    const s = setup()
+    s.store.deleteSegments(s.store.segments(s.m.id).map(x => x.id))
+    await s.notes.writeAgain(s.m.id)
+    expect(s.sent.filter(v => v.reading).map(v => v.reading)).toEqual(['notes'])
     expect(s.notes.view(s.m.id).status).toBe('done')
   })
   it('waits for the names from the call before it writes, and writes with them', async () => {
@@ -531,6 +680,31 @@ describe('hookNotes', () => {
     await s.notes.writeAgain(s.m.id)
     expect(s.notes.view(s.m.id)).toMatchObject({ status: 'done' })
     expect(s.notes.view(s.m.id).enhanced).toContain('## Recovered\n- First successful notes.')
+  })
+  it('a note written by the local backup because the chosen AI couldn’t be reached says so quietly, until written again', async () => {
+    const s = setup()
+    s.transcribed()
+    s.llm.fallback = () => 'Written on this Mac because Claude couldn’t be reached.'
+    await s.notes.writeAgain(s.m.id)
+    expect(s.notes.view(s.m.id)).toMatchObject({ status: 'done', fallback: 'Written on this Mac because Claude couldn’t be reached.' })
+    delete s.llm.fallback
+    await s.notes.writeAgain(s.m.id)
+    expect(s.notes.view(s.m.id).fallback).toBeUndefined()
+  })
+  it('another AI that fails says why on the note, until the next try', async () => {
+    let failing = true
+    const s = setup({ reply: () => { if (failing) throw new NotesAiError('Yogurt couldn’t reach Ollama. Check that it’s running.'); return '## Plan\n- Ship.' } })
+    s.transcribed()
+    await s.notes.writeAgain(s.m.id)
+    expect(s.notes.view(s.m.id)).toMatchObject({ status: 'failed', error: 'Yogurt couldn’t reach Ollama. Check that it’s running.' })
+    failing = false
+    await s.notes.writeAgain(s.m.id)
+    expect(s.notes.view(s.m.id).error).toBeUndefined()
+    // anything else keeps the plain "couldn't generate" with no reason
+    s.llm.chat = async () => { throw new Error('engine crashed') }
+    await s.notes.writeAgain(s.m.id)
+    expect(s.notes.view(s.m.id)).toMatchObject({ status: 'failed' })
+    expect(s.notes.view(s.m.id).error).toBeUndefined()
   })
   it('after a restart, Write again still writes in the meeting\'s language, saved on the meeting', async () => {
     const s = setup()
@@ -694,15 +868,16 @@ describe('while a dictation holds a meeting\'s notes', () => {
     return { on: () => state.on, set: (on: boolean) => { state.on = on; state.queue!.dictationChanged() }, of: (queue: ReturnType<typeof createQueue>) => { state.queue = queue } }
   }
 
-  it('a summary stopped for it is held, with nothing else changed, and is a waiting summary again the moment it ends', async () => {
+  it.each([false, true])('clears an interrupted model request during dictation, then resumes without a stale hold (cold load %s)', async needsLoad => {
     const d = dictation()
     let release!: () => void
-    const s = setup({ dictating: d.on, load: new Promise<void>((r) => { release = r }) })
+    const s = setup({ dictating: d.on, needsLoad, load: new Promise<void>((r) => { release = r }) })
     d.of(s.queue)
     const id = s.m.id
     s.stop(); s.transcribed()
     await until(() => expect(s.signals).toHaveLength(1))
     expect(s.notes.view(id)).toMatchObject({ status: 'waiting' })
+    expect(s.notes.view(id).step).toBe(needsLoad ? 'loading' : undefined)
     expect(s.notes.view(id).held).toBeUndefined()
 
     d.set(true)
@@ -803,13 +978,14 @@ describe('while a dictation holds a meeting\'s notes', () => {
     s.stop(); s.transcribed()
     await until(() => expect(s.notes.status(id)).toBe('waiting'))
     d.set(true); await moment()
-    expect(s.notes.view(id).status).toBe('waiting')
+    expect(s.notes.view(id)).toMatchObject({ status: 'waiting', step: 'recording' })
     expect(s.notes.view(id).held).toBeUndefined()
     expect(s.sent.some((v) => v.held)).toBe(false)
     expect(s.heldChanged).toEqual([])
     // the recording ends first: only the dictation is in the way now
     recording = false; s.queue.recordingChanged()
     expect(s.notes.view(id)).toMatchObject({ status: 'waiting', held: 'dictation' })
+    expect(s.sent.at(-1)?.step).toBeUndefined()
     d.set(false)
     await until(() => expect(s.notes.view(id).status).toBe('done'))
   })

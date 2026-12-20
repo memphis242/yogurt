@@ -309,6 +309,17 @@ func stringProp(_ obj: AudioObjectID, _ sel: AudioObjectPropertySelector) -> Str
   guard AudioObjectGetPropertyData(obj, &a, 0, nil, &size, &s) == noErr, let v = s else { return nil }
   return v.takeRetainedValue() as String
 }
+/// AirPods and other Bluetooth headsets
+func isBluetooth(_ dev: AudioObjectID) -> Bool {
+  var a = address(kAudioDevicePropertyTransportType), t: UInt32 = 0, size = UInt32(MemoryLayout<UInt32>.size)
+  guard AudioObjectGetPropertyData(dev, &a, 0, nil, &size, &t) == noErr else { return false }
+  return t == kAudioDeviceTransportTypeBluetooth || t == kAudioDeviceTransportTypeBluetoothLE
+}
+func defaultOutput() -> AudioObjectID? {
+  var a = address(kAudioHardwarePropertyDefaultOutputDevice), dev = AudioObjectID(0), size = UInt32(MemoryLayout<AudioObjectID>.size)
+  guard AudioObjectGetPropertyData(system, &a, 0, nil, &size, &dev) == noErr, dev != kAudioObjectUnknown else { return nil }
+  return dev
+}
 func defaultInput() -> AudioObjectID? {
   var a = address(kAudioHardwarePropertyDefaultInputDevice), dev = AudioObjectID(0), size = UInt32(MemoryLayout<AudioObjectID>.size)
   guard AudioObjectGetPropertyData(system, &a, 0, nil, &size, &dev) == noErr, dev != kAudioObjectUnknown else { return nil }
@@ -1334,6 +1345,10 @@ if args.count >= 2, args[1] == "speech-locales" || args[1] == "speech-install" {
 // included, and the sound comes back.
 if args.count >= 2, args[1] == "mute-others" {
   guard audioCapturePermission() == 0 else { log("mute-others: System Audio Recording is not allowed"); exit(0) }
+  // Dictating into a Bluetooth headset (AirPods) that is also the speakers: a muting device built on it garbles its mic.
+  if let input = defaultInput(), let output = defaultOutput(), isBluetooth(input), isBluetooth(output) {
+    log("mute-others: dictating into a Bluetooth headset, other apps are not muted"); exit(0)
+  }
   var tap = AudioObjectID(kAudioObjectUnknown), agg = AudioObjectID(kAudioObjectUnknown)
   var proc: AudioDeviceIOProcID?
   /// set on the work queue once the device has run

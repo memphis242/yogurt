@@ -9,7 +9,7 @@ export const appShortcuts = () => [
   [t('New note'), '⌘N'],
   [t('Meetings'), '⌘1'], [t('Ask'), '⌘2'], [t('Trash'), '⌘3'],
   [t('Search and commands'), '⌘K'], [t('Show or hide Ask Yogurt'), '⌘J'], [t('Settings'), '⌘,'],
-  [t('Back'), '⌘['], [t('Forward'), '⌘]'], [t('Copy notes'), '⇧⌘C'], [t('Keyboard shortcuts'), '⌘/'],
+  [t('Back'), '⌘['], [t('Forward'), '⌘]'], [t('Copy notes'), '⇧⌘C'], [t('Copy transcript'), '⌥⌘C'], [t('Keyboard shortcuts'), '⌘/'],
 ].map(([label, mac]) => [label, keys(mac)] as const)
 
 const pc = (rows: readonly (readonly [string, string])[]) => rows.map(([label, mac]) => [label, keys(mac)] as const)

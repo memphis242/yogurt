@@ -7,7 +7,7 @@ import { EventEmitter } from 'node:events'
 import { PassThrough } from 'node:stream'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Capture, encodeFrame, hookCapture, setMicMuted, setRecordingPaused, recordingFinished, type CaptureProc } from '../src/main/capture'
-import { liveSilentMs, hookTranscription, transcribeRecorded, settleTranscription, transcriptPartials, speechLocaleFor, spokenChanged, stopTranscriptionServer, transcribing, releaseIdleSpeech, transcriptFinished, cancelTranscript } from '../src/main/asr'
+import { liveSilentMs, hookTranscription, stopTranscript, transcribeRecorded, settleTranscription, transcriptPartials, speechLocaleFor, spokenChanged, stopTranscriptionServer, transcribing, releaseIdleSpeech, transcriptFinished, cancelTranscript } from '../src/main/asr'
 import { noteTranscriptNotice } from '../src/renderer/src/components/Transcription'
 import type { Spoken } from '../src/shared/spoken'
 import type { TranscriptPartial } from '../src/shared/types'
@@ -848,6 +848,30 @@ describe('a meeting recorded before the speech model was in (#30)', () => {
     // the saved recording carries on from where its lines end (savedTranscription's fromMs), so no line comes twice
     expect(store.untranscribedMeetings().map((x) => x.id)).toEqual([m.id])
     expect(queued).toEqual([m.id])
+  })
+  it('stopped by the person while its last words are read, it ends at once and stays stopped: nothing is queued, the lines it has are kept', async () => {
+    let let_go!: () => void
+    const held = new Promise<void>((resolve) => { let_go = resolve })
+    let calls = 0
+    const queued: string[] = []
+    const r = rig('transcription-first', { holdMs: 0, queued: (id) => queued.push(id), transcriber: async (c) => { if (calls++) await held; return says(c) } })
+    const m = meeting()
+    r.begin(m); r.procs[0].say('them', 500); r.procs[0].say('them', 4000)
+    await vi.waitFor(() => expect(store.segments(m.id)).toHaveLength(1))
+    // while it records there is nothing of this kind to stop
+    expect(await stopTranscript(m.id)).toBe(false)
+    const ending = r.stop(m)
+    await vi.waitFor(() => expect(calls).toBe(2))
+    expect(await stopTranscript(m.id)).toBe(true)
+    await ending
+    expect(transcribing()).toBe(false)
+    expect(store.meeting(m.id)).toMatchObject({ transcriptionPending: true, transcriptionState: 'stopped' })
+    expect(store.untranscribedMeetings()).toEqual([])
+    expect(queued).toEqual([])
+    // the answer that was on its way is not written: the saved recording is read from where the lines end instead
+    let_go(); await tick()
+    expect(store.segments(m.id).map((x) => x.startMs)).toEqual([500])
+    expect(await stopTranscript(m.id)).toBe(false)
   })
   it('without the model yet, nothing happens and the meeting keeps waiting', async () => {
     rig('transcription-first', { modelPath: () => undefined })

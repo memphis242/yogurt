@@ -41,8 +41,9 @@ test('keyboard regeneration focuses the optional note, respects Search, and rest
     await page.keyboard.press('Enter')
     const dialog = page.getByRole('dialog', { name: 'Regenerate summary' })
     await expect(dialog).toBeVisible()
-    await expect(dialog).toHaveAttribute('aria-describedby', 'note-rewrite-description')
     await expect(page.getByTestId('note-regenerate-input')).toBeFocused()
+    // the warning describes the field it applies to: it goes away once a note is typed
+    await expect(page.getByTestId('note-regenerate-input')).toHaveAttribute('aria-describedby', 'note-rewrite-description')
     await page.keyboard.press('Meta+k')
     await expect(page.getByTestId('search-input')).toBeFocused()
     await page.keyboard.press('Escape')

@@ -75,8 +75,90 @@ it('Ask uses tool calls for everyone: no Beta switch for it, and settings saved 
   expect(BETA_FEATURES.some(f => (f.key as string) === 'askAgent')).toBe(false)
   const source = readFileSync(new URL('../src/main/index.ts', import.meta.url), 'utf8')
   expect(source).toContain('betaEnabled: () => true,')
-  // the stand-in model of test mode makes no tool calls, so tests ask the one-shot way it can answer
-  expect(source).toContain('agentEnabled: () => !isFake() && agentEnabled(')
+  // the stand-in model of test mode makes no tool calls, so tests ask the one-shot way it can answer; so does another
+  // AI picked for notes (Settings → Models): tools need this computer's model
+  expect(source).toContain('agentEnabled: () => !isFake() && model.local() && agentEnabled(')
   expect(source).not.toContain("'askAgent'")
   expect(source).not.toContain('YOGURT_ASK_AGENT')
+})
+
+it.each([[false, false], [false, true], [true, true]])('saves follow-ups immediately and answers them in order with completed history (improved %s, scoped %s)', async (enabled, scoped) => {
+  const r = await rig(enabled, true, scoped)
+  const questions = ['What was Standup about today?', 'What was decided at Standup today?', 'What is left from Standup today?']
+  const first = r.api.ask(r.id, questions[0])
+  await r.began
+  r.api.draft(r.id, questions[1])
+  const second = r.api.ask(r.id, questions[1])
+  const third = r.api.ask(r.id, questions[2])
+  const waiting = r.api.view(r.id)!
+  expect(waiting.draft).toBe('')
+  expect(waiting.turns.map(t => t.status)).toEqual(['answering', 'waiting', 'waiting'])
+  expect(r.library.turns(r.id).map(t => t.question)).toEqual(questions)
+  expect(waiting.turns[1].scope).toEqual(waiting.turns[0].scope)
+  expect(enabled ? r.agent : r.chat).toHaveBeenCalledOnce()
+  expect(() => r.api.context(r.id, [])).toThrow('current answer')
+  expect(() => r.api.regenerate(r.id, waiting.turns[1].id)).toThrow()
+  r.api.draft(r.id, 'Unsent draft')
+  r.release()
+  await Promise.all([first.done, second.done, third.done])
+  const prompts = enabled ? r.agent.mock.calls.map(([req]) => JSON.stringify(req.history)) : r.chat.mock.calls.map(([prompt]) => prompt)
+  expect(prompts).toHaveLength(3)
+  expect(prompts[1]).toContain(questions[0])
+  expect(prompts[1]).toContain('The paper guide is ready.')
+  expect(prompts[1]).not.toContain(questions[2])
+  expect(prompts[2]).toContain(questions[1])
+  const saved = hookConversations(r.deps).view(r.id)!
+  expect(saved.turns.map(t => t.status)).toEqual(['done', 'done', 'done'])
+  expect(saved.turns.map(t => t.id)).toEqual(waiting.turns.map(t => t.id))
+  expect(saved.draft).toBe('Unsent draft')
+})
+
+it('interrupts for the oldest queued turn once, even if a second click arrives after it starts', async () => {
+  const r = await rig(true, true, true)
+  const first = r.api.ask(r.id, 'What was Standup about today?')
+  await r.began
+  const second = r.api.ask(r.id, 'What was decided at Standup today?')
+  const third = r.api.ask(r.id, 'What is left from Standup today?')
+  r.api.draft(r.id, 'Unsent draft')
+  const [, oldest, later] = r.api.view(r.id)!.turns
+  r.api.stop(r.id, later.id)
+  expect(r.agent.mock.calls[0][2]?.aborted).toBe(false)
+  r.api.stop(r.id, oldest.id)
+  expect(r.agent.mock.calls[0][2]?.aborted).toBe(true)
+  await vi.waitFor(() => expect(r.agent).toHaveBeenCalledTimes(2))
+  expect(r.api.view(r.id)!.turns.map(t => t.status)).toEqual(['stopped', 'answering', 'waiting'])
+  r.api.stop(r.id, oldest.id)
+  r.release()
+  await Promise.all([first.done, second.done, third.done])
+  expect(r.agent).toHaveBeenCalledTimes(3)
+  const view = r.api.view(r.id)!
+  expect(view.turns.map(t => t.status)).toEqual(['stopped', 'done', 'done'])
+  expect(view.draft).toBe('Unsent draft')
+})
+
+it.each(['stop', 'fail', 'delete', 'forget'])('settles follow-ups after %s without using an unfinished answer', async end => {
+  const r = await rig(false, false, true)
+  let release!: () => void
+  const held = new Promise<void>(resolve => { release = resolve })
+  r.chat.mockImplementationOnce(async (_prompt, token) => {
+    token('Unfinished sentence')
+    await held
+    if (end === 'fail') throw new Error('Interrupted')
+    return 'Late answer'
+  })
+  const first = r.api.ask(r.id, 'First question?')
+  await vi.waitFor(() => expect(r.chat).toHaveBeenCalledOnce())
+  const second = r.api.ask(r.id, 'Next question?')
+  if (end === 'stop') r.api.stop(r.id)
+  if (end === 'delete') r.api.remove(r.id)
+  if (end === 'forget') r.api.forgetMeeting(r.api.view(r.id)!.chips[0].id)
+  release()
+  await Promise.all([first.done, second.done])
+  if (end === 'delete' || end === 'forget') {
+    expect(r.chat).toHaveBeenCalledOnce()
+    expect(r.api.view(r.id)?.turns.map(t => t.status)).toEqual(end === 'delete' ? undefined : ['stopped', 'stopped'])
+  } else {
+    expect(r.api.view(r.id)?.turns.map(t => t.status)).toEqual([end === 'stop' ? 'stopped' : 'failed', 'done'])
+    expect(r.chat.mock.calls[1][0]).not.toMatch(/First question|Unfinished sentence|Late answer/)
+  }
 })

@@ -217,3 +217,108 @@ it.each([false, true])('keeps each saved turn in its captured presentation when 
     if (captured) expect(html.match(/<button[^>]*data-testid="chat-regenerate-answer"[^>]*>/)?.[0].includes('disabled=""')).toBe(!enabled)
   }
 })
+
+it.each([true, false])('sends the open note separately from the selected scope only in the panel (panel %s)', panel => {
+  const ask = vi.fn().mockResolvedValue('chat')
+  vi.stubGlobal('window', { matchMedia: () => ({ matches: false }), yogurt: { conversations: { ask } } })
+  vi.stubGlobal('document', { activeElement: null })
+  const initial: ConversationView = { askBeta: true, id: 'chat', title: '', chips: [{ kind: 'meeting', id: 'selected', title: 'Review' }],
+    draft: 'Rename this', draftChips: [], firstChips: null, turns: [], waitsForMeeting: false, waitsForModel: false }
+  renderToStaticMarkup(createElement(AskConversation, { id: initial.id, initial, panel, openMeetingId: 'open', onSelect() {}, onDeleted() {}, onSource() {} }))
+  const form = vi.mocked(jsxDEV).mock.calls.filter(([type]) => type === 'form').at(-1)![1] as ComponentProps<'form'>
+  form.onSubmit!({ preventDefault() {} } as Parameters<NonNullable<typeof form.onSubmit>>[0])
+  expect(ask).toHaveBeenCalledWith('chat', 'Rename this', panel ? 'open' : undefined)
+})
+
+it.each([true, false])('Enter queues during an answer and leaves Stop on the active turn (panel %s)', panel => {
+  const ask = vi.fn().mockResolvedValue('thread'), stop = vi.fn()
+  vi.stubGlobal('window', { matchMedia: () => ({ matches: false }), yogurt: { conversations: { ask, stop } } })
+  vi.stubGlobal('document', { activeElement: null })
+  const initial: ConversationView = { askBeta: true, id: 'thread', title: 'Plan', chips: [], draft: 'When is it due?', draftChips: [], firstChips: [],
+    turns: [{ id: 1, question: 'What was decided?', status: 'answering', answer: 'The plan', sources: [] }], waitsForMeeting: false, waitsForModel: false }
+  const render = () => renderToStaticMarkup(createElement(AskConversation, { id: initial.id, initial, panel, openMeetingId: 'note', onSelect() {}, onDeleted() {}, onSource() {} }))
+  render()
+  const input = vi.mocked(jsxDEV).mock.calls.filter(([type]) => type === 'textarea').at(-1)![1] as ComponentProps<'textarea'>
+  const enter = (shiftKey: boolean, isComposing: boolean) => input.onKeyDown!({ key: 'Enter', shiftKey, nativeEvent: { isComposing }, preventDefault() {} } as React.KeyboardEvent<HTMLTextAreaElement>)
+  enter(true, false); enter(false, true)
+  expect(ask).not.toHaveBeenCalled()
+  enter(false, false)
+  expect(ask).toHaveBeenCalledExactlyOnceWith('thread', initial.draft, panel ? 'note' : undefined)
+  initial.turns.push({ id: 2, question: initial.draft, status: 'waiting', answer: '', sources: [] })
+  initial.draft = ''
+  const html = render()
+  expect(html).toContain('data-status="waiting"')
+  expect(html).toContain('When is it due?')
+  expect(html).not.toContain('>Waiting<')
+  expect(html.replace(/<[^>]+>/g, '')).toContain('Queued · ⌘↩ to send now')
+  expect(html).toContain('aria-busy="true"')
+  const button = vi.mocked(jsxDEV).mock.calls.filter(([type, props]) => type === 'button' && (props as { 'aria-label'?: string })['aria-label'] === 'Stop').at(-1)![1] as ComponentProps<'button'>
+  button.onClick!({} as React.MouseEvent<HTMLButtonElement>)
+  expect(stop).toHaveBeenCalledExactlyOnceWith('thread')
+  initial.turns[0].status = 'waiting'
+  initial.turns[0].answer = ''
+  const held = render()
+  expect(held.match(/Queued ·/g)).toHaveLength(1)
+  expect(held).toContain('Thinking…')
+})
+
+it.each([['darwin', true], ['win32', false], ['linux', true]] as const)('the %s shortcut and either queued line send the oldest question and preserve the draft', (os, panel) => {
+  const stop = vi.fn(), ask = vi.fn(), mac = os === 'darwin'
+  vi.stubGlobal('window', { matchMedia: () => ({ matches: true }), yogurt: { os, conversations: { stop, ask } } })
+  const initial: ConversationView = { askBeta: true, id: 'queue', title: 'Plan', chips: [], draft: 'Still typing', draftChips: [], firstChips: [],
+    turns: [
+      { id: 3, question: 'What was decided?', status: 'answering', answer: 'The plan', sources: [] },
+      { id: 5, question: 'When is it due?', status: 'waiting', answer: '', sources: [] },
+      { id: 8, question: 'Who will review it?', status: 'waiting', askBeta: false, answer: '', sources: [] },
+    ], waitsForMeeting: false, waitsForModel: false }
+  const render = () => renderToStaticMarkup(createElement(AskConversation, { id: initial.id, initial, panel, onSelect() {}, onDeleted() {}, onSource() {} }))
+  const html = render()
+  const queued = html.split('data-status="waiting"').slice(1)
+  expect(queued).toHaveLength(2)
+  for (const [i, row] of queued.entries()) {
+    const content = row.split('</div>')[0]
+    expect(content).not.toMatch(/Waiting|thinking-dots|chat-progress|chat-step|chat(?:-page)?-answer/)
+    expect(content.replace(/<[^>]+>/g, '')).toContain(initial.turns[i + 1].question + (mac ? 'Queued · ⌘↩ to send now' : 'Queued · Ctrl+Enter to send now'))
+  }
+  const calls = vi.mocked(jsxDEV).mock.calls
+  const input = calls.filter(([type]) => type === 'textarea').at(-1)![1] as ComponentProps<'textarea'>
+  const enter = (modifiers = {}, isComposing = false) => input.onKeyDown!({
+    key: 'Enter', metaKey: mac, ctrlKey: !mac, nativeEvent: { isComposing }, preventDefault() {}, stopPropagation() {}, ...modifiers,
+  } as React.KeyboardEvent<HTMLTextAreaElement>)
+  enter({}, true); enter({ shiftKey: true }); enter({ repeat: true })
+  expect(stop).not.toHaveBeenCalled()
+  enter()
+  expect(stop).toHaveBeenCalledExactlyOnceWith('queue', 5)
+  const buttons = calls.filter(([type, props]) => type === 'button' && (props as ComponentProps<'button'>)['aria-keyshortcuts'])
+  expect(buttons).toHaveLength(2)
+  for (const [, props] of buttons) {
+    const button = props as ComponentProps<'button'>
+    expect(button['aria-keyshortcuts']).toBe(mac ? 'Meta+Enter' : 'Control+Enter')
+    expect(button['aria-description']).toBe('When is it due?')
+    button.onClick!({} as React.MouseEvent<HTMLButtonElement>)
+  }
+  expect(stop.mock.calls).toEqual([['queue', 5], ['queue', 5], ['queue', 5]])
+  expect(ask).not.toHaveBeenCalled()
+  initial.turns[0].status = 'stopped'
+  initial.turns[1].status = 'answering'
+  initial.turns[1].answer = 'On Friday.'
+  const advanced = render()
+  expect(advanced.match(/Queued ·/g)).toHaveLength(1)
+  expect(advanced).toContain('On Friday.')
+  expect(advanced).toContain(initial.draft)
+})
+
+it('keeps the meeting and model waits distinct from a queued question', () => {
+  vi.stubGlobal('window', { matchMedia: () => ({ matches: false }) })
+  const initial: ConversationView = { id: 'hold', title: 'Plan', chips: [], draft: '', draftChips: [], firstChips: [],
+    turns: [{ id: 1, question: 'What was decided?', status: 'waiting', answer: '', sources: [] }], waitsForMeeting: true, waitsForModel: false }
+  const render = () => renderToStaticMarkup(createElement(AskConversation, { id: initial.id, initial, onSelect() {}, onDeleted() {}, onSource() {} }))
+  const meeting = render()
+  expect(meeting).toContain('will answer once the meeting ends.')
+  expect(meeting).not.toContain('Queued')
+  initial.waitsForMeeting = false
+  initial.waitsForModel = true
+  const downloading = render()
+  expect(downloading).toContain('Getting ready to answer.')
+  expect(downloading).not.toContain('Queued')
+})
