@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { moveTarget } from './agentActions'
+import { approvedMoveTarget } from './agentActions'
 import { restoreMeetingTitle } from '../meeting'
 import type { Store } from '../store'
 import type { NotesModel } from '../notes/model'
@@ -38,7 +38,7 @@ type AskOptions = { scope?: string[]; openMeetingId?: string }
 
 type Deps = {
   search?: AskThread
-  store: Pick<Store, 'meeting' | 'notes' | 'segments' | 'segmentHits' | 'speakerOrder' | 'searchLines' | 'searchMatches' | 'folders' | 'folderMeetingIds' | 'writeAtomically' | 'addToFolder' | 'removeFromFolder' | 'folderSuggestion' | 'reopenFolderSuggestion' | 'canUndoMove'>; library: Library; indexer: Pick<Indexer, 'ensure' | 'vectors'>; embedder: Pick<Embedder, 'query' | 'ready'>
+  store: Pick<Store, 'meeting' | 'notes' | 'segments' | 'segmentHits' | 'speakerOrder' | 'searchLines' | 'searchMatches' | 'folders' | 'foldersOf' | 'folderMeetingIds' | 'writeAtomically' | 'addToFolder' | 'removeFromFolder' | 'folderSuggestion' | 'reopenFolderSuggestion' | 'canUndoMove'>; library: Library; indexer: Pick<Indexer, 'ensure' | 'vectors'>; embedder: Pick<Embedder, 'query' | 'ready'>
   queue: Pick<Queue, 'enqueue'>; model: Pick<NotesModel, 'llm'> & Partial<Pick<NotesModel, 'needsLoad'>>
   /** the notes model runs without the graphics card: Ask gets AGENT_CPU_MS */
   onProcessor?: () => boolean
@@ -335,8 +335,7 @@ export function hookConversations(p: Deps) {
       const next: AgentStep = { ...step, call: { ...step.call, status: approve ? 'done' : 'dismissed' } }
       const saved = p.store.writeAtomically(() => {
         if (approve) {
-          const target = moveTarget(p.store, change.meetingId, change.folderName)
-          if (!target?.folder || target.folder.id !== change.folderId || target.folder.name !== change.folderName) return false
+          if (!approvedMoveTarget(p.store, change.meetingId, change.folderId, change.folderName)) return false
           const moveId = randomUUID()
           const pending = p.store.folderSuggestion(change.meetingId).state === 'pending'
           p.store.addToFolder(change.folderId, change.meetingId, moveId)

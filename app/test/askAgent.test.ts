@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { initMeetings, renameMeeting } from '../src/main/meeting'
 import { hookConversations } from '../src/main/library/conversations'
 import { openStore, type Store } from '../src/main/store'
@@ -966,4 +966,69 @@ it('a short folder name one letter off an ordinary word does not turn a question
   const turn = r.api.view(r.id)!.turns[0]
   expect(turn.steps?.some(s => s.kind === 'move')).toBe(false)
   expect(turn.steps?.some(s => s.kind === 'found')).toBe(true)
+})
+
+describe('moving into nested folders', () => {
+  function tree() {
+    const r = renameRig()
+    const work = r.store.createFolder('Work'), personal = r.store.createFolder('Personal')
+    const acme = r.store.createFolder('Acme', undefined, undefined, work.id)
+    const workNotes = r.store.createFolder('Notes', undefined, undefined, work.id)
+    const homeNotes = r.store.createFolder('Notes', undefined, undefined, personal.id)
+    return { ...r, work, personal, acme, workNotes, homeNotes }
+  }
+  const pending = (r: ReturnType<typeof tree>) => r.api.view(r.id)!.turns.at(-1)!.steps?.at(-1)
+
+  it('resolves same-named folders by path in the tool call', async () => {
+    const r = tree()
+    r.agent.mockImplementationOnce(async req => answer(req.history, '', [{ name: 'move_meeting', args: { folder: 'Personal > Notes' } }]))
+    await r.api.ask(r.id, 'File this meeting under Notes', r.panel).done
+    expect(pending(r)).toMatchObject({ call: { status: 'pending' }, action: { folderId: r.homeNotes.id, folderName: 'Personal / Notes' } })
+  })
+
+  it('asks by path and takes the path, or the parent and name, as the reply', async () => {
+    const r = tree()
+    r.agent.mockImplementationOnce(async req => answer(req.history, '', [{ name: 'move_meeting', args: { folder: 'Notes' } }]))
+    await r.api.ask(r.id, 'File this meeting under Notes', r.panel).done
+    const asked = r.api.view(r.id)!.turns[0]
+    expect(asked.answer).toContain('Work / Notes')
+    expect(asked.answer).toContain('Personal / Notes')
+    await r.api.ask(r.id, 'Work / Notes', r.panel).done
+    expect(pending(r)).toMatchObject({ action: { folderId: r.workNotes.id, folderName: 'Work / Notes' } })
+    expect(r.agent).toHaveBeenCalledOnce()
+    r.agent.mockImplementationOnce(async req => answer(req.history, '', [{ name: 'move_meeting', args: { folder: 'Notes' } }]))
+    await r.api.ask(r.id, 'File this meeting under Notes', r.panel).done
+    await r.api.ask(r.id, 'personal notes', r.panel).done
+    expect(pending(r)).toMatchObject({ action: { folderId: r.homeNotes.id } })
+  })
+
+  it('approves a collision-labelled move and undoes it', async () => {
+    const r = tree()
+    r.agent.mockImplementationOnce(async req => answer(req.history, '', [{ name: 'move_meeting', args: { folder: 'Work/Notes' } }]))
+    await r.api.ask(r.id, 'File this meeting under Notes', r.panel).done
+    const turn = r.api.view(r.id)!.turns[0]
+    expect(r.api.decideAction(r.id, turn.id, true)).toBe(true)
+    expect(r.store.foldersOf(r.chip.id).map(f => f.id)).toEqual([r.workNotes.id])
+    expect(r.api.undoAction(r.id, turn.id)).toBe(true)
+    expect(r.store.foldersOf(r.chip.id)).toEqual([])
+  })
+
+  it('accepts a parent folder when the meeting sits in its subfolder, and refuses only direct membership', async () => {
+    const r = tree()
+    r.store.addToFolder(r.acme.id, r.chip.id)
+    r.agent.mockImplementationOnce(async req => answer(req.history, '', [{ name: 'move_meeting', args: { folder: 'Work' } }]))
+    await r.api.ask(r.id, 'File this meeting under Work', r.panel).done
+    expect(pending(r)).toMatchObject({ call: { status: 'pending' }, action: { folderId: r.work.id } })
+    r.store.addToFolder(r.work.id, r.chip.id)
+    r.agent.mockImplementationOnce(async req => answer(req.history, '', [{ name: 'move_meeting', args: { folder: 'Work' } }]))
+    await r.api.ask(r.id, 'File this meeting under Work', r.panel).done
+    expect(r.api.view(r.id)!.turns.at(-1)!.answer).toContain('already in')
+  })
+
+  it('keeps flat folders working: a unique name stays a plain name', async () => {
+    const r = renameRig(), solo = r.store.createFolder('Customers')
+    r.store.createFolder('Archive')
+    const turn = await askToMove(r)
+    expect(turn.steps?.at(-1)).toMatchObject({ action: { folderId: solo.id, folderName: 'Customers' } })
+  })
 })
