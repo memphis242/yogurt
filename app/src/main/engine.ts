@@ -66,7 +66,7 @@ export interface Engine {
 }
 
 /** load: checking the graphics or loading a model, where a graphics driver can crash the engine */
-type Pending = { resolve(v: unknown): void; reject(e: Error): void; onToken?: (t: string) => void; load?: boolean; model?: boolean; timer?: NodeJS.Timeout }
+type Pending = { resolve(v: unknown): void; reject(e: Error): void; onToken?: (t: string) => void; load?: boolean; model?: boolean; timer?: NodeJS.Timeout; /** the engine started on it (an embedding request with a watch) */ started?: () => void }
 type Loaded = { contextSize: number; gpu?: string | false; gpuLayers?: number }
 type Req = EngineRequest extends infer R ? (R extends { id: number } ? Omit<R, 'id'> : never) : never
 
@@ -188,6 +188,7 @@ export class UtilityEngine implements Engine {
       // thinking is never shown: only the answer streams. Any token (thinking too) means the model is writing.
       if (e.type === 'token') { if (p.timer) { clearTimeout(p.timer); p.timer = undefined; console.info(this.tag, 'first words') } if (!e.thought) p.onToken?.(e.text); return }
       if (e.type === 'timing') { console.info('TIMING', e.text); return }
+      if (e.type === 'started') { p.started?.(); return }
       this.pending.delete(e.id)
       clearTimeout(p.timer)
       if (e.type === 'result' && p.model) this.loaded = true
@@ -318,14 +319,18 @@ export class UtilityEngine implements Engine {
   }
   embed(modelPath: string, texts: string[], o?: { urgent?: boolean }) {
     const { id, done } = this.call<number[][]>({ type: 'embed', modelPath, texts, ...(o?.urgent ? { urgent: true } : {}) })
-    const ms = this.opts.embedMs
-    const p = this.pending.get(id)
-    // a stuck engine fails the request plainly and is stopped, so the next one starts a fresh process
-    if (ms && p) p.timer = setTimeout(() => {
-      if (this.pending.get(id) !== p) return
-      console.error(`${this.name}: embedding ${texts.length} text${texts.length === 1 ? '' : 's'} took over ${Math.round(ms / 1000)} s; stopping it, the next request starts it again`)
-      this.drop(() => new Error(`The ${this.name} took over ${Math.round(ms / 1000)} s to embed ${texts.length} text${texts.length === 1 ? '' : 's'} and was stopped; it starts again with the next request`))
-    }, ms)
+    const ms = this.opts.embedMs, p = this.pending.get(id)
+    // a stuck engine fails the request plainly and is stopped, so the next one starts a fresh process. The clock
+    // starts when the engine starts on it (started), not while it waits behind other requests
+    if (ms && p) p.started = () => {
+      clearTimeout(p.timer)
+      p.timer = setTimeout(() => {
+        if (this.pending.get(id) !== p) return
+        const what = `${texts.length} text${texts.length === 1 ? '' : 's'}`
+        console.error(`${this.name}: embedding ${what} took over ${Math.round(ms / 1000)} s; stopping it, the next request starts it again`)
+        this.drop(() => new Error(`The ${this.name} took over ${Math.round(ms / 1000)} s to embed ${what} and was stopped; it starts again with the next request`))
+      }, ms)
+    }
     return done
   }
   async unloadEmbed() { if (this.proc) await this.call({ type: 'unload-embed' }).done }

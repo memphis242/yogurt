@@ -129,7 +129,8 @@ export function createLlm(o: { platform?: string; log?: EngineLog } = {}) {
       const out: number[][] = []
       for (const t of texts) {
         const fit = clipToTokens(embedder.model, t, embedder.size)
-        if (fit.clipped) log('warn', `embedding: a text was ${fit.clipped} tokens over the ${embedder.size}-token context and was cut (it starts "${t.slice(0, 40).replace(/\s+/g, ' ')}...")`)
+        // sizes only: never the meeting's text
+        if (fit.clipped) log('warn', `embedding: a text of ${t.length} characters was ${fit.clipped} tokens over the ${embedder.size}-token context and was cut`)
         out.push(Array.from((await embedder.context.getEmbeddingFor(fit.text)).vector))
       }
       return out

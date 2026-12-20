@@ -57,6 +57,10 @@ describe('a stuck search engine', () => {
       const search = new UtilityEngine('engine.js', { cpuOnly: true, logName: 'search engine', embedMs: 1000 })
       const stuck = search.embed('/m/bge.gguf', ['hello'])
       const failed = expect(stuck).rejects.toThrow(/search engine took over 1 s/)
+      // waiting its turn behind other requests does not count
+      await vi.advanceTimersByTimeAsync(5000)
+      expect(procs).toHaveLength(1)
+      procs[0].emit('message', { id: procs[0].sent[0].id, type: 'started' })
       await vi.advanceTimersByTimeAsync(1001)
       await failed
       expect(errors).toHaveBeenCalledWith(expect.stringContaining('search engine: embedding 1 text took over 1 s'))

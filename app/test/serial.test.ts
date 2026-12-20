@@ -28,6 +28,17 @@ describe('prioritized', () => {
     await Promise.all([running, ...later])
     expect(order).toEqual(['running', 'search', 'batch 1', 'batch 2'])
   })
+  it('first tasks keep their own order among themselves, all before the others waiting', async () => {
+    const run = prioritized()
+    const order: string[] = []
+    let release!: () => void
+    const running = run(() => new Promise<void>((r) => { release = r }))
+    const later = [run(async () => { order.push('batch') }), run(async () => { order.push('search 1') }, true), run(async () => { order.push('search 2') }, true), run(async () => { order.push('batch 2') }), run(async () => { order.push('search 3') }, true)]
+    await new Promise((r) => setTimeout(r, 0))
+    release()
+    await Promise.all([running, ...later])
+    expect(order).toEqual(['search 1', 'search 2', 'search 3', 'batch', 'batch 2'])
+  })
   it('a failing task fails alone, and the next still runs', async () => {
     const run = prioritized()
     await expect(run(async () => { throw new Error('boom') })).rejects.toThrow('boom')

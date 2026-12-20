@@ -1,17 +1,17 @@
 import { createHash } from 'node:crypto'
 import type { Engine } from '../engine'
-import { docText, GEMMA_FORMAT, queryText, toVector, type EmbeddingFormat } from './vectors'
+import { docText, FORMAT_VERSION, GEMMA_FORMAT, queryText, toVector, type EmbeddingFormat } from './vectors'
 
 /**
  * The embedding model as the library needs it, once it is downloaded: in an engine process of its own (index.ts), so a
  * search never waits for the notes model. model() names what made a vector: the model, the dims kept and a hash of the
- * prompts and the length cut, so a new model or new prompts mean new vectors. format: how the model wants its texts
+ * prompts, the length cut and FORMAT_VERSION, so a new model or new prompts mean new vectors. format: how the model wants its texts
  * (the catalog's in the app; EmbeddingGemma's when not given).
  */
 export function createEmbedder(o: { engine: Pick<Engine, 'embed' | 'unloadEmbed'>; modelPath: () => string | undefined; id: string; dims: number; format?: EmbeddingFormat }) {
   const format = o.format ?? GEMMA_FORMAT
   if (!(o.dims > 0 && format.maxChars > 0 && format.query.includes('{query}') && format.document.includes('{text}'))) throw new Error(`The embedding model ${o.id} needs dims, maxChars and prompts with {query} and {text} (catalog.json embedding)`)
-  const key = `${o.id}@${o.dims}:${createHash('sha1').update(JSON.stringify([format.query, format.document, format.maxChars])).digest('hex').slice(0, 8)}`
+  const key = `${o.id}@${o.dims}:${createHash('sha1').update(JSON.stringify([FORMAT_VERSION, format.query, format.document, format.maxChars])).digest('hex').slice(0, 8)}`
   let used = false
   /** urgent: a search, answered before index batches already waiting in the engine */
   const run = async (texts: string[], urgent = false) => {

@@ -39,7 +39,7 @@ export function createHandler(llm: Llm, send: (e: EngineEvent) => void) {
   return async (req: EngineRequest) => {
     if (req.type === 'chat' || req.type === 'preload' || req.type === 'agent') aborts.set(req.id, new AbortController())
     try {
-      const result = req.type === 'abort' ? aborts.get(req.targetId)?.abort() : await run(() => handle(req), req.type === 'embed' && !!req.urgent)
+      const result = req.type === 'abort' ? aborts.get(req.targetId)?.abort() : await run(() => { if (req.type === 'embed') send({ id: req.id, type: 'started' }); return handle(req) }, req.type === 'embed' && !!req.urgent)
       send({ id: req.id, type: 'result', data: result ?? null })
     } catch (err) {
       send({ id: req.id, type: 'error', message: err instanceof Error ? err.message : String(err), code: err instanceof InsufficientMemoryError ? 'OOM' : undefined })

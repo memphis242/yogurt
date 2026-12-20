@@ -12,6 +12,12 @@ import type { ChunkKind } from './chunks'
  */
 export type EmbeddingFormat = { query: string; document: string; maxChars: number }
 
+/**
+ * How the code below turns texts into what the model reads and its output into a vector (docText, queryText,
+ * toVector): part of every vector's name, so a change to them is a new number and the library is read again
+ */
+export const FORMAT_VERSION = 1
+
 /** EmbeddingGemma's prompts; a chunk of about 300 words is cut well inside its 2,048 tokens */
 export const GEMMA_FORMAT: EmbeddingFormat = { query: 'task: search result | query: {query}', document: 'title: {title} | text: {text}', maxChars: 6000 }
 

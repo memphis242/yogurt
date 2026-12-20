@@ -372,3 +372,26 @@ describe('a pass over the whole library', () => {
     expect([r.library.hasChunks(a.id), r.library.hasChunks(b.id)]).toEqual([true, true])
   })
 })
+
+describe('a search engine stopped part way (the watchdog, a crash)', () => {
+  it('the job fails, is reported until one works, and is tried again by itself with what it had left', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      let fail = true
+      const r = rig({ embedPath: '/m/e.gguf', onEmbed: () => { if (fail) throw new Error('The search engine took over 60 s to embed 4 texts and was stopped') } })
+      meeting(r.store, 'Planning', ['we talked about the launch'])
+      const done = r.indexer.schedule()
+      await vi.advanceTimersByTimeAsync(100)
+      await done
+      expect(r.indexer.failure()).toMatch(/took over 60 s/)
+      expect(errors).toHaveBeenCalledWith(expect.stringContaining('trying again in 30 s'), expect.anything())
+      expect(r.library.vectors(r.embedder.model())).toEqual([])
+      fail = false
+      await vi.advanceTimersByTimeAsync(30_000)
+      for (let i = 0; i < 50 && !r.library.vectors(r.embedder.model()).length; i++) await vi.advanceTimersByTimeAsync(10)
+      expect(r.library.vectors(r.embedder.model())).toHaveLength(1)
+      expect(r.indexer.failure()).toBeUndefined()
+    } finally { vi.useRealTimers() }
+  })
+})

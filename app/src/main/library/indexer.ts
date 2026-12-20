@@ -6,8 +6,11 @@ import type { Embedder } from './embedder'
 import { chunkNotes, chunkTranscript, type ChunkKind } from './chunks'
 import { VectorIndex } from './vectors'
 
-/** chunks embedded per request: a stop waits for one batch at most (well under a second) */
-const BATCH = 8
+/** chunks embedded per request: a stop, and a search waiting in the search engine, wait for one batch at most */
+const BATCH = 4
+/** after a job fails, it is tried again after this long, twice as long each time it fails again, up to RETRY_MAX_MS */
+const RETRY_MS = 30_000
+const RETRY_MAX_MS = 30 * 60_000
 /** meetings listed at a time in a pass over the whole library */
 const PAGE = 100
 /**
@@ -177,14 +180,30 @@ export function createIndexer(o: { store: Pick<Store, 'meeting' | 'segments' | '
     }
   }
 
+  /** why the last job failed, until one works; and when it is tried again */
+  let failed: string | undefined
+  let retryMs = RETRY_MS
+  let retry: ReturnType<typeof setTimeout> | undefined
   /** the job put in the queue, unless it waits or runs there already; resolves when nothing asked for is left to do */
-  const start = (): Promise<void> => job ??= o.queue.enqueue(run, 'index').then(() => true, (e) => { console.error('indexing meetings failed', e); return false }).then((ok) => {
+  const start = (): Promise<void> => job ??= o.queue.enqueue(run, 'index').then(() => true, (e) => {
+    failed = e instanceof Error ? e.message : String(e)
+    console.error(`indexing meetings failed; trying again in ${Math.round(retryMs / 1000)} s`, e)
+    // what it had left is still to do (unread chunks, a pass due): the same job, later
+    clearTimeout(retry)
+    retry = setTimeout(() => { retry = undefined; void start() }, retryMs)
+    retry.unref?.()
+    retryMs = Math.min(retryMs * 2, RETRY_MAX_MS)
+    return false
+  }).then((ok) => {
     job = undefined
+    if (ok) { failed = undefined; retryMs = RETRY_MS }
     // asked for in the moment between the job's last look and its end
     if (ok && (changed.size || everything)) return start()
   })
 
   return {
+    /** why the last index job failed, until one works (it is tried again by itself) */
+    failure: () => failed,
     /** one pass over the whole library, outside the queue */
     pass: (signal: AbortSignal) => { everything = true; return run(signal) },
     /** the whole library gone over, through the queue; resolves when it is done */
