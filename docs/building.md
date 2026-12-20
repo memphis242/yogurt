@@ -12,6 +12,14 @@
   sudo apt install libpulse-dev pkg-config libvulkan-dev glslc spirv-headers
   ```
 
+  On Fedora, Node.js 24 and those packages are:
+
+  ```sh
+  sudo dnf install nodejs24 pulseaudio-libs-devel pkgconf-pkg-config vulkan-headers vulkan-loader-devel glslc spirv-headers-devel cmake gcc-c++
+  # make `node` and `npm` Node 24 (Fedora keeps node-22 alongside)
+  sudo dnf install --allowerasing nodejs24-bin nodejs24-npm-bin
+  ```
+
 On Linux, clone into a folder whose path has no spaces: Electron's sandbox can't start from one.
 
 ## Run it
@@ -21,7 +29,7 @@ git clone https://github.com/FrigadeHQ/yogurt.git
 cd yogurt
 pnpm install --frozen-lockfile
 pnpm -C app native   # builds the audio, system and transcription helpers (first time, and after they change)
-pnpm dev             # opens Yogurt from source
+pnpm dev             # opens Yogurt from source (stops with the fix if the helpers aren't built)
 ```
 
 The first run downloads the AI models, like the installed app.

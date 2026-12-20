@@ -4,6 +4,7 @@
 //   The app's own relaunch (src/main/display.ts) ends the first Electron, and electron-vite stops the dev server with it.
 // - Linux where unprivileged user namespaces are off (Ubuntu 24.04): Electron's chrome-sandbox has to be root's with
 //   mode 4755, and the folder can't have a space in its path (Chromium splits the helper's command at spaces).
+// - The native helpers (pnpm -C app native) are built: without them setup ends in "whisper-server could not start".
 import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { createRequire } from 'node:module'
@@ -45,6 +46,14 @@ export function sandboxProblems({ platform, env, usernsRestricted, sandbox, elec
   return problems
 }
 
+/** the helpers a real (not fake) run starts from resources/bin; fake mode stands in for all of them */
+export function missingHelpers({ platform, env, exists, bin }) {
+  if (env.YOGURT_FAKE === '1') return []
+  const exe = (name) => (platform === 'win32' ? `${name}.exe` : name)
+  const names = platform === 'darwin' ? ['whisper-server'] : ['whisper-server', 'yogurt-audio', 'yogurt-system']
+  return names.map((name) => join(bin, exe(name))).filter((file) => !exists(file))
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const scripts = dirname(fileURLToPath(import.meta.url))
   const app = join(scripts, '..')
@@ -70,6 +79,13 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const problems = sandboxProblems({ platform: process.platform, env: process.env, usernsRestricted, sandbox, electronDir })
   if (problems.length) {
     console.error(`${problems.join('\n\n')}\n\nOr skip Electron's sandbox for this run: ELECTRON_DISABLE_SANDBOX=1 pnpm dev`)
+    process.exit(1)
+  }
+
+  const preview = process.argv.some((a) => a === '--preview' || a === '--first-run-preview')
+  const missing = real || preview ? [] : missingHelpers({ platform: process.platform, env, exists: existsSync, bin: join(app, 'resources', 'bin') })
+  if (missing.length) {
+    console.error(`The native helpers are not built; setup can't transcribe without them. Missing:\n  ${missing.join('\n  ')}\n\nBuild them (first time, and after they change):\n  pnpm -C app native\nOr run without them, with a fake transcriber and notes model:\n  YOGURT_FAKE=1 pnpm dev`)
     process.exit(1)
   }
 
