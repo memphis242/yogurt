@@ -1,17 +1,17 @@
 import { InsufficientMemoryError } from 'node-llama-cpp'
-import { serial } from './serial'
+import { prioritized } from './serial'
 import type { createLlm } from './llm'
 import type { EngineEvent, EngineRequest } from '../shared/engine-protocol'
 
 type Llm = Pick<ReturnType<typeof createLlm>, 'load' | 'unload' | 'count' | 'chat' | 'preload' | 'embed' | 'unloadEmbed' | 'probe'> & Partial<Pick<ReturnType<typeof createLlm>, 'agent'>>
 
 /**
- * The worker's requests, one at a time (a load disposes the context a chat is using). A chat's stop switch exists
+ * The worker's requests, one at a time (a load disposes the context a chat is using); a search's embedding goes before requests still waiting. A chat's stop switch exists
  * from the moment the request arrives, so stopping one still waiting its turn means it never starts.
  */
 export function createHandler(llm: Llm, send: (e: EngineEvent) => void) {
   const aborts = new Map<number, AbortController>()
-  const run = serial()
+  const run = prioritized()
 
   const handle = async (req: EngineRequest): Promise<unknown> => {
     if (req.type === 'load') return llm.load(req.modelPath, req.contextSize, req.minContext, req.gpuLayers)
@@ -39,7 +39,7 @@ export function createHandler(llm: Llm, send: (e: EngineEvent) => void) {
   return async (req: EngineRequest) => {
     if (req.type === 'chat' || req.type === 'preload' || req.type === 'agent') aborts.set(req.id, new AbortController())
     try {
-      const result = req.type === 'abort' ? aborts.get(req.targetId)?.abort() : await run(() => handle(req))
+      const result = req.type === 'abort' ? aborts.get(req.targetId)?.abort() : await run(() => handle(req), req.type === 'embed' && !!req.urgent)
       send({ id: req.id, type: 'result', data: result ?? null })
     } catch (err) {
       send({ id: req.id, type: 'error', message: err instanceof Error ? err.message : String(err), code: err instanceof InsufficientMemoryError ? 'OOM' : undefined })

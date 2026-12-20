@@ -14,17 +14,18 @@ import { outOfGraphicsMemory, type EngineMessage } from '../shared/engine-protoc
 const toHistory = (messages: EngineMessage[]): ChatHistoryItem[] =>
   messages.map((m) => (m.role === 'system' ? { type: 'system', text: m.content } : m.role === 'user' ? { type: 'user', text: m.content } : { type: 'model', response: [m.content] }))
 
-/** where the engine's own lines go: the worker sends them to main.log (a utility process's console reaches only a terminal) */
 /**
  * A text for an embedding context of `size` tokens: node-llama-cpp refuses a longer one, so it is cut, a few tokens
- * short of the size for the ones the model adds itself (BGE's [CLS] and [SEP]). Most chunks fit as they are.
+ * short of the size for the ones the model adds itself (BGE's [CLS] and [SEP]). clipped: how many tokens were cut (0
+ * for most chunks, which fit as they are).
  */
-export function clipToTokens(model: Pick<LlamaModel, 'tokenize' | 'detokenize'>, text: string, size: number, spare = 8): string {
+export function clipToTokens(model: Pick<LlamaModel, 'tokenize' | 'detokenize'>, text: string, size: number, spare = 8): { text: string; clipped: number } {
   const limit = Math.max(1, size - spare)
   const tokens = model.tokenize(text)
-  return tokens.length <= limit ? text : model.detokenize(tokens.slice(0, limit))
+  return tokens.length <= limit ? { text, clipped: 0 } : { text: model.detokenize(tokens.slice(0, limit)), clipped: tokens.length - limit }
 }
 
+/** where the engine's own lines go: the worker sends them to main.log (a utility process's console reaches only a terminal) */
 export type EngineLog = (level: 'info' | 'warn', text: string) => void
 const toConsole: EngineLog = (level, text) => console[level](text)
 
@@ -108,8 +109,9 @@ export function createLlm(o: { platform?: string; log?: EngineLog } = {}) {
             continue
           }
           try {
-            // the model's own context, up to 2,048 tokens: a chunk is about 300 words (BGE's 512 tokens take most of one;
-            // a longer text is clipped below)
+            // the model's own context, up to 2,048 tokens (BGE's is 512): a chunk fits it (chunks.ts), and a longer text
+            // is clipped below. An embedding context is made at the size asked for and does not say its size, and no
+            // model reads past what it was trained on, so that is the size clipped to
             const size = Math.min(2048, model.trainContextSize)
             const context = await model.createEmbeddingContext({ contextSize: size, ...threads(used) })
             // the card can run out only as it first computes (#165)
@@ -125,7 +127,11 @@ export function createLlm(o: { platform?: string; log?: EngineLog } = {}) {
         if (!embedder) throw new Error('The embedding model did not load')
       }
       const out: number[][] = []
-      for (const t of texts) out.push(Array.from((await embedder.context.getEmbeddingFor(clipToTokens(embedder.model, t, embedder.size))).vector))
+      for (const t of texts) {
+        const fit = clipToTokens(embedder.model, t, embedder.size)
+        if (fit.clipped) log('warn', `embedding: a text was ${fit.clipped} tokens over the ${embedder.size}-token context and was cut (it starts "${t.slice(0, 40).replace(/\s+/g, ' ')}...")`)
+        out.push(Array.from((await embedder.context.getEmbeddingFor(fit.text)).vector))
+      }
       return out
     },
     /** gpu: what it runs on (cuda, vulkan, metal, or false: the processor alone), for the log */

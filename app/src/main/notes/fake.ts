@@ -8,6 +8,8 @@ import { gistPrompt } from './gist'
  * time, and one answer to any question about a meeting. The first line the person typed comes back marked as theirs. YOGURT_FAKE_LLM_MS sets the pause between pieces.
  */
 export class FakeEngine implements Engine {
+  /** dims: the length of the vectors embed() makes, the catalog's for the embedding model in the app */
+  constructor(private readonly dims = 768) {}
   async load() { return { contextSize: 32_768 } }
   async unload() {}
   async count(texts: string[]) { return texts.map((t) => Math.ceil(t.length / 4)) }
@@ -86,7 +88,7 @@ export class FakeEngine implements Engine {
   }
   async preload(messages: ChatRequest['messages']) { fakePrompts.preloads.push(messages.at(-1)?.content ?? ''); return 0 }
   /** words hashed into a vector: texts that share words point the same way, the same text always the same way */
-  async embed(_modelPath: string, texts: string[]) { return texts.map(fakeVector) }
+  async embed(_modelPath: string, texts: string[]) { return texts.map((t) => fakeVector(t, this.dims)) }
   async unloadEmbed() {}
   onExit() {}
   dispose() {}
@@ -94,12 +96,12 @@ export class FakeEngine implements Engine {
 
 /** what an EmbeddingGemma or BGE prompt puts before the text */
 const EMBED_PREFIX = /^(?:task: [^|]*\| query: |title: [^|]*\| text: |Represent this sentence for searching relevant passages: )/
-function fakeVector(text: string): number[] {
-  const v = new Array<number>(768).fill(0)
+function fakeVector(text: string, dims: number): number[] {
+  const v = new Array<number>(dims).fill(0)
   for (const w of text.replace(EMBED_PREFIX, '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((x) => x.length > 2)) {
     let h = 2166136261
     for (const c of w) h = Math.imul(h ^ c.codePointAt(0)!, 16777619)
-    v[(h >>> 0) % 768] += 1
+    v[(h >>> 0) % dims] += 1
   }
   // never all zero: a text with no words still has a direction
   v[0] += 0.01

@@ -24,7 +24,7 @@ export type EngineRequest =
   /** read the messages in, the last one (the user's) only as far as its text goes, answering nothing */
   | { id: number; type: 'preload'; messages: EngineMessage[] }
   /** each text as a vector, by the embedding model (loaded on first use, kept beside the notes model) */
-  | { id: number; type: 'embed'; modelPath: string; texts: string[] }
+  | { id: number; type: 'embed'; modelPath: string; texts: string[]; /** a search: runs before requests still waiting (index batches) */ urgent?: boolean }
   | { id: number; type: 'unload-embed' }
   | { id: number; type: 'abort'; targetId: number }
   /** Windows and Linux: which graphics the engine can use, before a model is picked (a Mac never asks) */

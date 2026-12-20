@@ -49,6 +49,32 @@ describe('the search engine: the embedding model in a process of its own', () =>
   })
 })
 
+describe('a stuck search engine', () => {
+  it('fails the request plainly once embedMs passes, stops the process and starts a fresh one for the next', async () => {
+    vi.useFakeTimers()
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const search = new UtilityEngine('engine.js', { cpuOnly: true, logName: 'search engine', embedMs: 1000 })
+      const stuck = search.embed('/m/bge.gguf', ['hello'])
+      const failed = expect(stuck).rejects.toThrow(/search engine took over 1 s/)
+      await vi.advanceTimersByTimeAsync(1001)
+      await failed
+      expect(errors).toHaveBeenCalledWith(expect.stringContaining('search engine: embedding 1 text took over 1 s'))
+      search.embed('/m/bge.gguf', ['again']).catch(() => {})
+      expect(procs).toHaveLength(2)
+      expect(procs[1].sent[0]).toMatchObject({ type: 'embed', texts: ['again'] })
+      search.dispose()
+    } finally { vi.useRealTimers() }
+  })
+  it('a search is marked urgent, so it goes ahead of index batches waiting in the engine', async () => {
+    const embed = vi.fn(async (_p: string, texts: string[], _o?: { urgent?: boolean }) => texts.map(() => [1, 0]))
+    const embedder = createEmbedder({ engine: { embed, unloadEmbed: async () => {} }, modelPath: () => '/m/bge.gguf', id: 'bge', dims: 2 })
+    await embedder.docs([{ title: 'A', text: 'x' }])
+    await embedder.query('y')
+    expect(embed.mock.calls.map((c) => c[2])).toEqual([undefined, { urgent: true }])
+  })
+})
+
 describe('embedding formats', () => {
   const bge: EmbeddingFormat = { query: 'Represent this sentence for searching relevant passages: {query}', document: '{title}\n{text}', maxChars: 20 }
   it("EmbeddingGemma's stays the default", () => {
@@ -69,6 +95,13 @@ describe('embedding formats', () => {
     await embedder.docs([{ title: 'Plan', text: 'x'.repeat(100) }])
     expect(embed.mock.calls[0][1]).toEqual([bge.query.replace('{query}', 'launch date').slice(0, 20)])
     expect(embed.mock.calls[1][1]).toEqual([('Plan\n' + 'x'.repeat(100)).slice(0, 20)])
-    expect(embedder.model()).toBe('bge-small@2')
+    expect(embedder.model()).toMatch(/^bge-small@2:[0-9a-f]{8}$/)
+    // new prompts or a new length cut: a new name, so vectors made the old way are made again
+    const other = createEmbedder({ engine: { embed, unloadEmbed: async () => {} }, modelPath: () => '/m/bge.gguf', id: 'bge-small', dims: 2, format: { ...bge, document: '{text}' } })
+    expect(other.model()).not.toBe(embedder.model())
+  })
+  it('a vector shorter than the dims kept is refused, not padded', async () => {
+    const embedder = createEmbedder({ engine: { embed: async () => [[1]], unloadEmbed: async () => {} }, modelPath: () => '/m/bge.gguf', id: 'bge-small', dims: 2, format: bge })
+    await expect(embedder.query('x')).rejects.toThrow(/1 numbers.*keeps 2/)
   })
 })

@@ -58,7 +58,7 @@ export interface Engine {
   /** reads messages in without answering, the last one as the start of a prompt to come (tokens read) */
   preload(messages: EngineMessage[], signal?: AbortSignal): Promise<number>
   /** each text as the embedding model's vector (loaded on first use, kept until unloadEmbed) */
-  embed(modelPath: string, texts: string[]): Promise<number[][]>
+  embed(modelPath: string, texts: string[], o?: { urgent?: boolean }): Promise<number[][]>
   unloadEmbed(): Promise<void>
   /** the engine process died (not on dispose): what it had loaded is gone */
   onExit(cb: () => void): void
@@ -101,12 +101,17 @@ export class UtilityEngine implements Engine {
    * backends (backendOrder): what probe() checks the graphics with until one finds a card; onBackend: the one that did.
    * gpuLayers: the cap kept from an earlier launch; onGpuLayers: a new one, after the card ran out of memory (#165).
    */
-  constructor(private workerPath: string, private opts: { /** never the graphics card: a small model next to the notes model (the search engine) */ cpuOnly?: boolean; /** what the process is called in the system's task list */ serviceName?: string; gpuFallback?: boolean; cpuCrashes?: boolean; preload?: string; backends?: Backend[]; onBackend?: (b: Backend) => void; gpuLayers?: GpuLayers; onGpuLayers?: (l: GpuLayers) => void } & Partial<Limits> = {}) {
+  constructor(private workerPath: string, private opts: { /** never the graphics card: a small model next to the notes model (the search engine) */ cpuOnly?: boolean; /** what the process is called in the system's task list */ serviceName?: string; /** how main.log names it: its tag (NOTES) and its name in a sentence (notes engine) */ logTag?: string; logName?: string; /** the longest an embedding request may take (loading the model included) before the engine is stopped as stuck and the request fails; without it, only the graphics card's watch applies */ embedMs?: number; gpuFallback?: boolean; cpuCrashes?: boolean; preload?: string; backends?: Backend[]; onBackend?: (b: Backend) => void; gpuLayers?: GpuLayers; onGpuLayers?: (l: GpuLayers) => void } & Partial<Limits> = {}) {
     this.limits = { ...WATCH, ...opts }
     this.backend = opts.backends?.[0] ?? 'auto'
     this.gpuLayers = opts.gpuLayers
     this.cpuOnly = !!opts.cpuOnly
+    this.tag = opts.logTag ?? 'NOTES'
+    this.name = opts.logName ?? 'notes engine'
   }
+  /** main.log's tag for this engine's lines, and its name in them */
+  private readonly tag: string
+  private readonly name: string
 
   /** the cap for this model, if it ran out of memory before */
   private capFor(model: string) { return this.gpuLayers?.model === model ? this.gpuLayers.layers : undefined }
@@ -121,7 +126,7 @@ export class UtilityEngine implements Engine {
     if (was === 0 || this.capFor(this.model) === 0) return false
     // a load that still ran out (its own fewer layers did not help): the processor
     this.gpuLayers = { model: this.model, layers: was === undefined ? 0 : fewerLayers(was) }
-    console.warn(`notes engine: the graphics card ran out of memory (${message}); starting it again ${this.gpuLayers.layers ? `with at most ${this.gpuLayers.layers} layers on it` : 'without the graphics card'}`)
+    console.warn(`${this.name}: the graphics card ran out of memory (${message}); starting it again ${this.gpuLayers.layers ? `with at most ${this.gpuLayers.layers} layers on it` : 'without the graphics card'}`)
     this.opts.onGpuLayers?.(this.gpuLayers)
     return true
   }
@@ -131,7 +136,7 @@ export class UtilityEngine implements Engine {
     if (b === this.backend) return
     this.backend = b
     this.cpuOnly = false
-    if (this.proc) this.drop(() => new Error('The notes engine was restarted'))
+    if (this.proc) this.drop(() => new Error(`The ${this.name} was restarted`))
   }
 
   /**
@@ -146,7 +151,7 @@ export class UtilityEngine implements Engine {
     p.timer = setTimeout(() => {
       if (this.pending.get(id) !== p) return
       if (onCard) this.cpuOnly = true
-      console.warn(`notes engine: ${step} took over ${Math.round(ms / 1000)} s ${onCard ? 'on the graphics card; starting it again without it' : 'without the graphics card; giving up'}`)
+      console.warn(`${this.name}: ${step} took over ${Math.round(ms / 1000)} s ${onCard ? 'on the graphics card; starting it again without it' : 'without the graphics card; giving up'}`)
       this.drop(() => onCard ? new GraphicsGaveUpError(`The graphics card took too long (${step})`) : new Error(`The notes model took too long (${step})`))
     }, ms)
   }
@@ -177,11 +182,11 @@ export class UtilityEngine implements Engine {
     const proc = utilityProcess.fork(this.workerPath, [], { serviceName: this.opts.serviceName ?? 'Yogurt Notes', ...(env ? { env } : {}) })
     this.loaded = false
     proc.on('message', (e: EngineEvent) => {
-      if (e.type === 'log') { console[e.level]('NOTES', e.text); return }
+      if (e.type === 'log') { console[e.level](this.tag, e.text); return }
       const p = this.pending.get(e.id)
       if (!p) return
       // thinking is never shown: only the answer streams. Any token (thinking too) means the model is writing.
-      if (e.type === 'token') { if (p.timer) { clearTimeout(p.timer); p.timer = undefined; console.info('NOTES', 'first words') } if (!e.thought) p.onToken?.(e.text); return }
+      if (e.type === 'token') { if (p.timer) { clearTimeout(p.timer); p.timer = undefined; console.info(this.tag, 'first words') } if (!e.thought) p.onToken?.(e.text); return }
       if (e.type === 'timing') { console.info('TIMING', e.text); return }
       this.pending.delete(e.id)
       clearTimeout(p.timer)
@@ -194,7 +199,7 @@ export class UtilityEngine implements Engine {
       } else if (this.opts.gpuFallback && deviceLost(e.message)) {
         // the card was reset under it: a fresh engine (on the processor, where that works) is the only way on
         if (!this.opts.cpuCrashes) this.cpuOnly = true
-        console.warn(`notes engine: the graphics card was lost (${e.message}); starting it again${this.cpuOnly ? ' without the graphics card' : ''}`)
+        console.warn(`${this.name}: the graphics card was lost (${e.message}); starting it again${this.cpuOnly ? ' without the graphics card' : ''}`)
         this.pending.set(e.id, p)
         this.drop(() => new GraphicsGaveUpError(`The graphics card was lost: ${e.message}`))
       } else p.reject(e.code === 'OOM' ? new InsufficientMemoryError(e.message) : new Error(e.message))
@@ -213,8 +218,8 @@ export class UtilityEngine implements Engine {
       const backToCard = loading && this.cpuOnly && !this.disposed
       if (starting) this.cpuOnly = true
       if (backToCard) this.cpuOnly = false
-      if (!this.disposed) console.error(`notes engine stopped (code ${code})${starting ? '; starting it again without the graphics card' : backToCard ? ' without the graphics card too; the next try uses the card again' : ''}`)
-      for (const p of this.pending.values()) { clearTimeout(p.timer); p.reject(starting ? new GraphicsGaveUpError('The notes engine stopped while starting on the graphics card') : new Error('The notes engine stopped unexpectedly')) }
+      if (!this.disposed) console.error(`${this.name} stopped (code ${code})${starting ? '; starting it again without the graphics card' : backToCard ? ' without the graphics card too; the next try uses the card again' : ''}`)
+      for (const p of this.pending.values()) { clearTimeout(p.timer); p.reject(starting ? new GraphicsGaveUpError(`The ${this.name} stopped while starting on the graphics card`) : new Error(`The ${this.name} stopped unexpectedly (code ${code}); details are in main.log`)) }
       this.pending.clear()
       if (!this.disposed) for (const cb of this.exitListeners) cb()
     })
@@ -225,7 +230,7 @@ export class UtilityEngine implements Engine {
     const id = this.nextId++
     if (signal?.aborted) return { id, done: Promise.reject(new Error('Stopped')) }
     // after dispose (quitting) no engine starts again, or it outlives Yogurt (#241)
-    if (this.disposed) return { id, done: Promise.reject(new Error('The notes engine has stopped')) }
+    if (this.disposed) return { id, done: Promise.reject(new Error(`The ${this.name} has stopped`)) }
     const model = req.type === 'load', load = model || req.type === 'probe'
     const done = new Promise<T>((resolve, reject) => this.pending.set(id, { resolve: resolve as (v: unknown) => void, reject, onToken, ...(load ? { load, model } : {}) }))
     this.ensure().postMessage({ ...req, id })
@@ -258,7 +263,7 @@ export class UtilityEngine implements Engine {
         return r.probe
       }
       if (i === 0) { first = r; firstCpuOnly = this.cpuOnly }
-      if (i < order.length - 1) console.warn(`notes engine: no graphics card found with ${b === 'auto' ? 'the default build' : b}${'error' in r ? ` (${r.error.message})` : ''}; checking with ${order[i + 1] === 'auto' ? 'the default build' : order[i + 1]}`)
+      if (i < order.length - 1) console.warn(`${this.name}: no graphics card found with ${b === 'auto' ? 'the default build' : b}${'error' in r ? ` (${r.error.message})` : ''}; checking with ${order[i + 1] === 'auto' ? 'the default build' : order[i + 1]}`)
     }
     // the first one again, as it left things (a crash there: without the card)
     this.use(order[0])
@@ -311,7 +316,18 @@ export class UtilityEngine implements Engine {
     if (signal?.aborted) return Promise.resolve(0)
     return this.call<number>({ type: 'preload', messages }, undefined, signal).done
   }
-  embed(modelPath: string, texts: string[]) { return this.call<number[][]>({ type: 'embed', modelPath, texts }).done }
+  embed(modelPath: string, texts: string[], o?: { urgent?: boolean }) {
+    const { id, done } = this.call<number[][]>({ type: 'embed', modelPath, texts, ...(o?.urgent ? { urgent: true } : {}) })
+    const ms = this.opts.embedMs
+    const p = this.pending.get(id)
+    // a stuck engine fails the request plainly and is stopped, so the next one starts a fresh process
+    if (ms && p) p.timer = setTimeout(() => {
+      if (this.pending.get(id) !== p) return
+      console.error(`${this.name}: embedding ${texts.length} text${texts.length === 1 ? '' : 's'} took over ${Math.round(ms / 1000)} s; stopping it, the next request starts it again`)
+      this.drop(() => new Error(`The ${this.name} took over ${Math.round(ms / 1000)} s to embed ${texts.length} text${texts.length === 1 ? '' : 's'} and was stopped; it starts again with the next request`))
+    }, ms)
+    return done
+  }
   async unloadEmbed() { if (this.proc) await this.call({ type: 'unload-embed' }).done }
   onExit(cb: () => void) { this.exitListeners.push(cb) }
   dispose() { this.disposed = true; this.proc?.kill() }
