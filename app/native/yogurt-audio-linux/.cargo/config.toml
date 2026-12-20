@@ -2,3 +2,5 @@
 [env]
 LIBOPUS_STATIC = "1"
 LIBOPUS_NO_PKG = "1"
+# audiopus_sys links libopus from <install>/lib; this keeps CMake from installing it into lib64 (Fedora and others)
+CMAKE_TOOLCHAIN_FILE = { value = "opus-libdir.cmake", relative = true }
