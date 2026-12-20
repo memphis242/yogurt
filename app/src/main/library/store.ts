@@ -56,7 +56,7 @@ export function libraryTables(db: DatabaseSync) {
   const sources = (db.prepare('PRAGMA table_info(library_sources)').all() as Row[]).map(r => r.name)
   for (const name of ['lines', 'embedded', 'titled']) if (!sources.includes(name)) db.exec(`ALTER TABLE library_sources ADD COLUMN ${name} TEXT`)
   if (!(db.prepare('PRAGMA table_info(library_chunks)').all() as Row[]).some(r => r.name === 'kind')) db.exec("ALTER TABLE library_chunks ADD COLUMN kind TEXT NOT NULL DEFAULT 'transcript'")
-  // Triggers, not the code that writes lines and chunks, keep the two columns honest: every way of writing counts (a
+  // Triggers, not the code that writes lines, notes and chunks, keep the two columns honest: every way of writing counts (a
   // backup coming in, an older version of the app on the same database). A row that arrives whole is checked before it
   // is trusted, so lines and embedded are only ever set by an update.
   const uncount = (id: string) => `UPDATE library_sources SET lines = NULL WHERE meeting_id = ${id} AND lines IS NOT NULL;`
@@ -65,6 +65,10 @@ export function libraryTables(db: DatabaseSync) {
     CREATE TRIGGER IF NOT EXISTS library_lines_ai AFTER INSERT ON segments BEGIN ${uncount('new.meeting_id')} END;
     CREATE TRIGGER IF NOT EXISTS library_lines_ad AFTER DELETE ON segments BEGIN ${uncount('old.meeting_id')} END;
     CREATE TRIGGER IF NOT EXISTS library_lines_au AFTER UPDATE OF meeting_id, start_ms, text, speaker, hidden ON segments BEGIN
+      ${uncount('old.meeting_id')} ${uncount('new.meeting_id')} END;
+    CREATE TRIGGER IF NOT EXISTS library_notes_ai AFTER INSERT ON notes BEGIN ${uncount('new.meeting_id')} END;
+    CREATE TRIGGER IF NOT EXISTS library_notes_ad AFTER DELETE ON notes BEGIN ${uncount('old.meeting_id')} END;
+    CREATE TRIGGER IF NOT EXISTS library_notes_au AFTER UPDATE OF meeting_id, mine, enhanced ON notes BEGIN
       ${uncount('old.meeting_id')} ${uncount('new.meeting_id')} END;
     CREATE TRIGGER IF NOT EXISTS library_sources_ai AFTER INSERT ON library_sources BEGIN
       UPDATE library_sources SET lines = NULL, embedded = NULL WHERE meeting_id = new.meeting_id; END;
@@ -122,27 +126,30 @@ export class Library {
 
   /**
    * What a meeting's chunks depend on among its shown lines: how many there are, how long their text and their
-   * speakers' names are, and when they start. Reads that meeting's lines and no other's.
+   * speakers' names are, and when they start; and a hash of its own notes and its summary ('' with neither). Reads that
+   * meeting's lines and notes and no other's. Kept in library_sources.lines, which the triggers clear when a line or the
+   * notes change, so a meeting in step is checked without reading either.
    */
   private countLines(meetingId: string): string {
     const r = this.each(`SELECT count(*) AS n, coalesce(sum(length(text)), 0) AS len, coalesce(sum(start_ms), 0) AS st,
       coalesce(sum(length(coalesce(speaker, ''))), 0) AS sp FROM segments WHERE meeting_id = ? AND hidden = 0`).get(meetingId) as Row
-    return `${r.n}:${r.len}:${r.st}:${r.sp}`
+    const n = this.each('SELECT mine, enhanced FROM notes WHERE meeting_id = ?').get(meetingId) as Row | undefined
+    const notes = !n || !String(n.mine).trim() && !String(n.enhanced ?? '').trim() ? ''
+      : createHash('sha1').update(`${String(n.mine)}\u0000${String(n.enhanced ?? '')}`).digest('hex')
+    return `${r.n}:${r.len}:${r.st}:${r.sp}${notes ? `:${notes}` : ''}`
   }
 
   /**
-   * A finished meeting whose chunks are missing or were made from something else: its lines (shown ones), title or
-   * people changed since. The signature is a hash of all that. Nothing comes back for a meeting in step, one still
-   * going, or one in the Trash. Only this meeting is read, and its lines only when one changed since they were counted.
+   * A finished meeting whose chunks are missing or were made from something else: its lines (shown ones), notes, title
+   * or people changed since. The signature is a hash of all that. Nothing comes back for a meeting in step, one still
+   * going, or one in the Trash. Only this meeting is read, and its lines and notes only when one changed since they were counted.
    */
   stale(meetingId: string): { meetingId: string; signature: string; lines: string } | undefined {
     const r = this.each(`SELECT m.title AS title, m.attendees AS attendees, ls.signature AS have, ls.lines AS lines
       FROM meetings m LEFT JOIN library_sources ls ON ls.meeting_id = m.id
       WHERE m.id = ? AND m.state IN ('done', 'stopped') AND m.trashed_at IS NULL`).get(meetingId) as Row | undefined
     if (!r) return undefined
-    // with notes or a summary, what they say too (a meeting with neither signs as it always did)
-    const notes = this.notesSign(meetingId)
-    const rest = `${r.title}:${JSON.stringify(resolvePeople(this.db, JSON.parse(String(r.attendees))))}${notes ? `:${notes}` : ''}`
+    const rest = `${r.title}:${JSON.stringify(resolvePeople(this.db, JSON.parse(String(r.attendees))))}`
     const sign = (lines: string) => createHash('sha1').update(`${lines}:${rest}`).digest('hex')
     if (r.lines != null) {
       const signature = sign(String(r.lines))
@@ -150,15 +157,9 @@ export class Library {
     }
     const lines = this.countLines(meetingId), signature = sign(lines)
     if (signature !== r.have) return { meetingId, signature, lines }
-    // in step after all (counted for the first time, or a change that came to the same): not counted again until a line changes
+    // in step after all (counted for the first time, or a change that came to the same): not counted again until a line or the notes change
     this.each('UPDATE library_sources SET lines = ? WHERE meeting_id = ?').run(lines, meetingId)
     return undefined
-  }
-  /** what a meeting's notes chunks depend on: its own notes and its summary (one row, read whole); '' when it has neither */
-  private notesSign(meetingId: string): string {
-    const n = this.each('SELECT mine, enhanced FROM notes WHERE meeting_id = ?').get(meetingId) as Row | undefined
-    if (!n || !String(n.mine).trim() && !String(n.enhanced ?? '').trim()) return ''
-    return createHash('sha1').update(`${String(n.mine)}\u0000${String(n.enhanced ?? '')}`).digest('hex')
   }
 
   /** the meeting is not finished yet (being recorded, or a note for one to come): search reads it as it is, without a signature */
@@ -187,28 +188,31 @@ export class Library {
   }
 
   /**
-   * A meeting's chunks made again: the old ones (and their vectors) go. lines: what stale() counted for this signature,
+   * A meeting's chunks made again: an old one that is not among them goes (with its vector). lines: what stale() counted for this signature,
    * when the chunks are made from the lines as they are now; without it they are counted at the next check.
    */
   setChunks(meetingId: string, signature: string, people: string[], chunks: Chunk[], lines?: string) {
-    const ins = this.db.prepare('INSERT INTO library_chunks (meeting_id, start_ms, end_ms, text, speakers, kind, vector, vector_model) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
     const title = String((this.db.prepare('SELECT title FROM meetings WHERE id = ?').get(meetingId) as Row | undefined)?.title ?? '')
     this.db.exec('BEGIN')
     try {
-      // A chunk whose words, kind and meeting title are as before keeps its vector: an edited paragraph of the notes,
-      // or a meeting renamed back, is read again on its own, not the whole meeting
+      // A chunk whose words and kind are as before, in a meeting whose title is as before, keeps its row and its vector:
+      // an edited paragraph of the notes is read again on its own, and the rest of the meeting is not written at all
       const had = this.db.prepare('SELECT titled FROM library_sources WHERE meeting_id = ?').get(meetingId) as Row | undefined
-      const kept = new Map<string, { vector: unknown; model: unknown }>()
-      if (had && had.titled === title) {
-        for (const r of this.db.prepare('SELECT kind, text, vector, vector_model FROM library_chunks WHERE meeting_id = ? AND vector IS NOT NULL').all(meetingId) as Row[])
-          kept.set(`${String(r.kind)}\u0000${String(r.text)}`, { vector: r.vector, model: r.vector_model })
-      }
-      this.db.prepare('DELETE FROM library_chunks WHERE meeting_id = ?').run(meetingId)
+      const rows = had && had.titled === title
+        ? this.db.prepare('SELECT id, kind, text, start_ms, end_ms, speakers FROM library_chunks WHERE meeting_id = ? ORDER BY id').all(meetingId) as Row[] : []
+      if (!rows.length) this.db.prepare('DELETE FROM library_chunks WHERE meeting_id = ?').run(meetingId)
+      const free = new Map<string, Row[]>()
+      for (const r of rows) { const k = `${String(r.kind)}\u0000${String(r.text)}`; free.set(k, [...(free.get(k) ?? []), r]) }
+      const ins = this.db.prepare('INSERT INTO library_chunks (meeting_id, start_ms, end_ms, text, speakers, kind) VALUES (?, ?, ?, ?, ?, ?)')
+      const move = this.db.prepare('UPDATE library_chunks SET start_ms = ?, end_ms = ?, speakers = ? WHERE id = ?')
       for (const c of chunks) {
-        const kind = c.kind ?? 'transcript'
-        const k = kept.get(`${kind}\u0000${c.text}`)
-        ins.run(meetingId, c.startMs, c.endMs, c.text, JSON.stringify(c.speakers), kind, (k?.vector ?? null) as Uint8Array | null, (k?.model ?? null) as string | null)
+        const kind = c.kind ?? 'transcript', speakers = JSON.stringify(c.speakers)
+        const same = free.get(`${kind}\u0000${c.text}`)?.shift()
+        if (!same) { ins.run(meetingId, c.startMs, c.endMs, c.text, speakers, kind); continue }
+        if (Number(same.start_ms) !== c.startMs || Number(same.end_ms) !== c.endMs || String(same.speakers) !== speakers) move.run(c.startMs, c.endMs, speakers, Number(same.id))
       }
+      const drop = this.db.prepare('DELETE FROM library_chunks WHERE id = ?')
+      for (const left of free.values()) for (const r of left) drop.run(Number(r.id))
       this.db.prepare('INSERT INTO library_sources (meeting_id, signature, people) VALUES (?, ?, ?) ON CONFLICT(meeting_id) DO UPDATE SET signature = excluded.signature, people = excluded.people')
         .run(meetingId, signature, JSON.stringify(people))
       this.db.prepare('UPDATE library_sources SET lines = ?, embedded = NULL, titled = ? WHERE meeting_id = ?').run(lines ?? null, title, meetingId)
