@@ -778,5 +778,9 @@
   "To": "To",
   "Keep only notes?": "Keep only notes?",
   "The audio and the transcript are deleted for good. Your notes and summary stay.": "The audio and the transcript are deleted for good. Your notes and summary stay.",
-  "Delete audio and transcript": "Delete audio and transcript"
+  "Delete audio and transcript": "Delete audio and transcript",
+  "Searching by words only - the search model is still downloading": "Searching by words only - the search model is still downloading",
+  "Searching by words only in some meetings - reading meetings for search ({done} of {total})": "Searching by words only in some meetings - reading meetings for search ({done} of {total})",
+  "Searching by words only - search by meaning failed": "Searching by words only - search by meaning failed",
+  "{error} - details are in the log at {path}": "{error} - details are in the log at {path}"
 }

@@ -1278,5 +1278,9 @@
   "To": "Sampai",
   "Keep only notes?": "Simpan catatan saja?",
   "The audio and the transcript are deleted for good. Your notes and summary stay.": "Audio dan transkrip dihapus selamanya. Catatan dan ringkasan Anda tetap ada.",
-  "Delete audio and transcript": "Hapus audio dan transkrip"
+  "Delete audio and transcript": "Hapus audio dan transkrip",
+  "Searching by words only - the search model is still downloading": "Mencari hanya berdasarkan kata - model pencarian masih diunduh",
+  "Searching by words only in some meetings - reading meetings for search ({done} of {total})": "Mencari hanya berdasarkan kata di beberapa rapat - membaca rapat untuk pencarian ({done} dari {total})",
+  "Searching by words only - search by meaning failed": "Mencari hanya berdasarkan kata - pencarian berdasarkan makna gagal",
+  "{error} - details are in the log at {path}": "{error} - detailnya ada di log: {path}"
 }

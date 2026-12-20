@@ -1308,5 +1308,9 @@
   "To": "Bitiş",
   "Keep only notes?": "Yalnızca notlar tutulsun mu?",
   "The audio and the transcript are deleted for good. Your notes and summary stay.": "Ses ve döküm kalıcı olarak silinir. Notlarınız ve özetiniz kalır.",
-  "Delete audio and transcript": "Sesi ve dökümü sil"
+  "Delete audio and transcript": "Sesi ve dökümü sil",
+  "Searching by words only - the search model is still downloading": "Yalnızca sözcüklerle aranıyor - arama modeli hâlâ indiriliyor",
+  "Searching by words only in some meetings - reading meetings for search ({done} of {total})": "Bazı toplantılarda yalnızca sözcüklerle aranıyor - toplantılar arama için okunuyor ({done} / {total})",
+  "Searching by words only - search by meaning failed": "Yalnızca sözcüklerle aranıyor - anlama göre arama başarısız oldu",
+  "{error} - details are in the log at {path}": "{error} - ayrıntılar günlükte: {path}"
 }

@@ -1359,5 +1359,9 @@
   "To": "Έως",
   "Keep only notes?": "Διατήρηση μόνο σημειώσεων;",
   "The audio and the transcript are deleted for good. Your notes and summary stay.": "Ο ήχος και η μεταγραφή διαγράφονται οριστικά. Οι σημειώσεις και η σύνοψή σας μένουν.",
-  "Delete audio and transcript": "Διαγραφή ήχου και μεταγραφής"
+  "Delete audio and transcript": "Διαγραφή ήχου και μεταγραφής",
+  "Searching by words only - the search model is still downloading": "Αναζήτηση μόνο με λέξεις - το μοντέλο αναζήτησης κατεβαίνει ακόμη",
+  "Searching by words only in some meetings - reading meetings for search ({done} of {total})": "Αναζήτηση μόνο με λέξεις σε ορισμένες συναντήσεις - οι συναντήσεις διαβάζονται για αναζήτηση ({done} από {total})",
+  "Searching by words only - search by meaning failed": "Αναζήτηση μόνο με λέξεις - η αναζήτηση βάσει νοήματος απέτυχε",
+  "{error} - details are in the log at {path}": "{error} - οι λεπτομέρειες βρίσκονται στο αρχείο καταγραφής: {path}"
 }

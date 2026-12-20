@@ -1359,5 +1359,9 @@
   "To": "Bis",
   "Keep only notes?": "Nur Notizen behalten?",
   "The audio and the transcript are deleted for good. Your notes and summary stay.": "Audio und Transkript werden endgültig gelöscht. Deine Notizen und die Zusammenfassung bleiben.",
-  "Delete audio and transcript": "Audio und Transkript löschen"
+  "Delete audio and transcript": "Audio und Transkript löschen",
+  "Searching by words only - the search model is still downloading": "Suche nur nach Wörtern - das Suchmodell wird noch heruntergeladen",
+  "Searching by words only in some meetings - reading meetings for search ({done} of {total})": "Suche nur nach Wörtern in einigen Meetings - Meetings werden für die Suche gelesen ({done} von {total})",
+  "Searching by words only - search by meaning failed": "Suche nur nach Wörtern - die Suche nach Bedeutung ist fehlgeschlagen",
+  "{error} - details are in the log at {path}": "{error} - Details stehen im Protokoll unter {path}"
 }

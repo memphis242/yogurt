@@ -219,6 +219,12 @@ export class Library {
       this.db.exec('COMMIT')
     } catch (e) { this.db.exec('ROLLBACK'); throw e }
   }
+  /** finished meetings not in the Trash (total), and how many of them this model has read whole (done) */
+  embeddedCounts(model: string): { done: number; total: number } {
+    const r = this.each(`SELECT count(*) AS total, coalesce(sum(ls.embedded IS ?), 0) AS done FROM meetings m LEFT JOIN library_sources ls ON ls.meeting_id = m.id
+      WHERE m.state IN ('done', 'stopped') AND m.trashed_at IS NULL`).get(model) as Row
+    return { done: Number(r.done), total: Number(r.total) }
+  }
   hasChunks(meetingId: string): boolean { return !!this.db.prepare('SELECT 1 FROM library_sources WHERE meeting_id = ?').get(meetingId) }
 
   /** a meeting's chunks this model has not read yet, in order; none of a meeting in the Trash */

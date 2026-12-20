@@ -1278,5 +1278,9 @@
   "To": "到",
   "Keep only notes?": "仅保留笔记？",
   "The audio and the transcript are deleted for good. Your notes and summary stay.": "音频和转写将被永久删除。你的笔记和摘要会保留。",
-  "Delete audio and transcript": "删除音频和转写"
+  "Delete audio and transcript": "删除音频和转写",
+  "Searching by words only - the search model is still downloading": "仅按字词搜索 - 搜索模型仍在下载",
+  "Searching by words only in some meetings - reading meetings for search ({done} of {total})": "部分会议仅按字词搜索 - 正在读取会议以便搜索（{done}/{total}）",
+  "Searching by words only - search by meaning failed": "仅按字词搜索 - 按语义搜索失败",
+  "{error} - details are in the log at {path}": "{error} - 详情见日志：{path}"
 }

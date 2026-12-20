@@ -153,7 +153,7 @@
     },
     {
       "name": "search_by_meaning",
-      "description": "Finds meetings by what they are about rather than their exact words: Yogurt's own embedding model, on this computer, compares the query with every meeting's transcript, the person's own notes and the summaries. For each meeting (best first): id, the link that opens it in Yogurt, title, start, where it was found (transcript, notes or summary), the moment for a transcript passage, how close it is (0 to 1) and the passage. Use it when the meetings may say it in other words; use search for exact names, numbers and terms.",
+      "description": "Finds meetings by what they are about rather than their exact words: Yogurt's own embedding model, on this computer, compares the query with every meeting's transcript, the person's own notes and the summaries. Returns meetings (best first), each with id, the link that opens it in Yogurt, title, start, where it was found (transcript, notes or summary), the moment for a transcript passage, similarity and the passage. similarity is the model's cosine similarity on its own scale: only meetings at or above min_similarity (the model's relevance threshold) are returned, unrelated text still scores well above 0, and the order matters more than the number. indexed says how many finished meetings the model has read; while it is reading, meetings not read yet cannot be found this way. Use it when the meetings may say it in other words; use search for exact names, numbers and terms.",
       "inputSchema": {
         "type": "object",
         "properties": {

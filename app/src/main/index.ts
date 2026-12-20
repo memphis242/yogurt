@@ -121,9 +121,7 @@ import { createQueue, isSmallMac, notesMemory } from './notes/queue'
 import type { ContextChip } from '../shared/askContext'
 import { Library } from './library/store'
 import { createEmbedder } from './library/embedder'
-import { GEMMA_FORMAT } from './library/vectors'
-import { createMeaningSearch, MEANING_FLOOR, MEANING_MARGIN } from './library/meaning'
-import type { CatalogEmbedding } from '@yogurt/picker'
+import { createMeaningSearch } from './library/meaning'
 import { createIndexer } from './library/indexer'
 import { betaOn } from '../shared/beta'
 import { agentEnabled } from './library/agent'
@@ -151,7 +149,7 @@ import { askSources } from './companion/handlers'
 import { hookCompanion } from './companion/ipc'
 import { companionWanted } from './companion/gate'
 import { copyFile, mkdir, rename } from 'node:fs/promises'
-import type { MeetingCardsRequest, RecordingIndicator, NoteSaveResult, StartResult } from '../shared/types'
+import type { MeaningSearchStatus, MeetingCardsRequest, RecordingIndicator, NoteSaveResult, StartResult } from '../shared/types'
 
 // the transcript's player streams each meeting's audio from here; seeking needs stream support (before ready)
 protocol.registerSchemesAsPrivileged([{ scheme: AUDIO_SCHEME, privileges: { standard: true, secure: true, stream: true } }])
@@ -195,6 +193,8 @@ const shareGuard = createShareGuard({ now: () => (isFake() ? fakeNow() : Date.no
 let shareMicChanged = () => {}
 /** test runs: no window on screen, never takes focus from what the person is doing */
 const BACKGROUND = process.env.YOGURT_BACKGROUND === '1'
+/** the longest one embedding request takes, loading the search model included, before the search engine counts as stuck */
+const EMBED_MS = 60_000
 /** how this Yogurt started (#147): an AI app's start waits quietly, with no call watching, until the person opens it */
 let quietStart: ReturnType<typeof createQuietStart> | undefined
 /** work a quiet Yogurt waits for before quitting by itself (set once notes and setup exist) */
@@ -1072,12 +1072,13 @@ app.whenReady().then(() => {
     provider: (ai, signal) => notesProvider({ ...ai, ...(ai.key ? { key: openSecret(ai.key) } : {}) }, signal) })
   // first run: the notes model lands after recording already works; jobs wait in the queue for it
   // the embedding model (meaning search across meetings) runs in an engine of its own, on the processor: a search never
-  // waits behind a summary or an answer being written, and the graphics card stays the notes model's. Let go when the queue is idle
-  const searchEngine = isFake() ? engine : new UtilityEngine(join(__dirname, 'engine.js'), { cpuOnly: true, serviceName: 'Yogurt Search', ...(shim ? { preload: shim } : {}) })
-  const e: CatalogEmbedding = bundledCatalog.embedding
-  const embedder = createEmbedder({ engine: searchEngine, modelPath: () => setup.installed()?.embed, id: e.id, dims: e.dims,
-    format: { query: e.query ?? GEMMA_FORMAT.query, document: e.document ?? GEMMA_FORMAT.document, maxChars: e.maxChars ?? GEMMA_FORMAT.maxChars } })
-  const queue = createQueue({ recording: () => !!activeMeeting(), smallMac, idleMs: () => smallMac ? memory.idleMs : keepMs(modelKeepSetting(loadSettings(settingsFile))), backlogMs: transcriptionBacklogMs, onIdle: async () => { await Promise.all([model.unload().catch(e => console.error('letting the notes model go failed', e)), embedder.unload()]) }, modelReady: () => model.ready(), dictating: () => dictating })
+  // waits behind a summary or an answer being written, and the graphics card stays the notes model's. It is small (tens
+  // of MB), so it stays loaded and a search never waits for it to load again, except on a small Mac, where it is let go
+  // with the notes model when the queue is idle. A request stuck for EMBED_MS stops the engine; the next one starts it again
+  const e = loadCatalog({ bundled: bundledCatalog, licenses }).embedding
+  const searchEngine = isFake() ? new FakeEngine(e.dims) : new UtilityEngine(join(__dirname, 'engine.js'), { cpuOnly: true, serviceName: 'Yogurt Search', logTag: 'SEARCH', logName: 'search engine', embedMs: EMBED_MS, ...(shim ? { preload: shim } : {}) })
+  const embedder = createEmbedder({ engine: searchEngine, modelPath: () => setup.installed()?.embed, id: e.id, dims: e.dims, format: { query: e.query, document: e.document, maxChars: e.maxChars } })
+  const queue = createQueue({ recording: () => !!activeMeeting(), smallMac, idleMs: () => smallMac ? memory.idleMs : keepMs(modelKeepSetting(loadSettings(settingsFile))), backlogMs: transcriptionBacklogMs, onIdle: async () => { await Promise.all([model.unload().catch(e => console.error('letting the notes model go failed', e)), ...(smallMac ? [embedder.unload()] : [])]) }, modelReady: () => model.ready(), dictating: () => dictating })
   onDictation = () => queue.dictationChanged()
   // set once the voice model exists, further down
   let voiceActivity: (() => { file: string; inUse: boolean; fraction?: number } | undefined) | undefined
@@ -1115,7 +1116,13 @@ app.whenReady().then(() => {
   const library = new Library(store.db)
   const indexer = createIndexer({ store, library, embedder, queue })
   // search by meaning for ⌘K, the search page and AI apps: the search engine answers at once, whatever the notes model is doing
-  const meaning = createMeaningSearch({ embedder, indexer, library, options: { floor: e.floor ?? MEANING_FLOOR, margin: e.margin ?? MEANING_MARGIN } })
+  const meaning = createMeaningSearch({ embedder, indexer, library, options: { palette: e.palette, page: e.page } })
+  /** whether search by meaning covers every finished meeting, and if not, why */
+  const meaningStatus = (): MeaningSearchStatus => {
+    if (!embedder.ready()) return { state: 'no-model' }
+    const { done, total } = library.embeddedCounts(embedder.model())
+    return done < total ? { state: 'indexing', done, total } : { state: 'ready' }
+  }
   indexerRef = indexer
   // found on disk at every launch: the catch-up's pass covers that (one pass over the library, not two)
   let launchIndexed = false
@@ -1484,9 +1491,8 @@ app.whenReady().then(() => {
   hookAutoExport({ settingsFile, indexFile: join(userDataDir(), 'auto-export.json'), store, window: () => win, audio: recordingFiles,
     credit: () => includesRecordingCredit(loadSettings(settingsFile)), busy: (id) => ['waiting', 'writing'].includes(notes.view(id).status) })
   // AI apps change things only through the functions behind the app's own buttons
-  const noteSaved = (id: string, r: ReturnType<typeof notes.replace>) => { if (r === 'saved') win?.webContents.send('meetings:changed'); return r }
   const meetingActions: McpApp = {
-    meaning: async (query, within, limit) => (embedder.ready() ? meaning(query, { within, limit }) : 'unavailable'),
+    meaning: async (query, within, limit) => (embedder.ready() ? { hits: await meaning(query, { within, limit }), status: meaningStatus(), floor: e.page.floor } : 'unavailable'),
     ask: (question, chips) => conversations.askOnce(question, chips),
     comingUp: () => calendarComingUp(),
     calendarDay: (at) => calendarDay(at),
@@ -1508,8 +1514,9 @@ app.whenReady().then(() => {
     unlinkEvent: (id) => !!unlinkEvent(id),
     trash: (id) => trashMeeting(id),
     restore: (id) => restoreMeeting(id),
-    setMyNotes: (id, md) => noteSaved(id, notes.replace(id, 'mine', md)),
-    setSummary: (id, md) => noteSaved(id, notes.replace(id, 'enhanced', md)),
+    // notes.replace tells changed(): the lists hear it, and the meeting is looked at again for search by meaning
+    setMyNotes: (id, md) => notes.replace(id, 'mine', md),
+    setSummary: (id, md) => notes.replace(id, 'enhanced', md),
     rewriteSummary: (id, instruction) => (['waiting', 'writing'].includes(notes.view(id).status) || !writeAgain(id, instruction) ? 'busy' : 'queued'),
     notesReady: () => model.ready(),
     startRecording: (o) => recordingControls?.start(o) ?? Promise.resolve({ error: 'failed' as const }),
@@ -1819,7 +1826,7 @@ app.whenReady().then(() => {
     },
     ops: {
       // a new revision; an open note takes it unless it was typed in since (then both texts are kept)
-      notesRewrite: (id, mine) => { notes.phoneMine(id, mine) },
+      notesRewrite: (id, mine) => { if (notes.phoneMine(id, mine).status !== 'failed') void indexer.changed(id) },
       // the same refusals and follow-ups as the window's own Delete and Restore
       trashBlocked: (id) => id === resumingId || stopSavePending(id),
       // no warning on the phone: its link stops all the same
@@ -1907,7 +1914,7 @@ app.whenReady().then(() => {
     }
     return was
   })
-  hookSearch(store, searchThread(join(userDataDir(), 'yogurt.db')), meaning)
+  hookSearch(store, searchThread(join(userDataDir(), 'yogurt.db')), { search: meaning, status: meaningStatus, logPath: join(userDataDir(), 'logs', 'main.log') })
   // the window's own moves (home, a note from the list): remembered here so a reload stays where it was
   ipcMain.on('nav:go', (_e, r: unknown) => {
     if (!isAppRoute(r)) return

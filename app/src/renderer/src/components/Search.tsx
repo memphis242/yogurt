@@ -4,6 +4,7 @@ import { settingsRoute, settingsSections } from '../../../shared/routes'
 import { sections } from '../settingsSections'
 import { useDialogFocus } from '../useDialogFocus'
 import { InlineError } from './InlineError'
+import { MeaningSearchNote, useMeaningStatus } from './MeaningSearchNote'
 import { Dialog } from '@animate-ui/react/primitives/base-ui/dialog'
 import { MotionPopup } from './MotionPopup'
 import { motion } from '../motion'
@@ -136,6 +137,7 @@ export function Search({ onSearchAll, initial, recent, inSettings = false, folde
 
   // Keep one coherent result set on screen until the next search is ready.
   const typed = results?.q.trim() ?? ''
+  const meaning = useMeaningStatus(!!typed, results)
   const settled = results?.q === q && results?.scope?.id === scope?.id && results?.peopleKey === peopleKey
   const shown = results ?? request
   const filtered = !!shown.date || shown.people.length > 0
@@ -396,6 +398,7 @@ export function Search({ onSearchAll, initial, recent, inSettings = false, folde
           </ul>
           <ul role="presentation" className="search-all">{rows.slice(end).map((row, index) => renderRow(row, end + index))}</ul>
         </div>
+        {typed && <MeaningSearchNote status={meaning} className="px-5 pb-2" />}
         {error && <p role="alert" className="px-5 pb-3 text-xs text-danger">{t("Yogurt couldn't make that change.")}</p>}
         <div className="search-footer">
           {enterAsks

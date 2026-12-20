@@ -1278,5 +1278,9 @@
   "To": "ถึง",
   "Keep only notes?": "เก็บไว้เฉพาะโน้ตหรือไม่",
   "The audio and the transcript are deleted for good. Your notes and summary stay.": "เสียงและบทถอดเสียงจะถูกลบถาวร โน้ตและสรุปของคุณยังอยู่",
-  "Delete audio and transcript": "ลบเสียงและบทถอดเสียง"
+  "Delete audio and transcript": "ลบเสียงและบทถอดเสียง",
+  "Searching by words only - the search model is still downloading": "ค้นหาด้วยคำเท่านั้น - โมเดลค้นหายังดาวน์โหลดอยู่",
+  "Searching by words only in some meetings - reading meetings for search ({done} of {total})": "ค้นหาด้วยคำเท่านั้นในบางการประชุม - กำลังอ่านการประชุมเพื่อการค้นหา ({done} จาก {total})",
+  "Searching by words only - search by meaning failed": "ค้นหาด้วยคำเท่านั้น - การค้นหาตามความหมายล้มเหลว",
+  "{error} - details are in the log at {path}": "{error} - ดูรายละเอียดได้ในบันทึก: {path}"
 }

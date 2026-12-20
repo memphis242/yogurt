@@ -1437,5 +1437,9 @@
   "To": "إلى",
   "Keep only notes?": "الاحتفاظ بالملاحظات فقط؟",
   "The audio and the transcript are deleted for good. Your notes and summary stay.": "يُحذف الصوت والنص المكتوب نهائيًا. تبقى ملاحظاتك وملخصك.",
-  "Delete audio and transcript": "حذف الصوت والنص المكتوب"
+  "Delete audio and transcript": "حذف الصوت والنص المكتوب",
+  "Searching by words only - the search model is still downloading": "البحث بالكلمات فقط - لا يزال نموذج البحث قيد التنزيل",
+  "Searching by words only in some meetings - reading meetings for search ({done} of {total})": "البحث بالكلمات فقط في بعض الاجتماعات - تجري قراءة الاجتماعات للبحث ({done} من {total})",
+  "Searching by words only - search by meaning failed": "البحث بالكلمات فقط - تعذّر البحث بالمعنى",
+  "{error} - details are in the log at {path}": "{error} - التفاصيل في السجل: {path}"
 }

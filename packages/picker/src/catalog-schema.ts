@@ -44,14 +44,17 @@ const Parakeet = Asr.extend({ languageId: Id, attribution: z.string().min(1) })
 /**
  * the model that turns text into vectors for meaning search across meetings; dims: the length Yogurt keeps.
  * query/document: how it wants a question ({query}) and a piece of a meeting ({title}, {text}); maxChars: the most of
- * one it reads. Left out: EmbeddingGemma's (main/library/vectors.ts). floor/margin: how close a meeting must be to
- * come up in search by meaning (main/library/meaning.ts), on this model's own scale.
+ * one it reads. palette/page: how close a meeting must be to come up in search by meaning in ⌘K and on the search
+ * page (main/library/meaning.ts), on this model's own scale, as app/scripts/meaning-calibration measures it. All are
+ * required: each model has its own prompts and its own scale.
  */
+/** search by meaning: the least similarity that counts (floor), and how far below the best match still counts (margin) */
+const Bar = z.object({ floor: z.number().min(-1).max(1), margin: z.number().min(0).max(2) })
 const Embedding = z.object({
   id: Id, name: z.string().min(1), license: z.string().min(1),
   url: z.string().url(), sha256: Sha, bytes: z.number().int().positive(), dims: z.number().int().positive(),
-  query: z.string().includes('{query}').optional(), document: z.string().includes('{text}').optional(), maxChars: z.number().int().positive().optional(),
-  floor: z.number().min(-1).max(1).optional(), margin: z.number().min(0).max(2).optional(),
+  query: z.string().includes('{query}'), document: z.string().includes('{text}'), maxChars: z.number().int().positive(),
+  palette: Bar, page: Bar,
 })
 
 /** the model that tells speakers apart by voice after a meeting (TitaNet); attribution: the credit its licence asks for */

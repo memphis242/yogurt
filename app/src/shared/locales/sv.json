@@ -1356,5 +1356,9 @@
   "To": "Till",
   "Keep only notes?": "Behåll bara anteckningar?",
   "The audio and the transcript are deleted for good. Your notes and summary stay.": "Ljudet och transkriptionen raderas permanent. Dina anteckningar och din sammanfattning blir kvar.",
-  "Delete audio and transcript": "Radera ljud och transkription"
+  "Delete audio and transcript": "Radera ljud och transkription",
+  "Searching by words only - the search model is still downloading": "Söker bara på ord - sökmodellen laddas fortfarande ned",
+  "Searching by words only in some meetings - reading meetings for search ({done} of {total})": "Söker bara på ord i vissa möten - möten läses in för sökning ({done} av {total})",
+  "Searching by words only - search by meaning failed": "Söker bara på ord - sökning efter betydelse misslyckades",
+  "{error} - details are in the log at {path}": "{error} - detaljer finns i loggen: {path}"
 }

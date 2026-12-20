@@ -1329,5 +1329,9 @@
   "To": "तक",
   "Keep only notes?": "सिर्फ़ नोट्स रखें?",
   "The audio and the transcript are deleted for good. Your notes and summary stay.": "ऑडियो और ट्रांसक्रिप्ट हमेशा के लिए मिट जाएँगे। आपके नोट्स और सारांश रहेंगे।",
-  "Delete audio and transcript": "ऑडियो और ट्रांसक्रिप्ट मिटाएँ"
+  "Delete audio and transcript": "ऑडियो और ट्रांसक्रिप्ट मिटाएँ",
+  "Searching by words only - the search model is still downloading": "सिर्फ़ शब्दों से खोज हो रही है - खोज मॉडल अभी डाउनलोड हो रहा है",
+  "Searching by words only in some meetings - reading meetings for search ({done} of {total})": "कुछ मीटिंग में सिर्फ़ शब्दों से खोज हो रही है - खोज के लिए मीटिंग पढ़ी जा रही हैं ({total} में से {done})",
+  "Searching by words only - search by meaning failed": "सिर्फ़ शब्दों से खोज हो रही है - अर्थ के आधार पर खोज विफल रही",
+  "{error} - details are in the log at {path}": "{error} - विवरण लॉग में है: {path}"
 }

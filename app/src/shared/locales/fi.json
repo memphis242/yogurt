@@ -1359,5 +1359,9 @@
   "To": "Asti",
   "Keep only notes?": "Säilytetäänkö vain muistiinpanot?",
   "The audio and the transcript are deleted for good. Your notes and summary stay.": "Ääni ja litterointi poistetaan pysyvästi. Muistiinpanosi ja yhteenvetosi säilyvät.",
-  "Delete audio and transcript": "Poista ääni ja litterointi"
+  "Delete audio and transcript": "Poista ääni ja litterointi",
+  "Searching by words only - the search model is still downloading": "Haku vain sanoilla - hakumallia ladataan vielä",
+  "Searching by words only in some meetings - reading meetings for search ({done} of {total})": "Haku vain sanoilla joissakin kokouksissa - kokouksia luetaan hakua varten ({done}/{total})",
+  "Searching by words only - search by meaning failed": "Haku vain sanoilla - merkitykseen perustuva haku epäonnistui",
+  "{error} - details are in the log at {path}": "{error} - lisätiedot ovat lokissa: {path}"
 }

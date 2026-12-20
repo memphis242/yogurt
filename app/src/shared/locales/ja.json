@@ -1278,5 +1278,9 @@
   "To": "終了",
   "Keep only notes?": "メモだけ残しますか？",
   "The audio and the transcript are deleted for good. Your notes and summary stay.": "音声と文字起こしは完全に削除されます。メモと要約は残ります。",
-  "Delete audio and transcript": "音声と文字起こしを削除"
+  "Delete audio and transcript": "音声と文字起こしを削除",
+  "Searching by words only - the search model is still downloading": "単語だけで検索しています - 検索モデルをダウンロード中です",
+  "Searching by words only in some meetings - reading meetings for search ({done} of {total})": "一部の会議は単語だけで検索しています - 検索のため会議を読み込み中です（{done}/{total}）",
+  "Searching by words only - search by meaning failed": "単語だけで検索しています - 意味による検索に失敗しました",
+  "{error} - details are in the log at {path}": "{error} - 詳細はログにあります: {path}"
 }

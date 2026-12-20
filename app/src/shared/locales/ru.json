@@ -1404,5 +1404,9 @@
   "To": "До",
   "Keep only notes?": "Оставить только заметки?",
   "The audio and the transcript are deleted for good. Your notes and summary stay.": "Аудио и расшифровка удаляются навсегда. Ваши заметки и резюме остаются.",
-  "Delete audio and transcript": "Удалить аудио и расшифровку"
+  "Delete audio and transcript": "Удалить аудио и расшифровку",
+  "Searching by words only - the search model is still downloading": "Поиск только по словам - модель поиска ещё скачивается",
+  "Searching by words only in some meetings - reading meetings for search ({done} of {total})": "В некоторых встречах поиск только по словам - встречи читаются для поиска ({done} из {total})",
+  "Searching by words only - search by meaning failed": "Поиск только по словам - поиск по смыслу не удался",
+  "{error} - details are in the log at {path}": "{error} - подробности в журнале: {path}"
 }

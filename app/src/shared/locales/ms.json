@@ -1278,5 +1278,9 @@
   "To": "Hingga",
   "Keep only notes?": "Simpan nota sahaja?",
   "The audio and the transcript are deleted for good. Your notes and summary stay.": "Audio dan transkrip dipadam selama-lamanya. Nota dan ringkasan anda kekal.",
-  "Delete audio and transcript": "Padam audio dan transkrip"
+  "Delete audio and transcript": "Padam audio dan transkrip",
+  "Searching by words only - the search model is still downloading": "Mencari mengikut perkataan sahaja - model carian masih dimuat turun",
+  "Searching by words only in some meetings - reading meetings for search ({done} of {total})": "Mencari mengikut perkataan sahaja dalam sesetengah mesyuarat - membaca mesyuarat untuk carian ({done} daripada {total})",
+  "Searching by words only - search by meaning failed": "Mencari mengikut perkataan sahaja - carian mengikut makna gagal",
+  "{error} - details are in the log at {path}": "{error} - butiran ada dalam log: {path}"
 }

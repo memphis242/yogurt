@@ -1314,5 +1314,9 @@
   "To": "পর্যন্ত",
   "Keep only notes?": "শুধু নোট রাখবেন?",
   "The audio and the transcript are deleted for good. Your notes and summary stay.": "অডিও ও ট্রান্সক্রিপ্ট স্থায়ীভাবে মুছে যাবে। আপনার নোট ও সারাংশ থাকবে।",
-  "Delete audio and transcript": "অডিও ও ট্রান্সক্রিপ্ট মুছুন"
+  "Delete audio and transcript": "অডিও ও ট্রান্সক্রিপ্ট মুছুন",
+  "Searching by words only - the search model is still downloading": "শুধু শব্দ দিয়ে খোঁজা হচ্ছে - সার্চ মডেল এখনও ডাউনলোড হচ্ছে",
+  "Searching by words only in some meetings - reading meetings for search ({done} of {total})": "কিছু মিটিংয়ে শুধু শব্দ দিয়ে খোঁজা হচ্ছে - সার্চের জন্য মিটিং পড়া হচ্ছে ({total}টির মধ্যে {done}টি)",
+  "Searching by words only - search by meaning failed": "শুধু শব্দ দিয়ে খোঁজা হচ্ছে - অর্থ দিয়ে খোঁজা ব্যর্থ হয়েছে",
+  "{error} - details are in the log at {path}": "{error} - বিস্তারিত লগে আছে: {path}"
 }

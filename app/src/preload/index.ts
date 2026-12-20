@@ -443,6 +443,7 @@ const api: YogurtApi = {
   search: {
     query: (q, folder, people) => ipcRenderer.invoke('search:query', q, folder, people),
     page: request => ipcRenderer.invoke('search:page', request),
+    meaningStatus: () => ipcRenderer.invoke('search:meaning-status'),
     people: () => ipcRenderer.invoke('search:people'),
     peopleWithCounts: () => ipcRenderer.invoke('search:people-with-counts'),
     companies: () => ipcRenderer.invoke('search:companies'),

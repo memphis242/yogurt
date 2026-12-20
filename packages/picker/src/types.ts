@@ -79,16 +79,15 @@ export interface CatalogEmbedding {
   bytes: number
   /** the vector length kept (EmbeddingGemma's first dims are a smaller embedding of their own) */
   dims: number
-  /** how it wants a question: "{query}" is replaced by it (EmbeddingGemma's when left out) */
-  query?: string
+  /** how it wants a question: "{query}" is replaced by it */
+  query: string
   /** how it wants a piece of a meeting: "{title}" and "{text}" are replaced */
-  document?: string
+  document: string
   /** the most characters of one text it reads, well inside its context */
-  maxChars?: number
-  /** search by meaning: the least similarity that counts (cosine, this model's scale) */
-  floor?: number
-  /** search by meaning: how far below the best match still counts */
-  margin?: number
+  maxChars: number
+  /** search by meaning in ⌘K and on the search page: the least similarity that counts (cosine, this model's scale) and how far below the best match still counts */
+  palette: { floor: number; margin: number }
+  page: { floor: number; margin: number }
 }
 
 /** The model that tells speakers apart by voice after a meeting: one ONNX file, run by sherpa-onnx in a process of its own */

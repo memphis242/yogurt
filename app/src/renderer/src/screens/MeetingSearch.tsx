@@ -12,6 +12,7 @@ import { meetingRowPeople, useMyName } from '../components/People'
 import { LibraryEmpty } from './Home'
 import { SearchFilter } from '../components/SearchFilter'
 import { InlineError } from '../components/InlineError'
+import { MeaningSearchNote, useMeaningStatus } from '../components/MeaningSearchNote'
 import { Marked } from '../components/Search'
 import { dayLabel, timeOf } from '../dates'
 import { searchDateLabel } from '../searchFilters'
@@ -63,6 +64,7 @@ export function MeetingSearch({ state, change, position, folders, open }: {
     return () => { live = false; clearTimeout(timer) }
   }, [state, revision, change])
   const data = page?.state === state ? page.data : undefined
+  const meaning = useMeaningStatus(!!state.text.trim(), page)
   const scroll = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     if (data && scroll.current) scroll.current.scrollTop = position.current
@@ -125,6 +127,7 @@ export function MeetingSearch({ state, change, position, folders, open }: {
         <SearchFilter label={t('Best match')} ariaLabel={t('Sort')} values={state.newest ? ['newest'] : []} choices={[{ value: '', label: t('Best match') }, { value: 'newest', label: t('Newest') }]}
           change={([value]) => set({ newest: value === 'newest' })} />
       </div>
+      {!!state.text.trim() && <MeaningSearchNote status={meaning} className="mb-2" />}
       {failed ? <InlineError testId="search-page-error" retry={refresh} /> : data && (data.results.length ? <>
         <ul className="full-list" aria-label={t('Results')}>{data.results.map(hit => {
           const people = meetingRowPeople(hit.attendees, me)

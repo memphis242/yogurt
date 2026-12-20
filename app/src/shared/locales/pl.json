@@ -1416,5 +1416,9 @@
   "To": "Do",
   "Keep only notes?": "Zachować tylko notatki?",
   "The audio and the transcript are deleted for good. Your notes and summary stay.": "Dźwięk i transkrypcja zostaną trwale usunięte. Twoje notatki i podsumowanie zostaną.",
-  "Delete audio and transcript": "Usuń dźwięk i transkrypcję"
+  "Delete audio and transcript": "Usuń dźwięk i transkrypcję",
+  "Searching by words only - the search model is still downloading": "Wyszukiwanie tylko po słowach - model wyszukiwania jest jeszcze pobierany",
+  "Searching by words only in some meetings - reading meetings for search ({done} of {total})": "Wyszukiwanie tylko po słowach w niektórych spotkaniach - spotkania są wczytywane do wyszukiwania ({done} z {total})",
+  "Searching by words only - search by meaning failed": "Wyszukiwanie tylko po słowach - wyszukiwanie według znaczenia nie powiodło się",
+  "{error} - details are in the log at {path}": "{error} - szczegóły są w dzienniku: {path}"
 }

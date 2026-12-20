@@ -499,6 +499,8 @@ export type YogurtApi = {
   search: {
     query(q: string, folder?: string, people?: Person[]): Promise<SearchResult[]>
     page(request: MeetingSearch): Promise<MeetingSearchPage>
+    /** whether results include meetings found by meaning, and why not when they don't */
+    meaningStatus(): Promise<MeaningSearchStatus>
     people(): Promise<Person[]>
     peopleWithCounts(): Promise<SearchPerson[]>
     companies(): Promise<{ domain: string; count: number }[]>
@@ -592,6 +594,15 @@ export type MeetingSearch = {
   field?: SearchField; newest?: boolean; offset?: number
 }
 export type MeetingSearchPage = { results: SearchResult[]; total: number }
+/**
+ * Whether search finds meetings by meaning as well as by their words, and if not, why: off (no meaning search in this
+ * build), the search model not downloaded yet, meetings still being read (done of total), or the search engine failed
+ * (its error, and the log with the details). ready: every finished meeting is searched by meaning.
+ */
+export type MeaningSearchStatus =
+  | { state: 'ready' } | { state: 'off' } | { state: 'no-model' }
+  | { state: 'indexing'; done: number; total: number }
+  | { state: 'failed'; error: string; logPath: string }
 export type SearchResult = {
   meetingId: string; title: string; startedAt: number; attendees: Person[]; folder?: Pick<Folder, 'id' | 'name' | 'color'> & Partial<Pick<Folder, 'icon'>>
   folders?: MeetingCard['folders']

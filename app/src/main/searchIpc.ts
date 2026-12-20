@@ -10,7 +10,7 @@ import { paletteSearch, resultCards, validPeople, type searchThread } from './se
 import { fuseMeetings, meaningSnippet, type MeaningHit, type MeaningSearch } from './library/meaning'
 import type { SearchHit } from './store'
 import { PALETTE_MEETINGS, shortTitleQuery } from '../shared/searchQuery'
-import type { SearchResult } from '../shared/types'
+import type { MeaningSearchStatus, SearchResult } from '../shared/types'
 
 const searchLocale = () => ({ locale: app.getLocale(), language: uiLanguage() })
 function validRequest(store: Store, value: unknown): value is MeetingSearch {
@@ -37,14 +37,28 @@ const meaningHit = (h: MeaningHit): SearchHit => {
 /** words worth a meaning search: not a short title being typed, not one or two letters */
 const meaningful = (q: string) => q.trim().length >= 3 && !shortTitleQuery(q)
 
-/** the meaning search, never failing the words' search, and only meetings that are there and not in the trash */
-async function nearBy(store: Store, meaning: MeaningSearch, q: string, o: Parameters<MeaningSearch>[1]): Promise<MeaningHit[]> {
-  const hits = await meaning(q, o).catch((e: unknown) => { console.error('search by meaning failed', e); return [] })
-  return hits.filter((h) => { const m = store.meeting(h.meetingId); return !!m && m.trashedAt == null })
+/** how long ⌘K waits for meetings found by meaning (the words' results never wait longer): past it, the words alone */
+export const PALETTE_MEANING_MS = 400
+/** and the search page, which is asked for once rather than at every key */
+export const PAGE_MEANING_MS = 3000
+/** a failure of search by meaning is written to main.log once in this long (with how many there were meanwhile) */
+const FAILURE_LOG_MS = 60_000
+/** how long a failure of search by meaning is shown as the reason results are words only, unless one works meanwhile */
+const FAILURE_SHOWN_MS = 5 * 60_000
+
+/**
+ * Search by meaning as the app has it (index.ts): the search itself, and why it is not searching every meeting when it
+ * is not (the model not downloaded, meetings still being read). logPath: where a failure's details are.
+ */
+export type MeaningWiring = { search: MeaningSearch; status: () => MeaningSearchStatus; logPath: string }
+
+/** a promise's value, or undefined once ms pass first */
+function upTo<T>(p: Promise<T>, ms: number): Promise<T | undefined> {
+  return Promise.race([p, new Promise<undefined>((r) => { const timer = setTimeout(r, ms); void p.finally(() => clearTimeout(timer)).catch(() => {}) })])
 }
 
 /** meetings the filters allow, for the meaning search; undefined: no filter, every meeting */
-function scopeOf(store: Store, options: Omit<MeetingSearch, 'text'> & { people?: MeetingSearch['people'] }, folder?: string): Set<string> | undefined {
+function scopeOf(store: Store, options: Omit<MeetingSearch, 'text'>, folder?: string): Set<string> | undefined {
   const folders = options.folders?.length ? options.folders : folder ? [folder] : []
   if (!options.people?.length && !options.companies?.length && !options.date) {
     // only folders: searchMatches finds nothing with no words, people or dates, so the folders' own lists
@@ -53,43 +67,87 @@ function scopeOf(store: Store, options: Omit<MeetingSearch, 'text'> & { people?:
   return new Set(store.searchMatches('', { ...searchLocale(), ...options }, folder).map((m) => m.meetingId))
 }
 
+/** sure matches of the words first, in their order; then the rest of the words' and the meaning's rankings, fused */
+function ordered(words: Array<{ meetingId: string; confident?: boolean }>, near: MeaningHit[]): string[] {
+  const sure = words.filter((w) => w.confident).map((w) => w.meetingId)
+  const taken = new Set(sure)
+  return [...sure, ...fuseMeetings([words.filter((w) => !w.confident).map((w) => w.meetingId), near.map((h) => h.meetingId)]).filter((id) => !taken.has(id))]
+}
+
 /**
  * thread: where ⌘K's search runs (index.ts); without one (tests), here.
  * meaning: the embedding model's search. With it, ⌘K and the search page find meetings by what they are about as
- * well as by their words: the two rankings are fused by meeting (a meeting found both ways comes first), and a
- * search by meaning that finds nothing close leaves the words' results as they are.
+ * well as by their words. The text is read once: people and dates it names filter both searches, and only the words
+ * left are searched by meaning. A sure match of the words comes first; the rest of both rankings are fused by meeting
+ * (a meeting found both ways comes before one found one way). The words' results never wait on the meaning search
+ * beyond a short time, and a meaning search that fails or finds nothing close leaves them as they are.
  */
-export function hookSearch(store: Store, thread?: ReturnType<typeof searchThread>, meaning?: MeaningSearch) {
+export function hookSearch(store: Store, thread?: ReturnType<typeof searchThread>, meaning?: MeaningWiring) {
+  let failure: { error: string; at: number } | undefined
+  let logged = 0, unlogged = 0
+  const failed = (e: unknown) => {
+    const now = Date.now()
+    failure = { error: e instanceof Error ? e.message : String(e), at: now }
+    if (now - logged < FAILURE_LOG_MS) { unlogged++; return }
+    console.error(`search by meaning failed, so results are by words only${unlogged ? ` (and ${unlogged} more times since the last report)` : ''}`, e)
+    logged = now; unlogged = 0
+  }
+  /** the meaning search, never failing the words' search, and only meetings that are there and not in the trash */
+  const nearBy = async (m: MeaningWiring, q: string, o: Parameters<MeaningSearch>[1]): Promise<MeaningHit[]> => {
+    try {
+      const hits = await m.search(q, o)
+      failure = undefined
+      return hits.filter((h) => { const x = store.meeting(h.meetingId); return !!x && x.trashedAt == null })
+    } catch (e) { failed(e); return [] }
+  }
+  /** what the meaning search reads of a search, and in which meetings; undefined: nothing to search by meaning */
+  const plan = (m: MeaningWiring, text: string, options: Omit<MeetingSearch, 'text'>, folder?: string) => {
+    if (options.field === 'title' || m.status().state === 'no-model') return undefined
+    const parsed = store.parseSearch(text, { ...searchLocale(), ...options })
+    if (!meaningful(parsed.text)) return undefined
+    return { text: parsed.text, within: scopeOf(store, { ...options, people: parsed.people, date: parsed.date }, folder) }
+  }
+
   ipcMain.handle('search:people', () => store.searchPeople())
   ipcMain.handle('search:companies', () => searchPeopleIndex(store.db).companies)
   ipcMain.handle('search:people-with-counts', () =>
     Array.from(searchPeopleIndex(store.db).meetingCounts, ([person, count]) => ({ ...person, count })))
+  ipcMain.handle('search:meaning-status', (): MeaningSearchStatus => {
+    if (!meaning) return { state: 'off' }
+    const now = meaning.status()
+    if (now.state === 'no-model' || !failure || Date.now() - failure.at > FAILURE_SHOWN_MS) return now
+    return { state: 'failed', error: failure.error, logPath: meaning.logPath }
+  })
   ipcMain.handle('search:query', async (_e, q: unknown, folder: unknown, people: unknown) => {
     if (typeof q !== 'string' || folder !== undefined && !isId(folder)) return []
     const query = q.slice(0, 200)
     if (isFake() && process.env.YOGURT_FAKE_SEARCH_SLOW === '1' && query.trim().length <= 4) await new Promise(r => setTimeout(r, 1000))
     const byWords = thread ? thread(query, folder, people, searchLocale()) : Promise.resolve(paletteSearch(store, query, folder, people, searchLocale()))
-    if (!meaning || !meaningful(query) || !validPeople(store, people)) return byWords
-    const within = scopeOf(store, { people: people as MeetingSearch['people'] }, folder)
-    const [cards, near] = await Promise.all([byWords, nearBy(store, meaning, query, { within, limit: PALETTE_MEETINGS })])
-    return mergeCards(store, folder, cards, near, PALETTE_MEETINGS)
+    if (!meaning || !validPeople(store, people)) return byWords
+    const p = plan(meaning, query, { people }, folder)
+    if (!p) return byWords
+    // both at once; the words' cards are never held up by more than a short wait for the meaning search
+    const near = upTo(nearBy(meaning, p.text, { within: p.within, limit: PALETTE_MEETINGS, palette: true }), PALETTE_MEANING_MS)
+    const cards = await byWords
+    const found = await near
+    return found?.length ? mergeCards(store, folder, cards, found, PALETTE_MEETINGS) : cards
   })
   ipcMain.handle('search:page', async (_e, request: unknown) => {
     if (!validRequest(store, request)) return { results: [], total: 0 }
     const { text, folders, people, date, companies, field, newest, offset } = request
-    // by meaning too, unless only titles are searched or nothing was typed
-    if (meaning && meaningful(text) && field !== 'title') {
+    const p = meaning && meaningful(text) ? plan(meaning, text, { people, date, folders, companies, field }) : undefined
+    if (meaning && p) {
       const options = { ...searchLocale(), people, date, folders, companies, field, newest }
+      const near = upTo(nearBy(meaning, p.text, { within: p.within, ...(field && field !== 'title' ? { kind: field } : {}) }), PAGE_MEANING_MS)
       const matches = store.searchMatches(text, options)
-      const near = (await nearBy(store, meaning, text, { within: scopeOf(store, { people, date, folders, companies }) }))
-        // asked for one kind of text: meaning found in another kind does not count
-        .filter((h) => !field || meaningSnippet(h.chunk).field === field)
+      const found = (await near) ?? []
       const byId = new Map(matches.map((m) => [m.meetingId, m]))
-      const nearOf = new Map(near.map((h) => [h.meetingId, h]))
-      let order = fuseMeetings([matches.map((m) => m.meetingId), near.map((h) => h.meetingId)])
+      const nearOf = new Map(found.map((h) => [h.meetingId, h]))
+      let order = ordered(matches, found)
       if (newest) {
-        const at = (id: string) => store.meeting(id)?.startedAt ?? 0
-        order = [...order].sort((a, b) => at(b) - at(a))
+        // the lists' own order: by when each meeting is listed as starting
+        const at = store.listTimes(order)
+        order = [...order].sort((a, b) => (at.get(b) ?? 0) - (at.get(a) ?? 0))
       }
       const start = offset ?? 0
       const hits = order.slice(start, start + SEARCH_PAGE_SIZE).map((id) => byId.get(id)?.read() ?? meaningHit(nearOf.get(id)!))
@@ -102,12 +160,8 @@ export function hookSearch(store: Store, thread?: ReturnType<typeof searchThread
 
 /** ⌘K: the words' cards and the meetings found by meaning, fused; a meeting found only by meaning gets its card here */
 function mergeCards(store: Store, folder: string | undefined, cards: SearchResult[], near: MeaningHit[], limit: number): SearchResult[] {
-  if (!near.length) return cards
   const byId = new Map(cards.map((c) => [c.meetingId, c]))
   const extra = near.filter((h) => !byId.has(h.meetingId))
   for (const c of resultCards(store, folder, extra.map(meaningHit))) byId.set(c.meetingId, c)
-  // a sure match of the words (all of them in the title, the people or the text) keeps its place at the top
-  const sure = cards.filter((c) => c.confident).map((c) => c.meetingId)
-  const rest = fuseMeetings([cards.filter((c) => !c.confident).map((c) => c.meetingId), near.map((h) => h.meetingId)]).filter((id) => !sure.includes(id))
-  return [...sure, ...rest].flatMap((id) => byId.get(id) ?? []).slice(0, limit)
+  return ordered(cards, near).flatMap((id) => byId.get(id) ?? []).slice(0, limit)
 }

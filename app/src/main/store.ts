@@ -977,19 +977,27 @@ export class Store {
     return { hits: matches.slice(start, start + limit).map(m => m.read()), total: matches.length }
   }
 
-  /** Ranked meetings. Only read a snippet if the caller actually needs to show it. */
-  searchMatches(q: string, options: SearchOptions & Omit<MeetingSearch, 'text'>, folder?: string) {
-    const folders = options.folders?.length ? options.folders : folder ? [folder] : []
+  /**
+   * What a search's text says beyond its words, read the way searchMatches reads it: the people it names and the dates
+   * it gives (with the filters chosen), and the text left once those are taken out (what search by meaning reads).
+   */
+  parseSearch(q: string, options: SearchOptions & Omit<MeetingSearch, 'text'>) {
     const { meetingCounts, resolve } = searchPeopleIndex(this.db)
     const parsedPeople = options.field ? { text: q, matches: [] } : matchSearchPeople(q, [...meetingCounts.keys()], options.people, options)
     const people = [...(options.people ?? []), ...parsedPeople.matches.map(m => m.person)].map(resolve)
     const shortTitle = options.field === 'title' && shortTitleQuery(q)
-    const parsed = shortTitle ? { words: [q.trim().toLocaleLowerCase(options.language)], date: undefined }
-      : options.field ? { words: searchWords(q), date: undefined } : parseSearchQuery(parsedPeople.text, options)
-    const { words } = parsed
+    const parsed = shortTitle ? { text: q, words: [q.trim().toLocaleLowerCase(options.language)], date: undefined }
+      : options.field ? { text: q, words: searchWords(q), date: undefined } : parseSearchQuery(parsedPeople.text, options)
     const date = options.date && parsed.date
       ? { start: Math.max(options.date.start, parsed.date.start), end: Math.min(options.date.end, parsed.date.end) }
       : options.date ?? parsed.date
+    return { text: parsed.text.trim(), words: parsed.words, date, people, shortTitle, resolve }
+  }
+
+  /** Ranked meetings. Only read a snippet if the caller actually needs to show it. */
+  searchMatches(q: string, options: SearchOptions & Omit<MeetingSearch, 'text'>, folder?: string) {
+    const folders = options.folders?.length ? options.folders : folder ? [folder] : []
+    const { words, date, people, shortTitle, resolve } = this.parseSearch(q, options)
     if (!words.length && !date && !people.length && !options.companies?.length) return []
     const inScope = (col: string) => notTrashed(col)
       + (!folders.length ? '' : ` AND ${col} IN (SELECT meeting_id FROM folder_meetings WHERE folder_id IN (SELECT value FROM json_each(?)))`)
@@ -1055,6 +1063,8 @@ export class Store {
       }
     })
     const matches = [...found].filter(([, hit]) => hit.scores.every(s => s > 0))
+    // every word in the title, the people or a folder (not just the text): a sure match
+    const sure = (scores: number[]) => scores.every(s => s >= 29)
     // The metadata scan supplies newest first (then ID) within each stable tier.
     if (!options.newest) matches.sort((a, b) => a[1].tier - b[1].tier)
     const read = ([id, { scores, passage }]: typeof matches[number]): SearchHit => {
@@ -1067,9 +1077,15 @@ export class Store {
           .get(...(pairs ?? [term]), id)
         if (row) parts = pairs ? around(String(row.snippet), pairs) : partsOf(String(row.snippet))
       }
-      return { ...hitOf(id, parts), confident: scores.every(s => s >= 29), snippetField: passage?.source.field }
+      return { ...hitOf(id, parts), confident: sure(scores), snippetField: passage?.source.field }
     }
-    return matches.map(m => ({ meetingId: m[0], read: () => read(m) }))
+    return matches.map(m => ({ meetingId: m[0], confident: sure(m[1].scores), read: () => read(m) }))
+  }
+
+  /** when each meeting is listed as starting (its calendar event's start when it has one), for ordering by newest like the lists */
+  listTimes(ids: string[]): Map<string, number> {
+    const rows = this.db.prepare(`SELECT id, ${LIST_TIME} AS at FROM meetings WHERE id IN (SELECT value FROM json_each(?))`).all(JSON.stringify(ids)) as Row[]
+    return new Map(rows.map(r => [String(r.id), Number(r.at)]))
   }
 
   /**

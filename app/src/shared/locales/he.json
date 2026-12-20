@@ -1368,5 +1368,9 @@
   "To": "עד",
   "Keep only notes?": "להשאיר את ההערות בלבד?",
   "The audio and the transcript are deleted for good. Your notes and summary stay.": "השמע והתמליל יימחקו לצמיתות. ההערות והסיכום שלכם יישארו.",
-  "Delete audio and transcript": "מחיקת השמע והתמליל"
+  "Delete audio and transcript": "מחיקת השמע והתמליל",
+  "Searching by words only - the search model is still downloading": "חיפוש לפי מילים בלבד - מודל החיפוש עדיין בהורדה",
+  "Searching by words only in some meetings - reading meetings for search ({done} of {total})": "חיפוש לפי מילים בלבד בחלק מהפגישות - הפגישות נקראות לצורך חיפוש ({done} מתוך {total})",
+  "Searching by words only - search by meaning failed": "חיפוש לפי מילים בלבד - החיפוש לפי משמעות נכשל",
+  "{error} - details are in the log at {path}": "{error} - הפרטים ביומן: {path}"
 }
