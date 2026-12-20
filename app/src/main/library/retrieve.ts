@@ -10,6 +10,8 @@ import { fuse } from './vectors'
 
 /** chunks given to the model for a "find" question */
 export const FIND_CHUNKS = 12
+/** of those, the most that are pieces of notes or summaries */
+const FIND_NOTES = 4
 /** meetings whose notes go to the model for an "across" question (newest first when dated, best first otherwise) */
 export const ACROSS_MEETINGS = 12
 const UNDATED_MEETINGS = 8
@@ -117,14 +119,17 @@ export async function retrieve(d: Deps, question: string, o: { now: number; scop
     const order = [...new Set([...ranked.map((c) => c.meetingId), ...ids])].slice(0, OVERVIEW_MEETINGS)
     const items = order.flatMap((id): Item[] => {
       const m = byId.get(id)!, notes = notesOf(id)
-      const best = ranked.filter((c) => c.meetingId === id)
+      // its notes are given whole above: of its chunks, only the transcript's
+      const best = ranked.filter((c) => c.meetingId === id && c.kind === 'transcript')
       const chunks = [...best, ...d.library.chunksOf(id).filter((c) => !best.some((b) => b.id === c.id))].slice(0, OVERVIEW_CHUNKS)
       return [...(notes ? [{ meetingId: id, title: m.title, startedAt: m.startedAt, atMs: null, text: spelled(id, notes) }] : []), ...chunks.map(chunkItem)]
     })
     return { kind, filters, items }
   }
   if (kind === 'find') {
-    const items = ranked.slice(0, FIND_CHUNKS).map(chunkItem)
+    // pieces of notes and summaries help, but most places go to what was said
+    let notesLeft = FIND_NOTES
+    const items = ranked.filter((c) => c.kind === 'transcript' || notesLeft-- > 0).slice(0, FIND_CHUNKS).map(chunkItem)
     // A prepared note can have typed context before it has any transcript to index.
     if (o.scope) for (const m of meetings) {
       if (items.some(i => i.meetingId === m.id)) continue

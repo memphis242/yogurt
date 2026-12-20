@@ -438,7 +438,7 @@ export function hookNotes(p: {
       p.send(view(id))
     },
     /**
-     * Another app (MCP) replaces a side. It leaves the editor's revisions alone, so the next keystroke still saves, and
+     * Another app (MCP) replaces a side; changed() is told, as for notes written here. It leaves the editor's revisions alone, so the next keystroke still saves, and
      * never overwrites an edit not saved yet or a summary being written.
      */
     replace(id: string, side: NoteSide, md: string): 'saved' | 'busy' | 'too-long' | 'failed' {
@@ -449,6 +449,8 @@ export function hookNotes(p: {
       const from = currentNotes(id)[side] ?? ''
       try { p.store.setNotes(id, side === 'mine' ? { mine: md } : { enhanced: md, edited: true }) } catch (e) { console.error('notes from another app were not saved', id, side, e); return 'failed' }
       p.send({ ...view(id), replaced: { side, from } })
+      // the lists and search hear it too (the meeting is looked at again for search by meaning)
+      p.changed(id)
       return 'saved'
     },
     setMine: (id: string, md: string, revision?: number) => saveEdit(id, 'mine', md, revision),

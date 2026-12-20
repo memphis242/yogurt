@@ -84,6 +84,30 @@ describe('notes and summaries in the library', () => {
     expect(t.read()).toHaveLength(3)
   })
 
+  it('an edit to the notes leaves the rows of the chunks that did not change as they were', async () => {
+    const t = await rig()
+    const rows = () => t.store.db.prepare('SELECT id, kind, text FROM library_chunks WHERE meeting_id = ? ORDER BY id').all(t.m.id) as Array<{ id: number; kind: string; text: string }>
+    const before = rows()
+    t.store.setNotes(t.m.id, { mine: 'Budget for the offsite is still open.\n\nCall Bo about the venue.', enhanced: '## Venue\n- Bo found a third place.' })
+    await t.indexer.changed(t.m.id)
+    const after = rows()
+    // the transcript's and the notes' rows are the same rows; only the summary's is new
+    expect(after.filter((r) => r.kind !== 'summary')).toEqual(before.filter((r) => r.kind !== 'summary'))
+    expect(after.find((r) => r.kind === 'summary')!.id).toBeGreaterThan(Math.max(...before.map((r) => r.id)))
+    expect(after).toHaveLength(before.length)
+  })
+
+  it('a meeting in step is checked without reading its notes; a notes change is noticed all the same', async () => {
+    const t = await rig()
+    // what was counted (lines and notes) is kept: a check reads neither until a trigger clears it
+    const counted = () => (t.store.db.prepare('SELECT lines FROM library_sources WHERE meeting_id = ?').get(t.m.id) as { lines: string | null }).lines
+    expect(t.library.stale(t.m.id)).toBeUndefined()
+    expect(counted()).not.toBeNull()
+    t.store.setNotes(t.m.id, { mine: 'A new line.' })
+    expect(counted()).toBeNull()
+    expect(t.library.stale(t.m.id)).toBeDefined()
+  })
+
   it('a meeting with no notes signs as before, so an update does not chunk the whole library again', async () => {
     const t = await rig()
     const plain = t.store.createMeeting({ title: 'No notes', startedAt: 1, endedAt: 2, eventId: null, app: null, attendees: [], state: 'done' })

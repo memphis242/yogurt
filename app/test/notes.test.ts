@@ -1247,7 +1247,10 @@ describe('notes replaced from another app (MCP)', () => {
   it("replaces either side without moving the editor's revisions, and the window hears it", () => {
     const s = setup()
     expect(s.notes.setMine(s.m.id, 'typed here', 4).status).toBe('saved')
+    const before = s.changed.length
     expect(s.notes.replace(s.m.id, 'mine', 'from Claude')).toBe('saved')
+    // the meeting is looked at again (lists, and search by meaning)
+    expect(s.changed.slice(before)).toEqual([s.m.id])
     expect(s.sent.at(-1)).toMatchObject({ replaced: { side: 'mine', from: 'typed here' }, saves: { mine: { revision: 4 } } })
     expect(s.notes.replace(s.m.id, 'enhanced', '## From Claude')).toBe('saved')
     expect(s.store.notes(s.m.id)).toEqual({ mine: 'from Claude', enhanced: '## From Claude', edited: true })

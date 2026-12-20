@@ -68,7 +68,9 @@ describe('finding what was said across meetings', () => {
   it('dates and people narrow the meetings first', async () => {
     const t = await rig()
     const yesterday = await t.r('what did we talk about yesterday?')
-    expect([...new Set(yesterday.items.map((i) => i.meetingId))]).toEqual([t.pricing.id])
+    // what was said that day, from that meeting alone
+    expect(yesterday.items.filter((i) => i.atMs !== null).map((i) => i.meetingId)).toEqual([t.pricing.id])
+    expect(yesterday.items.every((i) => i.meetingId === t.pricing.id)).toBe(true)
     // its summary is searched too, and cited as the meeting's notes (no time in the recording)
     expect(yesterday.items).toContainEqual(expect.objectContaining({ meetingId: t.pricing.id, atMs: null, text: expect.stringContaining('Summary:\n## Pricing') }))
     expect(new Set((await t.r('what did Ann say?')).items.map((i) => i.meetingId))).toEqual(new Set([t.hiring.id]))
@@ -105,6 +107,8 @@ describe('how a meeting went', () => {
     expect(got.items.every((i) => i.meetingId === t.pricing.id)).toBe(true)
     expect(got.items[0]).toMatchObject({ atMs: null, text: expect.stringContaining('Send the quote') })
     expect(got.items.some((i) => i.text.includes('Twenty dollars a seat is what we can do'))).toBe(true)
+    // the notes once, whole: no piece of the summary again beside them
+    expect(got.items.filter((i) => i.atMs === null)).toHaveLength(1)
   })
   it('a meeting without notes yet still gives what was said', async () => {
     const t = await rig()
