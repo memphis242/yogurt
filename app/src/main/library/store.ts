@@ -59,6 +59,9 @@ export function libraryTables(db: DatabaseSync) {
   // Triggers, not the code that writes lines, notes and chunks, keep the two columns honest: every way of writing counts (a
   // backup coming in, an older version of the app on the same database). A row that arrives whole is checked before it
   // is trusted, so lines and embedded are only ever set by an update.
+  // lines counted before the notes were part of what is counted (no notes triggers yet): counted again once, so a
+  // meeting's notes and summary are chunked too (a meeting with neither counts to the same and keeps its chunks)
+  if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'trigger' AND name = 'library_notes_au'").get()) db.exec('UPDATE library_sources SET lines = NULL')
   const uncount = (id: string) => `UPDATE library_sources SET lines = NULL WHERE meeting_id = ${id} AND lines IS NOT NULL;`
   db.exec(`
     CREATE INDEX IF NOT EXISTS library_sources_uncounted ON library_sources(meeting_id) WHERE lines IS NULL;
@@ -109,7 +112,8 @@ export type LibraryChunk = { id: number; meetingId: string; startMs: number; end
 export type ConversationRow = { id: string; title: string; createdAt: number; updatedAt: number; chips: ContextChip[]; draft: string; draftChips: ContextChip[]; firstChips: ContextChip[] | null }
 export type TurnRow = { id: number; question: string; answer: string; stopped: boolean; waitingModel: boolean; sources: LibrarySource[]; steps?: AgentStep[]; askBeta?: boolean; scope?: ContextTarget[] }
 
-const toChunk = (r: Row): LibraryChunk => ({ id: Number(r.id), meetingId: String(r.meeting_id), startMs: Number(r.start_ms), endMs: Number(r.end_ms), text: String(r.text), speakers: JSON.parse(String(r.speakers)), kind: r.kind === 'mine' || r.kind === 'summary' ? r.kind : 'transcript' })
+const kindOf = (k: unknown): ChunkKind => (k === 'mine' || k === 'summary' ? k : 'transcript')
+const toChunk = (r: Row): LibraryChunk => ({ id: Number(r.id), meetingId: String(r.meeting_id), startMs: Number(r.start_ms), endMs: Number(r.end_ms), text: String(r.text), speakers: JSON.parse(String(r.speakers)), kind: kindOf(r.kind) })
 const toConversation = (r: Row): ConversationRow => ({ id: String(r.id), title: String(r.title), createdAt: Number(r.created_at), updatedAt: Number(r.updated_at), chips: JSON.parse(String(r.chips)), draft: String(r.draft), draftChips: JSON.parse(String(r.draft_chips)), firstChips: r.first_chips == null ? null : JSON.parse(String(r.first_chips)) })
 const asVector = (b: unknown) => { const u = b as Uint8Array; return new Float32Array(u.buffer.slice(u.byteOffset, u.byteOffset + u.byteLength)) }
 
@@ -242,12 +246,12 @@ export class Library {
     this.db.prepare('UPDATE library_chunks SET vector = ?, vector_model = ? WHERE id = ?').run(new Uint8Array(v.buffer, v.byteOffset, v.byteLength), model, id)
   }
   /** every vector this model made (of the meetings given), none of a meeting in the Trash */
-  vectors(model: string, meetingIds?: string[]): Array<{ id: number; meetingId: string; vector: Float32Array }> {
+  vectors(model: string, meetingIds?: string[]): Array<{ id: number; meetingId: string; kind: ChunkKind; vector: Float32Array }> {
     const live = 'meeting_id NOT IN (SELECT id FROM meetings WHERE trashed_at IS NOT NULL)'
     const rows = meetingIds
-      ? this.db.prepare(`SELECT id, meeting_id, vector FROM library_chunks WHERE vector_model = ? AND ${live} AND meeting_id IN (${meetingIds.map(() => '?').join(', ')})`).all(model, ...meetingIds)
-      : this.db.prepare(`SELECT id, meeting_id, vector FROM library_chunks WHERE vector_model = ? AND ${live}`).all(model)
-    return (rows as Row[]).filter((r) => r.vector != null).map((r) => ({ id: Number(r.id), meetingId: String(r.meeting_id), vector: asVector(r.vector) }))
+      ? this.db.prepare(`SELECT id, meeting_id, kind, vector FROM library_chunks WHERE vector_model = ? AND ${live} AND meeting_id IN (${meetingIds.map(() => '?').join(', ')})`).all(model, ...meetingIds)
+      : this.db.prepare(`SELECT id, meeting_id, kind, vector FROM library_chunks WHERE vector_model = ? AND ${live}`).all(model)
+    return (rows as Row[]).filter((r) => r.vector != null).map((r) => ({ id: Number(r.id), meetingId: String(r.meeting_id), kind: kindOf(r.kind), vector: asVector(r.vector) }))
   }
   /** the chunks asked for, in the order asked */
   chunks(ids: number[]): LibraryChunk[] {

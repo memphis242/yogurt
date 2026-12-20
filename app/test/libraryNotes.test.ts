@@ -3,7 +3,10 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { openStore, type Store } from '../src/main/store'
-import { Library } from '../src/main/library/store'
+import { Library, libraryTables } from '../src/main/library/store'
+import { createHash } from 'node:crypto'
+import { resolvePeople } from '../src/main/people'
+import { createMeaningSearch } from '../src/main/library/meaning'
 import { createEmbedder } from '../src/main/library/embedder'
 import { createIndexer } from '../src/main/library/indexer'
 import { retrieve } from '../src/main/library/retrieve'
@@ -106,6 +109,42 @@ describe('notes and summaries in the library', () => {
     t.store.setNotes(t.m.id, { mine: 'A new line.' })
     expect(counted()).toBeNull()
     expect(t.library.stale(t.m.id)).toBeDefined()
+  })
+
+  it('a library last written by a version that did not chunk notes gets them chunked after the update', async () => {
+    const t = await rig()
+    const m = t.store.createMeeting({ title: 'Weekly', startedAt: 1, endedAt: 2, eventId: null, app: null, attendees: [], state: 'done' })
+    t.store.addSegments([{ meetingId: m.id, track: 'me', startMs: 0, endMs: 1000, text: 'Hello everyone.', speaker: null }])
+    t.store.setNotes(m.id, { mine: 'Budget is open.', enhanced: '## Venue\n- two places' })
+    // what that version left: no notes triggers, transcript chunks only, lines counted without the notes, its signature
+    for (const name of ['library_notes_ai', 'library_notes_ad', 'library_notes_au']) t.store.db.exec(`DROP TRIGGER ${name}`)
+    t.store.db.prepare('DELETE FROM library_chunks WHERE meeting_id = ?').run(m.id)
+    t.store.db.prepare('DELETE FROM library_sources WHERE meeting_id = ?').run(m.id)
+    const r = t.store.db.prepare("SELECT count(*) AS n, coalesce(sum(length(text)),0) AS len, coalesce(sum(start_ms),0) AS st, coalesce(sum(length(coalesce(speaker,''))),0) AS sp FROM segments WHERE meeting_id = ? AND hidden = 0").get(m.id) as Record<string, number>
+    const lines = `${r.n}:${r.len}:${r.st}:${r.sp}`
+    const sig = createHash('sha1').update(`${lines}:${m.title}:${JSON.stringify(resolvePeople(t.store.db, []))}`).digest('hex')
+    t.store.db.prepare('INSERT INTO library_sources (meeting_id, signature, people) VALUES (?, ?, ?)').run(m.id, sig, '[]')
+    t.store.db.prepare("INSERT INTO library_chunks (meeting_id, start_ms, end_ms, text, speakers, kind) VALUES (?, 0, 1000, 'Hello everyone.', '[]', 'transcript')").run(m.id)
+    t.store.db.prepare('UPDATE library_sources SET lines = ? WHERE meeting_id = ?').run(lines, m.id)
+    // the update opens the database
+    libraryTables(t.store.db)
+    await t.indexer.schedule()
+    const kinds = (t.store.db.prepare('SELECT kind FROM library_chunks WHERE meeting_id = ?').all(m.id) as Array<{ kind: string }>).map((x) => x.kind)
+    expect(kinds).toEqual(expect.arrayContaining(['transcript', 'mine', 'summary']))
+  })
+
+  it('a part taken out of a transcript is never found by meaning, even before the index job runs', async () => {
+    const t = await rig()
+    const m = t.store.createMeeting({ title: 'One on one', startedAt: 1, endedAt: 2, eventId: null, app: null, attendees: [], state: 'done' })
+    t.store.addSegments([{ meetingId: m.id, track: 'me', startMs: 0, endMs: 1000, text: 'Confidential: the budget cuts and salary numbers.', speaker: null }])
+    await t.indexer.schedule()
+    const search = createMeaningSearch({ embedder: t.embedder, indexer: t.indexer, library: t.library, options: { palette: { floor: 0.5, margin: 0.1 }, page: { floor: 0.5, margin: 0.1 } } })
+    expect((await search('budget cuts')).map((h) => h.meetingId)).toContain(m.id)
+    t.store.removeSegments(m.id)
+    const after = await search('budget cuts')
+    expect(after.some((h) => /salary/.test(h.chunk.text))).toBe(false)
+    // and the text is gone from the library itself
+    expect(t.store.db.prepare("SELECT 1 FROM library_chunks WHERE text LIKE '%salary%'").get()).toBeUndefined()
   })
 
   it('a meeting with no notes signs as before, so an update does not chunk the whole library again', async () => {
