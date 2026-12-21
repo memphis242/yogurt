@@ -389,3 +389,95 @@ describe('a transcript shown live', () => {
     expect((await shown(link)).status).toBe(401)
   })
 })
+
+describe('watching a teammate’s meeting in Yogurt, and local copies', () => {
+  const start = (y: Yogurt, title = 'Standup') => y.store.createMeeting({ title, startedAt: clock, endedAt: null, eventId: null, app: null, attendees: [], state: 'recording' }).id
+  const say = (y: Yogurt, id: string, track: 'me' | 'them', startMs: number, text: string, speaker: string | null = null) => {
+    const seg = { meetingId: id, track, startMs, endMs: startMs + 500, text, speaker: track === 'me' ? 'me' : speaker }
+    y.store.addSegments([seg]); y.team.liveSegment(seg)
+  }
+  /** what a watcher has been told, until `until` says it has enough */
+  const watching = (y: Yogurt, id: string) => {
+    const seen: import('../src/shared/team').TeamLiveEvent[] = []
+    const stop = y.team.watch(id, (e) => seen.push(e))
+    return { seen, stop, until: async (ok: () => boolean) => { for (let i = 0; i < 200 && !ok(); i++) await new Promise((r) => setTimeout(r, 10)); expect(ok()).toBe(true) } }
+  }
+  it('another member sees the lines, the owner’s notes as they type, the end, and the summary written after it', async () => {
+    const ada = await connected('Ada'), bob = await connected('Bob')
+    ada.team.setOptions({ live: true })
+    const id = start(ada); ada.busy.add(id); ada.team.share(id)
+    ada.store.setNotes(id, { mine: 'agenda' })
+    say(ada, id, 'me', 0, 'morning')
+    await ada.team.flushLive()
+    expect((await bob.team.liveList()).map((s) => [s.id, s.owner, s.ended])).toEqual([[id, 'Ada', false]])
+    const w = watching(bob, id)
+    await w.until(() => w.seen.some((e) => e.kind === 'snapshot'))
+    expect(w.seen[0]).toMatchObject({ kind: 'snapshot', session: { title: 'Standup', owner: 'Ada' }, notes: 'agenda', summary: null, lines: [{ mine: true, text: 'morning' }] })
+    say(ada, id, 'them', 900, 'hello', 'Grace')
+    ada.store.setNotes(id, { mine: 'agenda\n- ship' })
+    await ada.team.tick(); await ada.team.flushLive()
+    await w.until(() => w.seen.some((e) => e.kind === 'notes' && e.notes === 'agenda\n- ship'))
+    expect(w.seen.some((e) => e.kind === 'lines' && e.lines[0].speaker === 'Grace')).toBe(true)
+    ada.team.liveEnd(id); await ada.team.flushLive()
+    await w.until(() => w.seen.some((e) => e.kind === 'ended'))
+    // the summary comes after the stop, to the same viewer
+    ada.store.setNotes(id, { enhanced: '## Decisions\n- ship' })
+    await ada.team.tick(); await ada.team.flushLive()
+    await w.until(() => w.seen.some((e) => e.kind === 'notes' && e.summary === '## Decisions\n- ship'))
+    expect(w.seen.some((e) => e.kind === 'resumed')).toBe(false)
+    // and what was watched can be kept as it is now
+    const copy = bob.team.saveLiveCopy(id)!
+    expect(bob.store.meeting(copy)).toMatchObject({ title: 'Standup', source: 'team-copy', state: 'done' })
+    expect(bob.store.notes(copy)).toMatchObject({ mine: 'agenda\n- ship', enhanced: '## Decisions\n- ship' })
+    expect(bob.store.segments(copy).map((s) => `${s.speaker}: ${s.text}`)).toEqual(['Ada: morning', 'Grace: hello'])
+    w.stop()
+  })
+  it('a meeting that isn’t live, a removed key and a stopped watcher each end the watching', async () => {
+    const ada = await connected('Ada'), bob = await connected('Bob')
+    const gone = watching(bob, 'nothing')
+    await gone.until(() => gone.seen.some((e) => e.kind === 'gone'))
+    ada.team.setOptions({ live: true })
+    const id = start(ada); ada.busy.add(id); ada.team.share(id); say(ada, id, 'me', 0, 'one'); await ada.team.flushLive()
+    const w = watching(bob, id)
+    await w.until(() => w.seen.length > 0)
+    w.stop()
+    say(ada, id, 'me', 1000, 'two'); await ada.team.flushLive()
+    await new Promise((r) => setTimeout(r, 50))
+    expect(w.seen.map((e) => e.kind)).toEqual(['snapshot'])
+    server.removeMember('Bob')
+    const denied = watching(bob, id)
+    await denied.until(() => denied.seen.some((e) => e.kind === 'denied'))
+  })
+  it('a local copy of a shared meeting keeps what it held, in the same folders, while the shared one goes on changing', async () => {
+    const ada = await connected('Ada'), bob = await connected('Bob')
+    const folder = ada.store.createFolder('Clients', { icon: 'folder', color: 'default' })
+    const id = record(ada); ada.store.addToFolder(folder.id, id)
+    ada.team.share(id); await ada.sync(); await bob.sync()
+    const copy = bob.team.saveCopy(id)!
+    expect(copy).not.toBe(id)
+    expect(bob.store.meeting(copy)).toMatchObject({ title: 'Planning', source: 'team-copy', sourceId: 'team-copy:Ada' })
+    expect(bob.store.foldersOf(copy).map((f) => f.name)).toEqual(['Clients'])
+    expect(lines(bob, copy)).toEqual(lines(bob, id))
+    expect(bob.team.meeting(copy)).toEqual({ connected: true, shared: false, copyOf: 'Ada' })
+    ada.store.setNotes(id, { enhanced: 'rewritten' }); ada.store.removeSegments(id)
+    await ada.sync(); await bob.sync()
+    expect(bob.store.notes(id).enhanced).toBe('rewritten')
+    expect(bob.store.notes(copy).enhanced).toBe('## Decisions\n- ship it')
+    expect(lines(bob, copy)).toHaveLength(3)
+    // taken back: the shared one goes to the Trash, the copy stays
+    ada.team.unshare(id); await ada.sync(); await bob.sync()
+    expect(bob.store.meeting(id)!.trashedAt).toBeDefined(); expect(bob.store.meeting(copy)!.trashedAt).toBeUndefined()
+  })
+  it('a local copy is never shared, by hand or by default, and only someone else’s meeting can be copied', async () => {
+    const ada = await connected('Ada'), bob = await connected('Bob'), cy = await connected('Cy')
+    const id = record(ada); ada.team.share(id); await ada.sync(); await bob.sync()
+    bob.team.setOptions({ auto: true }); clock -= 100_000_000
+    const copy = bob.team.saveCopy(id)!
+    clock += 200_000_000
+    expect(bob.team.share(copy)).toEqual({ connected: true, shared: false, copyOf: 'Ada' })
+    await bob.sync(); await bob.sync(); await cy.sync()
+    expect(cy.store.meeting(copy)).toBeUndefined()
+    expect(ada.team.saveCopy(id)).toBeUndefined()
+    expect(bob.team.saveCopy('nothing')).toBeUndefined()
+  })
+})

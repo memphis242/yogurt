@@ -3,6 +3,7 @@ import { isId, text } from './ipcArgs'
 import { isFake, isPreview } from './paths'
 import { loadSettings, updateSettings } from './settings'
 import { createTeam } from './team'
+import { t } from '../shared/i18n'
 import type { Store } from './store'
 
 /** Settings → Team and a note's Share menu. The access key goes one way: typed in, sealed, never sent back to a window. */
@@ -19,6 +20,7 @@ export function hookTeam(d: { store: Store; settingsFile: string; window(): Brow
       ? { seal: (plain) => Buffer.from(plain).toString('base64'), open: (sealed) => Buffer.from(sealed, 'base64').toString() }
       : { seal: (plain) => { ready(); return safeStorage.encryptString(plain).toString('base64') }, open: (sealed) => { ready(); return safeStorage.decryptString(Buffer.from(sealed, 'base64')) } },
     changed: (what, id) => { if (what === 'state') send('team:state', team.state()); else { d.changed(what, id); send('team:meetings') } },
+    copyTitle: (title) => t('{title} (copy)', { title }),
     log: (line) => console.info(line) })
   const trusted = (event: IpcMainInvokeEvent) => {
     const win = d.window()
@@ -44,6 +46,20 @@ export function hookTeam(d: { store: Store; settingsFile: string; window(): Brow
     if (link) clipboard.writeText(link)
     return !!link
   })
+  ipcMain.handle('team:live-list', (event) => { trusted(event); return team.liveList() })
+  // one transcript watched at a time per meeting; each change goes to the window that asked
+  const watching = new Map<string, () => void>()
+  ipcMain.handle('team:watch', (event, id: unknown) => {
+    trusted(event)
+    if (!isId(id)) throw new Error('Invalid meeting')
+    watching.get(id)?.()
+    const sender = event.sender
+    watching.set(id, team.watch(id, (e) => { if (!sender.isDestroyed()) sender.send('team:live-event', id, e) }))
+    sender.once('destroyed', () => { watching.get(id)?.(); watching.delete(id) })
+  })
+  ipcMain.handle('team:unwatch', (event, id: unknown) => { trusted(event); if (isId(id)) { watching.get(id)?.(); watching.delete(id) } })
+  ipcMain.handle('team:save-copy', (event, id: unknown) => { trusted(event); return isId(id) ? team.saveCopy(id) ?? null : null })
+  ipcMain.handle('team:save-live-copy', (event, id: unknown) => { trusted(event); return isId(id) ? team.saveLiveCopy(id) ?? null : null })
   // the server's own page listing what is live; only ever the address saved in Settings
   ipcMain.handle('team:open-live', async (event) => { trusted(event); const url = team.state().url; if (url) await shell.openExternal(`${url}/live`) })
   const timer = setInterval(() => { team.tick().catch((e) => console.error('team: a round failed', e)) }, 1000)

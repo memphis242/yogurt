@@ -87,7 +87,7 @@ export function TeamSettings({ summary = false }: { summary?: boolean }) {
             <span className="settings-label" data-testid="team-counts">{t('Shared by you: {mine}. From the team: {theirs}.', { mine: state.shared, theirs: state.received })}</span>
             <SettingsInfo>{t('Disconnecting leaves what you shared on the server. To take a meeting back, stop sharing it first.')}</SettingsInfo>
           </div>
-          <button data-testid="team-open-live" className="workspace-button" onClick={() => void window.yogurt.team.openLive()}>{t('Open live transcripts')}</button>
+          <button data-testid="team-open-live" className="workspace-button" onClick={() => window.yogurt.nav.go('/team-live')}>{t('Open live transcripts')}</button>
         </div>
       </>}
     </div></LoadingContent>

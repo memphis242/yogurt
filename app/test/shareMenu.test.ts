@@ -433,6 +433,21 @@ describe('the team server in the Share menu', () => {
     expect(find('share-team-from').props).toMatchObject({ disabled: true, label: 'Shared by Ada' })
     expect(ids()).not.toContain('share-team')
   })
+  it('a teammate’s meeting can be kept as a local copy, and a copy says whose it was', async () => {
+    teamMeeting.mockResolvedValue({ connected: true, shared: false, from: 'Ada' })
+    const saveCopy = vi.fn(async () => 'copy-id')
+    ;(window as any).yogurt.team.saveCopy = saveCopy
+    await open(); await choose('share-team-copy')
+    expect(saveCopy).toHaveBeenCalledExactlyOnceWith('note')
+    expect(find('share-said').props['data-tone']).toBe('saved')
+    saveCopy.mockResolvedValueOnce(null as never)
+    await open(); await choose('share-team-copy')
+    expect(find('share-said').props['data-tone']).toBe('error')
+    teamMeeting.mockResolvedValue({ connected: true, shared: false, copyOf: 'Ada' })
+    await open()
+    expect(find('share-team-copy-of').props).toMatchObject({ disabled: true, label: 'Local copy of Ada’s meeting' })
+    expect(rows().map(row => row.props['data-testid'])).not.toContain('share-team')
+  })
   it('a meeting in the Trash can’t be shared', async () => {
     teamMeeting.mockResolvedValue({ connected: true, shared: false })
     props = { ...props, trashed: true }

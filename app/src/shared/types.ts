@@ -314,6 +314,14 @@ export type YogurtApi = {
     copyLive(id: string): Promise<boolean>
     /** the server's page of what is live, in the browser */
     openLive(): Promise<void>
+    /** what is live on the team server now */
+    liveList(): Promise<import('./team').TeamLiveSession[]>
+    /** follow a transcript live, read-only: its lines, notes and summary as the owner's Yogurt sends them. Returns stop */
+    watch(id: string, fn: (e: import('./team').TeamLiveEvent) => void): () => void
+    /** a copy of someone's shared meeting, kept as it is now, in the same folders: the copy's id (null: not possible) */
+    saveCopy(id: string): Promise<string | null>
+    /** the same for a transcript being watched, as it stands now */
+    saveLiveCopy(id: string): Promise<string | null>
     onState(fn: (s: import('./team').TeamState) => void): () => void
     /** a meeting was shared, taken back or came in */
     onMeetings(fn: () => void): () => void

@@ -7,7 +7,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { ID, KEY, asFolder, asLivePost, asMeeting, type LiveLine, type LiveSession, type TeamChange, type TeamChanges } from './protocol.ts'
 import { livePage, livePageCsp } from './page.ts'
 
-const MEETING_BYTES = 16_000_000, SMALL_BYTES = 1_000_000
+const MEETING_BYTES = 16_000_000, SMALL_BYTES = 1_000_000, LIVE_BYTES = 5_000_000
 const LIVE_SESSIONS = 200, LIVE_LINES = 50_000, LIVE_WATCHERS = 200
 /** how long a finished transcript can still be opened from its link, and how long a silent one is kept */
 const LIVE_AFTER_END = 3_600_000, LIVE_SILENT = 6 * 3_600_000
@@ -16,7 +16,7 @@ const PAGE = 200, PAGE_BYTES = 8_000_000
 const sha = (text: string) => createHash('sha256').update(text).digest()
 type Member = { id: number; name: string }
 type Live = { owner: Member; title: string; viewKey: Buffer; startedAt: number; touched: number; endedAt: number | null
-  lines: Map<string, LiveLine>; partial: { mine: boolean; text: string } | null; watchers: Set<ServerResponse> }
+  lines: Map<string, LiveLine>; partial: { mine: boolean; text: string } | null; notes: string; summary: string | null; watchers: Set<ServerResponse> }
 class Refused extends Error { readonly status: number; constructor(status: number, message: string) { super(message); this.status = status } }
 
 export function createTeamServer(o: { file: string; now?: () => number; log?: (line: string) => void }) {
@@ -108,7 +108,7 @@ export function createTeamServer(o: { file: string; now?: () => number; log?: (l
       if (!s) throw new Refused(404, 'not live')
       if (s.watchers.size >= LIVE_WATCHERS) throw new Refused(503, 'too many watching')
       res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no', 'X-Content-Type-Options': 'nosniff' })
-      event(res, 'snapshot', { ...session(watch[1], s), lines: [...s.lines.values()], partial: s.partial })
+      event(res, 'snapshot', { ...session(watch[1], s), lines: [...s.lines.values()], partial: s.partial, notes: s.notes, summary: s.summary })
       s.watchers.add(res)
       const beat = setInterval(() => res.write(': still here\n\n'), 20_000)
       res.on('close', () => { clearInterval(beat); s.watchers.delete(res) })
@@ -149,21 +149,28 @@ export function createTeamServer(o: { file: string; now?: () => number; log?: (l
       return json(res, 200, { seq })
     }
     if (kind === 'live' && method === 'POST') {
-      const post = asLivePost(await body(req, SMALL_BYTES))
+      const post = asLivePost(await body(req, LIVE_BYTES))
       if (!post) throw new Refused(400, 'bad lines')
       sweep()
       let s = live.get(id)
       if (s && s.owner.id !== me.id) throw new Refused(403, 'not yours')
       if (!s) {
         if (live.size >= LIVE_SESSIONS) throw new Refused(503, 'too many live')
-        s = { owner: me, title: post.title, viewKey: sha(post.viewKey), startedAt: now(), touched: now(), endedAt: null, lines: new Map(), partial: null, watchers: new Set() }
+        s = { owner: me, title: post.title, viewKey: sha(post.viewKey), startedAt: now(), touched: now(), endedAt: null, lines: new Map(), partial: null, notes: '', summary: null, watchers: new Set() }
         live.set(id, s)
         log(`live: ${me.name} started ${id}`)
       }
       s.touched = now(); s.viewKey = sha(post.viewKey)
       if (post.title !== s.title) { s.title = post.title; tell(s, 'title', { title: s.title }) }
-      // recording again after a stop: the same transcript goes on
-      if (s.endedAt !== null && !post.ended) { s.endedAt = null; tell(s, 'resumed', {}) }
+      // recording again after a stop: the same transcript goes on. Notes and a summary written after the stop don't count
+      if (s.endedAt !== null && !post.ended && (post.lines?.length || post.partial)) { s.endedAt = null; tell(s, 'resumed', {}) }
+      // the summary is written after the stop: a finished transcript stays open an hour from its last change
+      if (s.endedAt !== null && (post.notes !== undefined || post.summary !== undefined)) s.endedAt = now()
+      if ((post.notes !== undefined && post.notes !== s.notes) || (post.summary !== undefined && post.summary !== s.summary)) {
+        if (post.notes !== undefined) s.notes = post.notes
+        if (post.summary !== undefined) s.summary = post.summary
+        tell(s, 'notes', { notes: s.notes, summary: s.summary })
+      }
       if (post.lines) {
         const kept: LiveLine[] = []
         for (const l of post.lines) if (s.lines.has(l.key) || s.lines.size < LIVE_LINES) { s.lines.set(l.key, l); kept.push(l) }

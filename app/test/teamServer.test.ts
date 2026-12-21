@@ -198,3 +198,27 @@ describe('the team server: a transcript shown live', () => {
     expect(await (await call(null, 'GET', '/live/m1')).text()).not.toContain('A very private title')
   })
 })
+
+describe('the team server: notes and summary on a live transcript', () => {
+  it('they come with the snapshot and as they change, a summary written after the stop keeps it open and doesn’t restart it', async () => {
+    await call(ada, 'POST', '/v1/live/m1', { title: 'One', viewKey: VIEW, notes: 'agenda', lines: [{ key: 'a', startMs: 0, speaker: null, mine: true, text: 'hi' }] })
+    const reading = events(await call(bob, 'GET', '/v1/live/m1/events'), 4)
+    await call(ada, 'POST', '/v1/live/m1', { title: 'One', viewKey: VIEW, ended: true })
+    clock += 3_000_000
+    await call(ada, 'POST', '/v1/live/m1', { title: 'One', viewKey: VIEW, notes: 'agenda', summary: '## Decisions' })
+    await call(ada, 'POST', '/v1/live/m1', { title: 'One', viewKey: VIEW, notes: 'agenda', summary: '## Decisions' })
+    await call(ada, 'POST', '/v1/live/m1', { title: 'One', viewKey: VIEW, notes: 'agenda, more', summary: '## Decisions' })
+    const got = await reading
+    expect(got[0].data).toMatchObject({ notes: 'agenda', summary: null })
+    // the same notes sent again tell nobody anything
+    expect(got.map((e) => e.name)).toEqual(['snapshot', 'ended', 'notes', 'notes'])
+    expect(got[2].data).toEqual({ notes: 'agenda', summary: '## Decisions' })
+    clock += 3_000_000
+    const late = await events(await call(bob, 'GET', '/v1/live/m1/events'), 1)
+    expect(late[0].data).toMatchObject({ ended: true, summary: '## Decisions', notes: 'agenda, more' })
+  })
+  it('notes that aren’t text are refused', async () => {
+    expect((await call(ada, 'POST', '/v1/live/m1', { title: 'One', viewKey: VIEW, notes: 5 })).status).toBe(400)
+    expect((await call(ada, 'POST', '/v1/live/m1', { title: 'One', viewKey: VIEW, summary: {} })).status).toBe(400)
+  })
+})

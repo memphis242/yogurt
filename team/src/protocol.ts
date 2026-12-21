@@ -14,8 +14,9 @@ export type TeamChange =
 export type TeamChanges = { changes: TeamChange[]; cursor: number; more: boolean; epoch: string }
 /** A line of a transcript being written. key names it, so the same key sent again replaces the line */
 export type LiveLine = { key: string; startMs: number; speaker: string | null; mine: boolean; text: string }
-/** partial: the words being said right now, not yet a line (null: none). ended: the recording stopped */
-export type LivePost = { title: string; viewKey: string; lines?: LiveLine[]; partial?: { mine: boolean; text: string } | null; ended?: true }
+/** partial: the words being said right now, not yet a line (null: none). ended: the recording stopped. notes and
+ * summary: the owner's notes and the written summary as they stand (summary null until written); left out, unchanged */
+export type LivePost = { title: string; viewKey: string; lines?: LiveLine[]; partial?: { mine: boolean; text: string } | null; ended?: true; notes?: string; summary?: string | null }
 export type LiveSession = { id: string; title: string; owner: string; startedAt: number; ended: boolean }
 
 export const ID = /^[\w-]{1,64}$/
@@ -63,7 +64,10 @@ export function asLivePost(x: unknown): LivePost | undefined {
     partial = { mine: x.partial.mine, text: x.partial.text }
   }
   if (x.ended !== undefined && x.ended !== true) return undefined
-  return { title: x.title, viewKey: x.viewKey, ...(lines.length ? { lines } : {}), ...(partial !== undefined ? { partial } : {}), ...(x.ended ? { ended: true as const } : {}) }
+  if (x.notes !== undefined && !str(x.notes, 2_000_000)) return undefined
+  if (x.summary !== undefined && x.summary !== null && !str(x.summary, 2_000_000)) return undefined
+  return { title: x.title, viewKey: x.viewKey, ...(lines.length ? { lines } : {}), ...(partial !== undefined ? { partial } : {}), ...(x.ended ? { ended: true as const } : {}),
+    ...(x.notes !== undefined ? { notes: x.notes } : {}), ...(x.summary !== undefined ? { summary: x.summary as string | null } : {}) }
 }
 
 export function asChanges(x: unknown): TeamChanges | undefined {

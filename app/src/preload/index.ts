@@ -369,6 +369,15 @@ const api: YogurtApi = {
     unshare: (id) => ipcRenderer.invoke('team:unshare', id),
     copyLive: (id) => ipcRenderer.invoke('team:copy-live', id),
     openLive: () => ipcRenderer.invoke('team:open-live'),
+    liveList: () => ipcRenderer.invoke('team:live-list'),
+    watch: (id, fn) => {
+      const f = (_e: unknown, of: string, e: import('../shared/team').TeamLiveEvent) => { if (of === id) fn(e) }
+      ipcRenderer.on('team:live-event', f)
+      void ipcRenderer.invoke('team:watch', id)
+      return () => { ipcRenderer.off('team:live-event', f); void ipcRenderer.invoke('team:unwatch', id) }
+    },
+    saveCopy: (id) => ipcRenderer.invoke('team:save-copy', id),
+    saveLiveCopy: (id) => ipcRenderer.invoke('team:save-live-copy', id),
     onState: (fn) => { const f = (_e: unknown, s: import('../shared/team').TeamState) => fn(s); ipcRenderer.on('team:state', f); return () => { ipcRenderer.off('team:state', f) } },
     onMeetings: (fn) => { const f = () => fn(); ipcRenderer.on('team:meetings', f); return () => { ipcRenderer.off('team:meetings', f) } },
   },

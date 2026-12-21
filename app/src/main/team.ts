@@ -5,11 +5,11 @@
 // Who wins: a meeting belongs to the person who shared it, and their copy replaces everyone else's whenever it
 // changes. A folder is the whole team's: the last change to its name, look or place stands. Deleting a folder is
 // never sent. Nothing here reaches any server but the one in Settings → Team.
-import { createHash, randomBytes } from 'node:crypto'
+import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { asChanges, type LiveLine, type LivePost, type TeamChange, type TeamFolder, type TeamMeeting } from '../../../team/src/protocol'
 import { AUDIO_SPEAKER } from '../shared/audioUpload'
 import { DEFAULT_FOLDER_APPEARANCE, isFolderColor, isFolderIcon } from '../shared/folderAppearance'
-import type { TeamMeetingState, TeamOptions, TeamProblem, TeamState } from '../shared/team'
+import type { TeamLiveEvent, TeamLiveLine, TeamLiveSession, TeamMeetingState, TeamOptions, TeamProblem, TeamState } from '../shared/team'
 import type { Segment, Store } from './store'
 
 /** url: the server's origin. key: the access key, sealed by the keychain. autoSince: only meetings begun after
@@ -42,6 +42,8 @@ export function createTeam(d: {
   /** a copy whose owner took it back goes to the Trash */
   trash(id: string): void
   changed(what: 'state' | 'meetings' | 'folders', id?: string): void
+  /** the title a local copy gets, from the original's */
+  copyTitle?(title: string): string
   log?(line: string): void
   fetch?: typeof fetch; now?: () => number
 }) {
@@ -247,10 +249,11 @@ export function createTeam(d: {
       if (entity === 'folderMembers') { filed = true; continue }
       if (entity === 'people') { for (const r of rows("role = 'mine' AND gone = 0")) pending.set(r.id, now()); continue }
       const row = rowOf(id)
+      if (entity === 'notes' && (started.has(id) || endedLive.has(id)) && liveOn(id)) { queue(id).notes = true; schedule() }
       if (row?.role === 'mine' && !row.gone) { pending.set(id, now()); continue }
       if (row || entity !== 'meeting' || !s.auto) continue
       const m = store.meeting(id)
-      if (m && m.source !== 'team' && m.trashedAt == null && m.state !== 'prepared' && m.startedAt >= (s.autoSince ?? Infinity)) { markShared(id); pending.set(id, now()) }
+      if (m && m.source !== 'team' && m.source !== 'team-copy' && m.trashedAt == null && m.state !== 'prepared' && m.startedAt >= (s.autoSince ?? Infinity)) { markShared(id); pending.set(id, now()) }
     }
     if (filed) for (const r of rows("role = 'mine' AND gone = 0")) {
       if (JSON.stringify(store.foldersOf(r.id).map((f) => f.id).sort()) !== JSON.stringify(r.folders)) pending.set(r.id, now())
@@ -292,13 +295,14 @@ export function createTeam(d: {
   }
 
   // ── the transcript, live ──────────────────────────────────────────────────────────────────────────────────────
-  type Queue = { lines: Map<string, LiveLine>; partial?: LivePost['partial']; ended?: true; whole: boolean }
-  const queues = new Map<string, Queue>(), started = new Set<string>()
+  type Queue = { lines: Map<string, LiveLine>; partial?: LivePost['partial']; ended?: true; whole: boolean; notes?: true }
+  // endedLive: stopped, but the summary is still to come and goes to the same page
+  const queues = new Map<string, Queue>(), started = new Set<string>(), endedLive = new Set<string>()
   let liveTimer: ReturnType<typeof setTimeout> | undefined, liveRetryAt = 0
   const liveOn = (id: string) => { const s = config(); if (!s?.live) return false; const r = rowOf(id); return !!r && r.role === 'mine' && !r.gone && !!r.viewKey }
   const lineOf = (s: Pick<Segment, 'track' | 'startMs' | 'text' | 'speaker'>): LiveLine => ({ key: `${s.track}:${s.startMs}`, startMs: s.startMs, mine: s.track === 'me', text: s.text,
     speaker: s.track === 'me' || s.speaker === AUDIO_SPEAKER ? null : s.speaker })
-  const queue = (id: string) => { let q = queues.get(id); if (!q) { q = { lines: new Map(), whole: !started.has(id) }; queues.set(id, q) } return q }
+  const queue = (id: string) => { let q = queues.get(id); if (!q) { q = { lines: new Map(), whole: !started.has(id) && !endedLive.has(id) }; queues.set(id, q) } return q }
   const schedule = () => { if (!liveTimer) { liveTimer = setTimeout(() => { liveTimer = undefined; void flush() }, LIVE_EVERY); liveTimer.unref?.() } }
   const flush = async () => {
     if (now() < liveRetryAt) { if (queues.size) schedule(); return }
@@ -308,24 +312,129 @@ export function createTeam(d: {
       if (!row?.viewKey || !m || !config()) continue
       // the first lines, or the first after the server was out of reach: everything said so far
       const lines = q.whole ? store.segments(id).map(lineOf) : [...q.lines.values()]
+      const n = q.whole || q.notes ? store.notes(id) : undefined
       try {
         for (let i = 0; i === 0 || i < lines.length; i += 1000) {
           const last = i + 1000 >= lines.length
           const answer = await call('POST', `/v1/live/${id}`, { title: m.title, viewKey: row.viewKey, lines: lines.slice(i, i + 1000),
-            ...(last && q.partial !== undefined ? { partial: q.partial } : {}), ...(last && q.ended ? { ended: true } : {}) } satisfies LivePost)
+            ...(last && q.partial !== undefined ? { partial: q.partial } : {}), ...(last && q.ended ? { ended: true } : {}),
+            ...(last && n ? { notes: n.mine, summary: n.enhanced } : {}) } satisfies LivePost)
           if (!answer.ok) throw new Failed('network')
         }
-        if (q.ended) started.delete(id); else started.add(id)
+        if (q.ended) { started.delete(id); endedLive.add(id) } else if (q.lines.size || q.whole || q.partial !== undefined) { started.add(id); endedLive.delete(id) }
       } catch {
         // nothing is kept in line: when the server answers again it gets the transcript whole
         liveRetryAt = now() + 5000
         const again = queue(id)
-        again.whole = true
+        // after the stop only the notes are still being sent: the lines are there already
+        again.whole = !endedLive.has(id) || !!q.ended || q.whole
         if (q.ended) again.ended = true
+        if (q.notes) again.notes = true
       }
     }
     if (queues.size) schedule()
   }
+
+  // ── someone else's transcript, watched in this window ─────────────────────────────────────────────────────────
+  type Watched = { abort(): void; session?: TeamLiveSession; lines: Map<string, TeamLiveLine>; notes: string; summary: string | null }
+  const watchers = new Map<string, Watched>()
+  const bounded = (x: unknown, max: number): x is string => typeof x === 'string' && x.length <= max
+  // the server is trusted no more than an app is: what doesn't look right is left out
+  const asLine = (x: unknown): TeamLiveLine | undefined => {
+    const l = x as Record<string, unknown> | null
+    return l && typeof l === 'object' && bounded(l.key, 80) && typeof l.startMs === 'number' && Number.isFinite(l.startMs) && typeof l.mine === 'boolean' && bounded(l.text, 20_000)
+      && (l.speaker === null || bounded(l.speaker, 200)) ? { key: l.key, startMs: l.startMs, mine: l.mine, text: l.text, speaker: l.speaker as string | null } : undefined
+  }
+  const asLines = (x: unknown) => Array.isArray(x) ? x.slice(0, 100_000).map(asLine).filter((l): l is TeamLiveLine => !!l) : []
+  const asPartial = (x: unknown) => { const p = x as { mine?: unknown; text?: unknown } | null; return p && typeof p.mine === 'boolean' && bounded(p.text, 20_000) ? { mine: p.mine, text: p.text } : null }
+  const asSession = (id: string, x: Record<string, unknown>): TeamLiveSession | undefined => bounded(x.title, 500) && bounded(x.owner, 200) && typeof x.startedAt === 'number' && typeof x.ended === 'boolean'
+    ? { id, title: x.title, owner: x.owner, startedAt: x.startedAt, ended: x.ended } : undefined
+  const toEvent = (w: Watched, id: string, name: string, x: Record<string, unknown>): TeamLiveEvent | undefined => {
+    const text = (v: unknown) => bounded(v, 2_000_000) ? v : ''
+    switch (name) {
+      case 'snapshot': {
+        const session = asSession(id, x)
+        if (!session) return undefined
+        const lines = asLines(x.lines)
+        w.session = session; w.lines = new Map(lines.map((l) => [l.key, l])); w.notes = text(x.notes); w.summary = bounded(x.summary, 2_000_000) ? x.summary : null
+        return { kind: 'snapshot', session, lines, partial: asPartial(x.partial), notes: w.notes, summary: w.summary }
+      }
+      case 'lines': { const lines = asLines(x.lines); for (const l of lines) w.lines.set(l.key, l); return { kind: 'lines', lines } }
+      case 'partial': return { kind: 'partial', partial: asPartial(x.partial) }
+      case 'notes': w.notes = text(x.notes); w.summary = bounded(x.summary, 2_000_000) ? x.summary : null; return { kind: 'notes', notes: w.notes, summary: w.summary }
+      case 'title': if (!bounded(x.title, 500)) return undefined; if (w.session) w.session.title = x.title; return { kind: 'title', title: x.title }
+      case 'ended': if (w.session) w.session.ended = true; return { kind: 'ended' }
+      case 'resumed': if (w.session) w.session.ended = false; return { kind: 'resumed' }
+      default: return undefined
+    }
+  }
+  /** Follow a transcript live until stopped: each change goes to `on`. A dropped connection is made again. */
+  const watch = (id: string, on: (e: TeamLiveEvent) => void): (() => void) => {
+    watchers.get(id)?.abort()
+    const control = new AbortController()
+    const w: Watched = { abort: () => control.abort(), lines: new Map(), notes: '', summary: null }
+    watchers.set(id, w)
+    const wait = (ms: number) => new Promise<void>((done) => { const timer = setTimeout(done, ms); control.signal.addEventListener('abort', () => { clearTimeout(timer); done() }, { once: true }) })
+    void (async () => {
+      while (!control.signal.aborted) {
+        const s = config()
+        let key: string
+        try { if (!s) throw new Error('not connected'); key = d.secrets.open(s.key) } catch { on({ kind: 'denied' }); return }
+        try {
+          const r = await request(`${s.url}/v1/live/${id}/events`, { headers: { Authorization: `Bearer ${key}` }, redirect: 'error', signal: control.signal })
+          if (r.status === 401) { on({ kind: 'denied' }); return }
+          if (r.status === 404) { on({ kind: 'gone' }); return }
+          if (!r.ok || !r.body) throw new Error(`status ${r.status}`)
+          const reader = r.body.pipeThrough(new TextDecoderStream()).getReader()
+          let buffer = ''
+          for (;;) {
+            const { value, done } = await reader.read()
+            if (done) break
+            buffer += value
+            if (buffer.length > 20_000_000) throw new Error('too much at once')
+            let cut: number
+            while ((cut = buffer.indexOf('\n\n')) >= 0) {
+              const block = buffer.slice(0, cut); buffer = buffer.slice(cut + 2)
+              const name = /^event: (.*)$/m.exec(block)?.[1], data = /^data: (.*)$/m.exec(block)?.[1]
+              if (!name || !data) continue
+              let parsed: unknown
+              try { parsed = JSON.parse(data) } catch { continue }
+              const e = parsed && typeof parsed === 'object' ? toEvent(w, id, name, parsed as Record<string, unknown>) : undefined
+              if (e) on(e)
+            }
+          }
+        } catch { if (control.signal.aborted) return }
+        on({ kind: 'closed' })
+        await wait(3000)
+      }
+    })()
+    return () => { control.abort(); if (watchers.get(id) === w) watchers.delete(id) }
+  }
+  /** What is live on the server now */
+  const liveList = async (): Promise<TeamLiveSession[]> => {
+    const r = await call('GET', '/v1/live')
+    if (!r.ok) throw new Failed('network')
+    const v = await r.json().catch(() => undefined) as { live?: unknown } | undefined
+    if (!v || !Array.isArray(v.live)) throw new Failed('network')
+    return v.live.slice(0, 500).flatMap((x: Record<string, unknown>) => {
+      const s = x && typeof x === 'object' && typeof x.id === 'string' && /^[\w-]{1,64}$/.test(x.id) ? asSession(x.id, x) : undefined
+      return s ? [s] : []
+    })
+  }
+  /** A new meeting of this computer's own with what `from` holds, filed in `folders`. Kept as it is from then on. */
+  const makeCopy = (from: { title: string; owner: string; startedAt: number; endedAt: number | null; durationMs?: number; attendees: Array<{ name: string; email: string | null }>
+    notes: string; summary: string | null; lines: Array<Omit<Segment, 'id' | 'meetingId'>>; folders: string[] }): string => {
+    const id = randomUUID()
+    store.createMeeting({ title: d.copyTitle?.(from.title) ?? from.title, titleSource: 'user', source: 'team-copy', sourceId: `team-copy:${from.owner}`,
+      startedAt: from.startedAt, endedAt: from.endedAt, ...(from.durationMs == null ? {} : { durationMs: from.durationMs }), eventId: null, app: null,
+      attendees: from.attendees, state: 'done', keepAttendees: true }, id)
+    store.setNotes(id, { mine: from.notes, enhanced: from.summary })
+    if (from.lines.length) store.addSegments(from.lines.map((l) => ({ ...l, meetingId: id })))
+    for (const f of from.folders) if (store.folder(f)) store.addToFolder(f, id)
+    d.changed('meetings', id); d.changed('folders')
+    return id
+  }
+
 
   const state = (): TeamState => {
     const s = config()
@@ -367,7 +476,9 @@ export function createTeam(d: {
     /** This computer stops talking to the server. What was shared stays there; copies of the others' meetings stay here. */
     disconnect(): TeamState {
       d.save(undefined)
-      problem = undefined; queues.clear(); started.clear(); pending.clear(); pendingFolders.clear()
+      problem = undefined; queues.clear(); started.clear(); endedLive.clear(); pending.clear(); pendingFolders.clear()
+      for (const w of watchers.values()) w.abort()
+      watchers.clear()
       d.changed('state')
       return state()
     },
@@ -382,13 +493,16 @@ export function createTeam(d: {
       const s = config(), r = rowOf(id)
       if (!s) return { connected: false, shared: false }
       if (r?.role === 'theirs') return { connected: true, shared: false, from: r.owner ?? '' }
+      const m = store.meeting(id)
+      if (m?.source === 'team-copy') return { connected: true, shared: false, copyOf: m.sourceId?.replace(/^team-copy:/, '') ?? '' }
       const shared = !!r && !r.gone
       return { connected: true, shared, ...(shared && s.live && r.viewKey ? { liveLink: `${s.url}/live/${id}#k=${r.viewKey}` } : {}) }
     },
     /** Share a meeting of this computer's with the team: sent now if it is finished, else when it is */
     share(id: string): TeamMeetingState {
       const m = store.meeting(id), r = rowOf(id)
-      if (config() && m && m.source !== 'team' && m.trashedAt == null && r?.role !== 'theirs') {
+      // a local copy of someone's meeting stays this computer's own
+      if (config() && m && m.source !== 'team' && m.source !== 'team-copy' && m.trashedAt == null && r?.role !== 'theirs') {
         markShared(id); pending.set(id, -Infinity)
         // already recording: the server's page gets what was said so far
         if (m.state === 'recording' && liveOn(id)) { queue(id); schedule() }
@@ -401,6 +515,7 @@ export function createTeam(d: {
     unshare(id: string): TeamMeetingState {
       const r = rowOf(id)
       if (r?.role === 'mine') {
+        endedLive.delete(id)
         // its live page is told now, while the server still knows the meeting as this person's
         if (started.has(id)) { queue(id).ended = true; void flush() }
         store.db.prepare('UPDATE team_meetings SET gone = 1 WHERE meeting_id = ?').run(id)
@@ -417,6 +532,26 @@ export function createTeam(d: {
       if (!r && s.auto) { markShared(id); pending.set(id, now()); d.changed('meetings', id) }
       if (liveOn(id)) { queue(id); schedule() }
     },
+    /** A copy of someone's shared meeting that stays as it is now, in the same folders. Undefined: not someone's shared meeting */
+    saveCopy(id: string): string | undefined {
+      const m = store.meeting(id), r = rowOf(id)
+      if (!m || r?.role !== 'theirs' || m.trashedAt != null) return undefined
+      const n = store.notes(id)
+      return makeCopy({ title: m.title, owner: r.owner ?? '', startedAt: m.startedAt, endedAt: m.endedAt, durationMs: m.durationMs, attendees: m.attendees,
+        notes: n.mine, summary: n.enhanced, folders: store.foldersOf(id).map((f) => f.id),
+        lines: store.segments(id).map((s) => ({ track: s.track, startMs: s.startMs, endMs: s.endMs, text: s.text, speaker: s.speaker })) })
+    },
+    /** A copy of a transcript being watched, as it stands now. Undefined: nothing watched under that id yet */
+    saveLiveCopy(id: string): string | undefined {
+      const w = watchers.get(id), s = w?.session
+      if (!w || !s) return undefined
+      const lines = [...w.lines.values()].sort((a, b) => a.startMs - b.startMs)
+      const shared = rowOf(id)?.role === 'theirs' ? store.foldersOf(id).map((f) => f.id) : []
+      return makeCopy({ title: s.title, owner: s.owner, startedAt: s.startedAt, endedAt: null, attendees: [], notes: w.notes, summary: w.summary, folders: shared,
+        lines: lines.map((l, i) => ({ track: 'them' as const, startMs: l.startMs, endMs: lines[i + 1]?.startMs ?? l.startMs + 1000, text: l.text, speaker: l.mine ? s.owner : l.speaker })) })
+    },
+    watch,
+    liveList,
     /** A line the recogniser finished */
     liveSegment(seg: Omit<Segment, 'id'>) { if (!seg.hidden && liveOn(seg.meetingId)) { const q = queue(seg.meetingId), l = lineOf(seg); q.lines.set(l.key, l); q.partial = null; schedule() } },
     /** The words being said right now */

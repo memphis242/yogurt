@@ -17,6 +17,7 @@ import { Workspace } from './components/Workspace'
 import { command, onMac, pressed } from './keys'
 import { TrashLinkConfirm, TrashToast } from './components/TrashToast'
 import { Trash } from './screens/Trash'
+import { TeamLive } from './screens/TeamLive'
 import { SharedLinks } from './screens/SharedLinks'
 import { ChatPage } from './screens/ChatPage'
 import { BootScreen, MacLaunch } from './components/BootScreen'
@@ -248,6 +249,7 @@ export function App() {
     folderSuggestion={suggestedFolder ? { folder: suggestedFolder, dismiss: () => dismissFolderSuggestion(noteId) } : undefined} /></div>
     : chatId !== undefined ? <ChatPage id={chatId} go={go} openSource={openSource} />
     : route === '/search' ? <MeetingSearch state={meetingSearch} change={setMeetingSearch} position={searchScroll} folders={folders} open={open} />
+    : route === '/team-live' || route.startsWith('/team-live/') ? <TeamLive id={route.startsWith('/team-live/') ? route.slice('/team-live/'.length) : undefined} />
     : route === '/shared-links' ? <SharedLinks /> : trash ? <Trash open={open} /> : folderScreen || <Home open={open} openSearch={openSearch} onCalendarGone={() => setCalendarRevision(n => n + 1)} openFolder={(id) => go(`/folder/${id}`)} agendaJump={agendaJump} searching={!!searching} />
   const mac = window.yogurt.platform === 'darwin'
   const startupError = !setup && setupFailed

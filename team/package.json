@@ -9,6 +9,7 @@
   },
   "scripts": {
     "start": "node src/main.ts",
-    "admin": "node src/admin.ts"
+    "admin": "node src/admin.ts",
+    "watch": "node src/cli.ts"
   }
 }

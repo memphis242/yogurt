@@ -25,4 +25,4 @@ export const isSettingsRoute = (route: string) => route === '/settings' || route
 /** The renderer can navigate only within this workspace. */
 export const isAppRoute = (route: unknown): route is string => typeof route === 'string' &&
   (['', '/meetings', '/search', '/chat', '/trash', '/shared-links', '/settings', '/settings/import', '/settings/calendar', '/settings/recordings', '/settings/notes-model', '/settings/dictation/dictation-history'].includes(route) || settingsSections.some(section => settingsRoute(section) === route) || (route.startsWith('/settings/') && !!settingsDetail(route.slice('/settings/'.length))) ||
-    /^\/(?:note|chat|folder)\/[\w-]+$/.test(route))
+    /^\/(?:note|chat|folder|team-live)\/[\w-]+$/.test(route) || route === '/team-live')

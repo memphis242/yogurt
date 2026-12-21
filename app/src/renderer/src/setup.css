@@ -904,3 +904,10 @@ button.settings-row:focus-visible { --arrow-offset:2px;background-color:var(--ro
 .settings-icon-tile:has(:checked) .settings-icon-preview { outline:2px solid var(--primary);outline-offset:1px; }
 .settings-icon-tile:has(:focus-visible) .settings-icon-preview { outline:2px solid var(--focus);outline-offset:1px; }
 .settings-icon-tile:has([aria-disabled=true]) { cursor:default; }
+
+/* the team's live transcript, read-only (screens/TeamLive.tsx) */
+.team-live-panel { margin-top:16px; }
+.team-live-line { margin:0 0 10px;font-size:14px;line-height:1.55; }
+.team-live-who { display:block;font-size:12px;font-weight:600;color:var(--muted); }
+.team-live-partial { opacity:.55; }
+.team-live-text { white-space:pre-wrap;font-size:14px;line-height:1.55; }

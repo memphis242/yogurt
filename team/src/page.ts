@@ -16,6 +16,7 @@ button { font: inherit; padding: .4rem .9rem; }
 ul { padding: 0; list-style: none; }
 li { margin: 0 0 .5rem; }
 #said { color: GrayText; }
+details { margin: 0 0 1rem; } summary { cursor: pointer; font-weight: 600; } .text { white-space: pre-wrap; margin: .5rem 0 0; }
 `
 
 const script = `
@@ -58,6 +59,7 @@ async function list() {
 
 const lines = new Map()
 let partial = null, owner = ''
+function text(part, value) { $(part + '-box').hidden = !value; $(part).textContent = value || '' }
 function who(l) { return l.mine ? owner : (l.speaker || 'Others') }
 function draw() {
   const near = innerHeight + scrollY >= document.body.offsetHeight - 80
@@ -81,6 +83,7 @@ function on(name, d) {
   else if (name === 'title') { $('title').textContent = d.title; document.title = d.title }
   else if (name === 'ended') { partial = null; say('The recording has ended.') }
   else if (name === 'resumed') say('')
+  if (name === 'snapshot' || name === 'notes') { text('summary', d.summary); text('notes', d.notes) }
   draw()
 }
 async function watch() {
@@ -118,5 +121,5 @@ export const livePage = `<!doctype html>
 <title>Live transcript</title><style>${style}</style></head>
 <body><h1 id="title"></h1><p id="meta"></p>
 <form id="key" hidden><input id="key-input" type="password" autocomplete="off" aria-label="Access key" placeholder="Your access key"><button>Open</button></form>
-<ul id="list"></ul><div id="lines"></div><p id="said" role="status"></p>
+<ul id="list"></ul><details id="summary-box" open hidden><summary>Summary</summary><div id="summary" class="text"></div></details><details id="notes-box" hidden><summary>Notes</summary><div id="notes" class="text"></div></details><div id="lines"></div><p id="said" role="status"></p>
 <script>${script}</script></body></html>`

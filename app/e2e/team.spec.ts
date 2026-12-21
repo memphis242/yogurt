@@ -21,6 +21,7 @@ const windowOf = async (app: ElectronApplication, hash: string): Promise<Page> =
   throw new Error(`no ${hash} window`)
 }
 
+test.setTimeout(180_000)
 test('a meeting recorded with a team server connected shows live there as it is said, arrives whole once written up, and can be taken back', async () => {
   // a real team server, and Bob: another member, asking it what Ada's Yogurt sent
   const team = createTeamServer({ file: join(mkdtempSync(join(tmpdir(), 'yogurt-team-')), 'team.db') })
@@ -78,6 +79,13 @@ test('a meeting recorded with a team server connected shows live there as it is 
       await reader.cancel()
       return text
     }, { timeout: 15_000 }).toContain('The site goes live on Tuesday')
+    // the same transcript inside Yogurt, read-only, as a teammate sees it
+    await fake(app, 'go', '/team-live')
+    await page.getByTestId('team-live-row').first().click()
+    await expect(page.getByTestId('team-live-status')).toHaveAttribute('data-status', 'live')
+    await expect(page.getByTestId('team-live-line').filter({ hasText: 'The site goes live on Tuesday' })).toBeVisible({ timeout: 15_000 })
+    await page.screenshot({ path: (process.env.TEAM_SHOT ?? join(userData, 'team.png')).replace(/\.png$/, '-live.png') })
+    await fake(app, 'go', `/note/${liveId}`)
     // nothing of the meeting itself is on the server until it is finished
     expect(await changes()).toEqual([])
 

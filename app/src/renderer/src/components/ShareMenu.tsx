@@ -144,6 +144,10 @@ export function ShareMenu({ id, shown, status, summaryLabel, hasEnhanced, hasNot
       say(next.shared ? t('Shared with your team') : t('No longer shared with your team'), next.shared ? 'saved' : 'notice')
     } catch { say(t("Couldn't reach the team server. Try again."), 'error') }
   }
+  const saveCopy = async () => {
+    try { const copy = await window.yogurt.team.saveCopy(id); say(copy ? t('Saved a copy to your meetings') : t("Couldn't save a copy. Try again."), copy ? 'saved' : 'error') }
+    catch { say(t("Couldn't save a copy. Try again."), 'error') }
+  }
   const copyLive = async () => {
     try { const copied = await window.yogurt.team.copyLive(id); say(copied ? t('Copied') : t("Couldn't copy. Try again."), copied ? 'copied' : 'error') }
     catch { say(t("Couldn't copy. Try again."), 'error') }
@@ -201,8 +205,11 @@ export function ShareMenu({ id, shown, status, summaryLabel, hasEnhanced, hasNot
             onClick={openDialog}><Link size={15} aria-hidden="true" /><span>{currentLink?.failed ? t('Link settings…') : t('Create link…')}</span></Menu.Item>}
           {teamNow ? <>
             <Menu.Separator className="workspace-menu-divider" />
-            {teamNow.from !== undefined
-              ? <Menu.Item data-testid="share-team-from" disabled label={t('Shared by {name}', { name: teamNow.from })}><Users size={15} aria-hidden="true" /><span>{t('Shared by {name}', { name: teamNow.from })}</span></Menu.Item>
+            {teamNow.from !== undefined ? <>
+              <Menu.Item data-testid="share-team-from" disabled label={t('Shared by {name}', { name: teamNow.from })}><Users size={15} aria-hidden="true" /><span>{t('Shared by {name}', { name: teamNow.from })}</span></Menu.Item>
+              <Menu.Item data-testid="share-team-copy" label={t('Save a local copy')} disabled={trashed} onClick={() => void saveCopy()}><Copy size={15} aria-hidden="true" /><span>{t('Save a local copy')}</span></Menu.Item>
+            </> : teamNow.copyOf !== undefined
+              ? <Menu.Item data-testid="share-team-copy-of" disabled label={t('Local copy of {name}’s meeting', { name: teamNow.copyOf })}><Users size={15} aria-hidden="true" /><span>{t('Local copy of {name}’s meeting', { name: teamNow.copyOf })}</span></Menu.Item>
               : <Menu.Item data-testid="share-team" label={teamNow.shared ? t('Stop sharing with team') : t('Share with team')} disabled={trashed} onClick={() => void shareWithTeam()}>
                 <Users size={15} aria-hidden="true" /><span>{teamNow.shared ? t('Stop sharing with team') : t('Share with team')}</span>
               </Menu.Item>}
