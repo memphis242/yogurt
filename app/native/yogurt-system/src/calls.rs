@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 use serde_json::{json, Value};
 
 use crate::atspi::{window_role, A11y, App};
-use crate::call::{call_window, is_call_tree, kind, now_ms, Kind};
+use crate::call::{call_window, is_call_tree, kind, now_ms, part_with_class, Kind, SIGNAL_CALL};
 
 /// The watch: read the apps asked about every `every_ms`, until Yogurt closes stdin (or dies, which closes it too)
 pub fn watch(every_ms: u64, ids: &[String]) -> ! {
@@ -93,7 +93,8 @@ fn read_once(a11y: &A11y, ids: &[String]) -> Result<Value, String> {
 
 /// The call windows of one app, in the shape src/main/callNames/parse.ts reads
 fn windows(a11y: &A11y, app: &App, kind: Kind, deadline: Instant) -> Vec<Value> {
-    let mut budget: i32 = if kind == Kind::Zoom { 1500 } else { 4000 };
+    // Signal: its chats come before the call in the page, and a long chat is thousands of elements
+    let mut budget: i32 = match kind { Kind::Zoom => 1500, Kind::Signal => 12000, _ => 4000 };
     let max_depth = if kind == Kind::Zoom { 14 } else { 40 };
     let mut out = Vec::new();
     for (bus, path) in a11y.children(&app.bus, &app.path) {
@@ -110,7 +111,15 @@ fn windows(a11y: &A11y, app: &App, kind: Kind, deadline: Instant) -> Vec<Value> 
         }
         // Teams keeps its calendar and chat in windows shaped like the call's: read a little of the tree first and
         // only copy it out when the call controls are there, so that text never reaches the JSON or the log
-        let tree = if kind == Kind::Teams {
+        let tree = if kind == Kind::Signal {
+            // Signal's one window holds every chat beside the call: only the call's own part is copied out, and
+            // only while there is a call in it. The call sits after the chats in the page, so all of it is read.
+            let whole = a11y.node(&bus, &path, 0, max_depth, &mut budget, deadline);
+            match part_with_class(&whole, SIGNAL_CALL) {
+                Some(call) if is_call_tree(&call) => call,
+                _ => continue,
+            }
+        } else if kind == Kind::Teams {
             let mut probe = CALL_PROBE;
             let probe_tree = a11y.node(&bus, &path, 0, max_depth, &mut probe, deadline);
             if !is_call_tree(&probe_tree) {

@@ -10,6 +10,7 @@ pub enum Kind {
     Zoom,
     Teams,
     Meet,
+    Signal,
 }
 
 pub fn kind(id: &str) -> Kind {
@@ -18,9 +19,30 @@ pub fn kind(id: &str) -> Kind {
         Kind::Zoom
     } else if id.contains("teams") {
         Kind::Teams
+    } else if id.contains("signal") {
+        Kind::Signal
     } else {
         Kind::Meet
     }
+}
+
+/// Signal Desktop draws its call inside its one window, beside every chat: the call's own part of the page, and the
+/// button that ends it, by the classes Signal gives them (its source, ts/components/CallScreen)
+pub const SIGNAL_CALL: &str = "module-calling__container";
+pub const SIGNAL_HANGUP: &str = "CallControls__JoinLeaveButton--hangup";
+
+/// whether an element carries a DOM class
+pub fn has_class(n: &Value, class: &str) -> bool {
+    n.get("c").and_then(Value::as_array).is_some_and(|c| c.iter().any(|x| x.as_str() == Some(class)))
+}
+
+/// The first element with a class, and all under it: Signal's call out of Signal's window, so that no chat, contact
+/// list or message beside the call is ever copied out
+pub fn part_with_class(tree: &Value, class: &str) -> Option<Value> {
+    if has_class(tree, class) {
+        return Some(tree.clone());
+    }
+    tree.get("k")?.as_array()?.iter().find_map(|k| part_with_class(k, class))
 }
 
 /// the controls only a call window has: the calendar and chat views have none
@@ -44,6 +66,10 @@ pub fn is_call_tree(tree: &Value) -> bool {
         if o.get("i").and_then(Value::as_str) == Some("hangup-button") {
             return true;
         }
+        // Signal's hang-up button, by its class: the same in every language
+        if has_class(n, SIGNAL_HANGUP) {
+            return true;
+        }
         let role = o.get("r").and_then(Value::as_str).unwrap_or("");
         if matches!(role, "button" | "push button" | "toggle button" | "menu item") {
             for key in ["t", "d"] {
@@ -63,7 +89,8 @@ pub fn is_call_tree(tree: &Value) -> bool {
 /// any window (its calendar and chat views look like the call's; is_call_tree tells them apart)
 pub fn call_window(kind: Kind, title: &str) -> bool {
     match kind {
-        Kind::Teams => true,
+        // Signal has one window for everything; whether a call is in it is read from its tree
+        Kind::Teams | Kind::Signal => true,
         Kind::Zoom => title.starts_with("Zoom Meeting") || title.starts_with("Zoom Webinar") || title == "Meeting",
         Kind::Meet => has_word(title, "meet"),
     }
@@ -130,6 +157,33 @@ mod tests {
         assert_eq!(kind("zoom.exe"), Kind::Zoom);
         assert_eq!(kind("ms-teams.exe"), Kind::Teams);
         assert_eq!(kind("msedge.exe"), Kind::Meet);
+        assert_eq!(kind("signal-desktop"), Kind::Signal);
+        assert_eq!(kind("signal-desktop-beta"), Kind::Signal);
+        assert_eq!(kind("org.signal.Signal"), Kind::Signal);
+    }
+
+    #[test]
+    fn signals_call_is_cut_out_of_its_window_and_a_window_without_one_is_no_call() {
+        let chats = json!({ "r": "frame", "k": [
+            { "r": "list", "k": [{ "r": "list item", "t": "Ada: see you at five" }] },
+            { "r": "section", "c": ["module-calling__container", "module-ongoing-call__container--direct"], "k": [
+                { "r": "section", "c": ["CallControls__CallTitle"], "k": [{ "r": "static", "t": "Ada Lovelace" }] },
+                { "r": "push button", "t": "Beenden", "c": ["CallControls__JoinLeaveButton", "CallControls__JoinLeaveButton--hangup"] },
+            ] },
+        ] });
+        // the hang-up button is found by its class, whatever language its label is in
+        assert!(is_call_tree(&chats));
+        let call = part_with_class(&chats, SIGNAL_CALL).unwrap();
+        assert!(is_call_tree(&call));
+        let text = call.to_string();
+        assert!(text.contains("Ada Lovelace"));
+        assert!(!text.contains("see you at five"));
+        // no call on screen: nothing is a call, and nothing is cut out
+        let idle = json!({ "r": "frame", "k": [{ "r": "list", "k": [{ "r": "list item", "t": "Ada: see you at five" }] }] });
+        assert!(!is_call_tree(&idle));
+        assert!(part_with_class(&idle, SIGNAL_CALL).is_none());
+        assert!(call_window(Kind::Signal, "Signal"));
+        assert!(call_window(Kind::Signal, "Signal (3)"));
     }
 
     #[test]

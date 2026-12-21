@@ -26,6 +26,9 @@ const APPS: Record<string, { kind: CallKind; ids: string[] }> = {
   Zoom: { kind: 'zoom', ids: ['us.zoom.xos', 'zoom', 'us.zoom.Zoom', 'zoom.exe'] },
   Teams: { kind: 'teams', ids: ['com.microsoft.teams2', 'com.microsoft.teams', 'teams-for-linux', 'com.github.IsmaelMartinez.teams_for_linux', 'ms-teams.exe', 'teams.exe'] },
   Webex: { kind: 'webex', ids: ['Cisco-Systems.Spark', 'com.cisco.webexmeetingsapp'] },
+  // Linux only so far: its window is read through AT-SPI, which Signal answers once it runs with accessibility on
+  // (docs/signal.md). A Mac's and Windows's helpers don't know its window yet, so its lines stay Them there.
+  ...(process.platform === 'linux' ? { Signal: { kind: 'signal' as const, ids: ['signal-desktop', 'signal-desktop-beta', 'org.signal.Signal'] } } : {}),
   Chrome: { kind: 'meet', ids: ['com.google.Chrome', 'chrome', 'google-chrome', 'chrome.exe'] },
   Arc: { kind: 'meet', ids: ['company.thebrowser.Browser', 'arc.exe'] },
   Ardia: { kind: 'meet', ids: ['com.ardia.browser'] },

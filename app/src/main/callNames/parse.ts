@@ -10,7 +10,7 @@ import { speakerName } from '../speakerName'
 /** one element of the tree as the helper copies it: role, subrole, description, title, value, identifier, DOM classes, size */
 export type AxNode = { r: string; s?: string; d?: string; t?: string; v?: string; i?: string; c?: string[]; w?: number; h?: number; k?: AxNode[] }
 export type AxWindow = { title?: string; id?: string; tree: AxNode; minimized?: boolean }
-export type CallKind = 'zoom' | 'teams' | 'meet' | 'webex'
+export type CallKind = 'zoom' | 'teams' | 'meet' | 'webex' | 'signal'
 /** byMute: `speaking` is only the one other person not muted (Teams meetings mark nobody), not a mark of the app */
 export type CallReading = { speaking: string[]; participants: string[]; me: string | null; byMute?: boolean
   /** Zoom's tiles that say unmuted: who might be talking, matched to voices after the meeting (voices/unmuted.ts) */
@@ -577,8 +577,67 @@ function readWebex(windows: AxWindow[]): CallReading {
 }
 
 /** What the call app shows right now */
+// ---- Signal Desktop ----
+// From Signal Desktop's own source (ts/components/CallScreen and GroupCallRemoteParticipant, December 2026): the call
+// is drawn inside Signal's one window, in a container with the class module-calling__container. Signal's DOM class
+// names are its own and the same in every language, so nothing here reads its translated words.
+//  - A call with one person: the container also has module-ongoing-call__container--direct, and the name under the
+//    controls (CallControls__CallTitle) is that person's. Nobody is marked as talking; with one other person, every
+//    line of theirs is that person's anyway.
+//  - A group call: one tile per other person (module-ongoing-call__group-call-remote-participant) with the name in
+//    it, and --speaking on the tile of whoever talks. Signal leaves that mark off the big tile in speaker view and
+//    off a call with one other person, so there the name is known and the talking isn't. CallControls__CallTitle is
+//    the group's name there, never a person's, and isn't read.
+// The person's own tile has no name in it (only a picture), so `me` is never known from Signal.
+// Not yet read from a real call: written from the source, and checked against trees shaped as it draws them.
+
+const SIGNAL_CALL = 'module-calling__container'
+const SIGNAL_DIRECT = 'module-ongoing-call__container--direct'
+const SIGNAL_TITLE = 'CallControls__CallTitle'
+const SIGNAL_TILE = 'module-ongoing-call__group-call-remote-participant'
+const SIGNAL_TALKING = `${SIGNAL_TILE}--speaking`
+const SIGNAL_NAME = `${SIGNAL_TILE}__info__contact-name`
+
+/** the one name written in or under an element: its own text, else the text elements inside it that aren't controls */
+function signalName(n: AxNode): string | null {
+  const found: string[] = []
+  const own = n.v ?? n.t ?? n.d
+  if (own) found.push(own)
+  else walk(n, (k, up) => { if (STATIC_TEXT.has(k.r) && !up.some((a) => a !== n && CONTROL.has(a.r))) { const text = k.v ?? k.t; if (text) found.push(text) } })
+  const names = uniq(found.map((x) => speakerName(x.normalize('NFKC').trim())).filter((x): x is string => !!x))
+  return names.length === 1 ? names[0] : null
+}
+
+function readSignal(windows: AxWindow[]): CallReading {
+  const speaking: string[] = [], participants: string[] = []
+  for (const w of windows) {
+    const calls: AxNode[] = []
+    walk(w.tree, (n) => { if (n.c?.includes(SIGNAL_CALL)) calls.push(n) })
+    for (const call of calls) {
+      if (call.c?.includes(SIGNAL_DIRECT)) {
+        let title: AxNode | undefined
+        walk(call, (n) => { if (!title && n.c?.includes(SIGNAL_TITLE)) title = n })
+        const name = title && signalName(title)
+        if (name) participants.push(name)
+        continue
+      }
+      walk(call, (tile) => {
+        if (!tile.c?.includes(SIGNAL_TILE)) return
+        // the name's own element where the tree keeps it (it sits in a button once a hand is raised); else the tile's text
+        const marked: AxNode[] = []
+        walk(tile, (n) => { if (n.c?.includes(SIGNAL_NAME)) marked.push(n) })
+        const names = uniq((marked.length ? marked : [tile]).map(signalName).filter((x): x is string => !!x))
+        if (names.length !== 1) return
+        participants.push(names[0])
+        if (tile.c.includes(SIGNAL_TALKING)) speaking.push(names[0])
+      })
+    }
+  }
+  return { speaking: uniq(speaking), participants: uniq(participants), me: null }
+}
+
 export function readCall(kind: CallKind, windows: AxWindow[], o: { talkingClasses?: string[]; /** the person's own names (Settings, the computer's): they tell my own Teams tile in any language */ myNames?: string[] } = {}): CallReading {
-  return kind === 'zoom' ? readZoom(windows, o.myNames) : kind === 'meet' ? readMeet(windows, o) : kind === 'webex' ? readWebex(windows) : readTeams(windows, o.myNames)
+  return kind === 'signal' ? readSignal(windows) : kind === 'zoom' ? readZoom(windows, o.myNames) : kind === 'meet' ? readMeet(windows, o) : kind === 'webex' ? readWebex(windows) : readTeams(windows, o.myNames)
 }
 
 /**
