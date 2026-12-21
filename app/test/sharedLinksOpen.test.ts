@@ -52,7 +52,8 @@ beforeEach(() => {
   go = vi.fn(); beforeUse.mockClear()
   links = [link('note', 'Planning'), link('gone', 'Retro', { meetingDeleted: true }), link('past', 'Kickoff', { status: 'ended', endedAt: 3 })]
   vi.stubGlobal('window', { addEventListener: vi.fn(), removeEventListener: vi.fn(), yogurt: { platform: 'darwin', nav: { go },
-    share: { list: async () => links, onChange: () => vi.fn() }, meetings: { onChange: () => vi.fn() } } })
+    share: { list: async () => links, onChange: () => vi.fn() }, meetings: { onChange: () => vi.fn() },
+    team: { meeting: async () => ({ connected: false, shared: false }), onMeetings: () => vi.fn(), onState: () => vi.fn() } } })
   vi.stubGlobal('document', { addEventListener: vi.fn(), removeEventListener: vi.fn(), activeElement: null })
   vi.stubGlobal('requestAnimationFrame', vi.fn())
 })

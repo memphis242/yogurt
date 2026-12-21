@@ -228,12 +228,12 @@ const COMPANION_SOURCES: Array<{ table: string; entity: string; id: string; upda
   { table: 'meetings', entity: 'meeting', id: 'id', update: 'title, started_at, ended_at, attendees, app, trashed_at, language' },
   { table: 'notes', entity: 'notes', id: 'meeting_id', update: 'mine, enhanced' },
   { table: 'segments', entity: 'segments', id: 'meeting_id', update: 'start_ms, end_ms, text, speaker, hidden' },
-  { table: 'folders', entity: 'folder', id: 'id', update: 'name, icon, color, position' },
+  { table: 'folders', entity: 'folder', id: 'id', update: 'name, icon, color, position, parent_id' },
   { table: 'folder_meetings', entity: 'folderMembers', id: 'folder_id', update: 'folder_id, meeting_id' },
   { table: 'people', entity: 'people', id: 'email', update: 'display_name' },
 ]
 /** Raise when the triggers change: a database with an older set gets them made again. */
-const COMPANION_TRIGGERS = 2
+const COMPANION_TRIGGERS = 3
 /** Every folder there is, logged again */
 const LOG_ALL_FOLDERS = `DELETE FROM companion_changes WHERE entity = 'folder' AND entity_id IN (SELECT id FROM folders);
   INSERT INTO companion_changes (entity, entity_id, at) SELECT 'folder', id, CAST(unixepoch('subsec') * 1000 AS INTEGER) FROM folders;`

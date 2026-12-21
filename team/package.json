@@ -1,0 +1,14 @@
+{
+  "name": "@yogurt/team",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "description": "Team server for Yogurt: meetings a team shares with each other, and transcripts shown live. For a machine inside your own VPN. No dependencies.",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node src/main.ts",
+    "admin": "node src/admin.ts"
+  }
+}

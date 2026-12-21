@@ -128,6 +128,7 @@ import { agentEnabled } from './library/agent'
 import { hookConversations } from './library/conversations'
 import { hookShare } from './share'
 import { hookSharing } from './sharingIpc'
+import { hookTeam } from './teamIpc'
 import { hookBackup } from './backupIpc'
 import { hookAutoExport } from './autoExportIpc'
 import { hookFolders } from './foldersIpc'
@@ -973,6 +974,8 @@ app.whenReady().then(() => {
   const asrNow = (language?: string | null) => { const i = setup.installed(); return i && asrFor(i, language === undefined ? spokenSetting(loadSettings(settingsFile)) : language === 'en' ? 'en' : 'multi') }
   // Abort notes before any recording path can warm speech (including capture restarts and Resume).
   onMeetingStart(() => queue.recordingChanged())
+  // Settings → Team: made further down, once the notes and the Trash it needs are
+  let team: ReturnType<typeof hookTeam> | undefined
   hookTranscription({ dictionary, store, modelPath: language => asrNow(language)?.path, smallerModels: () => setup.installed()?.smallerAsr ?? [],
     beforeLoad: () => queue.beforeSpeech(),
     // Parakeet for the languages it covers, once it is downloaded and checked (whisper reads everything until then, and with the kill switch)
@@ -992,10 +995,11 @@ app.whenReady().then(() => {
     const order = seg.track === 'them' && seg.speaker ? store.speakerOrder(seg.meetingId, seg.speaker) : []
     const colored = { ...seg, speakerColor: speakerColor(seg.track, seg.speaker, order) }
     win?.webContents.send('transcript:segment', colored); sendWidgetTranscript('transcript:segment', colored)
+    team?.liveSegment(seg)
   },
     nameOf: (id, a, b) => callNames.nameFor(id, a, b),
-    refresh: (id) => { win?.webContents.send('transcript:speakers', id); sendWidgetTranscript('transcript:speakers', id) },
-    sendPartial: (part) => { win?.webContents.send('transcript:partial', part); sendWidgetTranscript('transcript:partial', part) },
+    refresh: (id) => { win?.webContents.send('transcript:speakers', id); sendWidgetTranscript('transcript:speakers', id); team?.liveRefresh(id) },
+    sendPartial: (part) => { win?.webContents.send('transcript:partial', part); sendWidgetTranscript('transcript:partial', part); team?.livePartial(part) },
     warn: (code) => tell({ t: 'warn', code }), pidFile: join(userDataDir(), 'whisper-server.pid'),
     // whisper-server went down mid-meeting (#127): the rest is read from the saved recording once the transcript is settled
     queued: () => { void savedTranscriptions.pump() },
@@ -1779,6 +1783,16 @@ app.whenReady().then(() => {
   }
   // Delete in a list or a note: to the Trash, kept until restored or deleted for good there (30 days at most)
   const trashMeeting = (id: unknown) => id === resumingId ? 'failed' as const : isId(id) && stopSavePending(id) ? 'save-pending' as const : moveToTrash(id, { store, moved: meetingTrashed })
+  // Settings → Team: a shared meeting goes up once it is recorded and its notes are written; a copy its owner took back goes to the Trash
+  team = hookTeam({ store, settingsFile, window: () => win,
+    busy: id => store.meeting(id)?.state === 'recording' || ['waiting', 'writing'].includes(notes.view(id).status),
+    trash: id => { moveToTrash(id, { store, moved: meetingTrashed }) },
+    changed: (what, id) => {
+      if (what === 'folders') { foldersChanged(); return }
+      win?.webContents.send('meetings:changed')
+      if (id) void indexer.changed(id)
+    } })
+  onMeetingStart(m => team?.meetingStarted(m.id)); onMeetingStop(m => team?.liveEnd(m.id))
   // The window asked first and waits for the share server, so its toast says a link is off only once the server confirmed it
   ipcMain.handle('meetings:trash', async (_e, id: unknown) => {
     const r = trashMeeting(id)

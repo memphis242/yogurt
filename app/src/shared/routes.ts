@@ -8,7 +8,7 @@ export const settingsDetails = {
   'app-behavior': ['general'], updates: ['general'], 'keyboard-shortcuts': ['general'],
   'recording-options': ['recording'], language: ['recording'], 'summary-options': ['recording'],
   'dictation-options': ['dictation'],
-  calendars: ['connections'], 'ai-apps': ['connections'], phone: ['connections'],
+  calendars: ['connections'], 'ai-apps': ['connections'], phone: ['connections'], team: ['connections'],
   backup: ['storage'],
 } as const satisfies Record<string, readonly SettingsSection[]>
 export type SettingsDetail = keyof typeof settingsDetails

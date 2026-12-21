@@ -15,6 +15,7 @@ import { ImportSettings } from '../components/GranolaImport'
 import { AboutYogurt } from '../components/AboutYogurt'
 import { retryToast, toasts } from '../components/TrashToast'
 import { LoadingContent } from '../components/LoadingContent'
+import { TeamSettings } from '../components/TeamSettings'
 import { SummaryInstructions } from '../components/SummaryInstructions'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { ChevronLeft, Check, Copy, Download, Upload } from '../components/Icons'
@@ -286,6 +287,7 @@ export function Settings({ revision = 0, indexing = false, focus }: { revision?:
         {detailPage('dictation', 'dictation-options', t('Dictation options'), () => <DictationSettings page="options" />)}
         {detailPage('connections', 'calendars', t('Calendars'), () => window.yogurt.capabilities.calendar && <CalendarSettings heading={false} connect={focus === 'calendar'} access={perms?.calendar} onAccessChanged={reload} />)}
         {detailPage('connections', 'ai-apps', t('AI apps'), () => <AiApps heading={false} />)}
+        {detailPage('connections', 'team', t('Team'), () => <TeamSettings />)}
         {detailPage('storage', 'backup', t('Backup'), () => <Backup heading={false} onImported={() => { void window.yogurt.settings.get().then(setPrefs) }} />)}
         {page('general', () => <>
           <section aria-labelledby="settings-personalization-heading">
@@ -492,6 +494,7 @@ export function Settings({ revision = 0, indexing = false, focus }: { revision?:
           <div className="settings-group">
           {window.yogurt.capabilities.calendar && <SettingsDetailLink section="connections" detail="calendars" label={t('Calendars')} description={t('Yogurt reads these calendars and never changes them.')} value={calendar && (calendar === 'error' ? t('Unavailable') : calendar === 'granted' ? t('On') : t('Off'))} />}
           {(!detail || indexing) && <AiApps summary />}
+          {(!detail || indexing) && <TeamSettings summary />}
           </div>
           {(!detail || indexing) && <PhoneSettings />}
         </>)}

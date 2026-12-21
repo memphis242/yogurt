@@ -300,6 +300,24 @@ export type YogurtApi = {
     later(): Promise<void>
     onStatus(fn: (s: UpdateStatus) => void): () => void
   }
+  /** Settings → Connections → Team and a note's Share menu: meetings shared through the team's own server (main/team.ts) */
+  team: {
+    state(): Promise<import('./team').TeamState>
+    /** the key is typed here and never comes back */
+    connect(url: string, key: string): Promise<import('./team').TeamState>
+    disconnect(): Promise<import('./team').TeamState>
+    setOptions(o: import('./team').TeamOptions): Promise<import('./team').TeamState>
+    meeting(id: string): Promise<import('./team').TeamMeetingState>
+    share(id: string): Promise<import('./team').TeamMeetingState>
+    unshare(id: string): Promise<import('./team').TeamMeetingState>
+    /** the meeting's live transcript link, to the clipboard; false when it has none */
+    copyLive(id: string): Promise<boolean>
+    /** the server's page of what is live, in the browser */
+    openLive(): Promise<void>
+    onState(fn: (s: import('./team').TeamState) => void): () => void
+    /** a meeting was shared, taken back or came in */
+    onMeetings(fn: () => void): () => void
+  }
   /** Settings → Backup: a copy of each meeting in a folder */
   autoExport: {
     get(): Promise<AutoExportState>

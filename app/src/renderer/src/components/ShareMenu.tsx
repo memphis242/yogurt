@@ -2,7 +2,7 @@ import { ActionTooltip } from './ActionTooltip'
 import { DirectionProvider } from '@base-ui/react/direction-provider'
 import { Menu } from '@base-ui/react/menu'
 import { retryToast, toasts } from './TrashToast'
-import { Copy, Check, CircleAlert, FileDown, Link, ShareTray } from './Icons'
+import { Copy, Check, CircleAlert, FileDown, Link, ShareTray, Users } from './Icons'
 import { ShareDialog } from './ShareDialog'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { dirOf, language, t } from '../../../shared/i18n'
@@ -11,6 +11,7 @@ import { flushOpenNotes } from '../noteAutosave'
 import { shareTarget } from '../../../shared/exportNotes'
 import type { NoteStatus } from '../../../shared/types'
 import type { SharedLink } from '../../../shared/sharing'
+import type { TeamMeetingState } from '../../../shared/team'
 import { useBoundaryTime } from '../dates'
 import { PopupLayer } from './PopupLayer'
 import { summaryActivityLabel } from '../summaryPresentation'
@@ -48,6 +49,17 @@ export function ShareMenu({ id, shown, status, summaryLabel, hasEnhanced, hasNot
     void load()
     const off = window.yogurt.share.onChange(load)
     return () => { active = false; off() }
+  }, [id, open])
+
+  // the team server (Settings → Connections → Team): nothing shows unless this computer is connected to one
+  const [team, setTeam] = useState<{ id: string } & TeamMeetingState>()
+  const teamNow = team?.id === id && team.connected ? team : undefined
+  useEffect(() => {
+    let active = true
+    const load = () => { void window.yogurt.team.meeting(id).then(next => { if (active) setTeam({ id, ...next }) }, () => { if (active) setTeam(undefined) }) }
+    load()
+    const offMeetings = window.yogurt.team.onMeetings(load), offState = window.yogurt.team.onState(load)
+    return () => { active = false; offMeetings(); offState() }
   }, [id, open])
 
   const say = useCallback((text: string, kind: Feedback['kind'] = 'notice') => {
@@ -123,6 +135,20 @@ export function ShareMenu({ id, shown, status, summaryLabel, hasEnhanced, hasNot
     } catch { say(t("Couldn't copy. Try again."), 'error') }
   }
 
+  const shareWithTeam = async () => {
+    try {
+      // the latest edits go with it
+      if (!teamNow?.shared && !await beforeUse()) { say(t("Couldn't save your latest changes. Try again before sharing."), 'error'); return }
+      const next = teamNow?.shared ? await window.yogurt.team.unshare(id) : await window.yogurt.team.share(id)
+      setTeam({ id, ...next })
+      say(next.shared ? t('Shared with your team') : t('No longer shared with your team'), next.shared ? 'saved' : 'notice')
+    } catch { say(t("Couldn't reach the team server. Try again."), 'error') }
+  }
+  const copyLive = async () => {
+    try { const copied = await window.yogurt.team.copyLive(id); say(copied ? t('Copied') : t("Couldn't copy. Try again."), copied ? 'copied' : 'error') }
+    catch { say(t("Couldn't copy. Try again."), 'error') }
+  }
+
   useEffect(() => {
     const key = (e: globalThis.KeyboardEvent) => {
       // Shift copies the notes, Option (Alt) the transcript. AltGr also reports Ctrl and Alt on Windows, and there it types a letter.
@@ -173,6 +199,17 @@ export function ShareMenu({ id, shown, status, summaryLabel, hasEnhanced, hasNot
             </Menu.Item>
           </> : <Menu.Item data-testid="share-create-link" label={currentLink?.failed ? t('Link settings…') : t('Create link…')} disabled={!!createReason} aria-description={createReason} title={createReason}
             onClick={openDialog}><Link size={15} aria-hidden="true" /><span>{currentLink?.failed ? t('Link settings…') : t('Create link…')}</span></Menu.Item>}
+          {teamNow ? <>
+            <Menu.Separator className="workspace-menu-divider" />
+            {teamNow.from !== undefined
+              ? <Menu.Item data-testid="share-team-from" disabled label={t('Shared by {name}', { name: teamNow.from })}><Users size={15} aria-hidden="true" /><span>{t('Shared by {name}', { name: teamNow.from })}</span></Menu.Item>
+              : <Menu.Item data-testid="share-team" label={teamNow.shared ? t('Stop sharing with team') : t('Share with team')} disabled={trashed} onClick={() => void shareWithTeam()}>
+                <Users size={15} aria-hidden="true" /><span>{teamNow.shared ? t('Stop sharing with team') : t('Share with team')}</span>
+              </Menu.Item>}
+            {teamNow.liveLink && <Menu.Item data-testid="share-team-live" label={t('Copy live transcript link')} onClick={() => void copyLive()}>
+              <Copy size={15} aria-hidden="true" /><span>{t('Copy live transcript link')}</span>
+            </Menu.Item>}
+          </> : <></>}
           <Menu.Separator className="workspace-menu-divider" />
           <Menu.Item data-testid="share-copy-summary" label={t('Copy summary')} disabled={summaryWriting || !hasEnhanced} aria-description={summaryReason} title={summaryReason}
             onClick={() => void copy('notes', 'enhanced')}>

@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { isValidElement, type ReactElement, type ReactNode } from 'react'
 import { Menu } from '@base-ui/react/menu'
 import { ShareMenu } from '../src/renderer/src/components/ShareMenu'
@@ -28,6 +28,7 @@ vi.mock('../src/renderer/src/noteAutosave', () => ({ flushOpenNotes: vi.fn() }))
 
 const live: SharedLink = { id: 'link', meetingId: 'note', title: 'Planning', startedAt: 1, createdAt: 2, expiresAt: 2000, transcript: false, status: 'live', meetingDeleted: false }
 const list = vi.fn(), copyLink = vi.fn(), copy = vi.fn(), save = vi.fn(), beforeUse = vi.fn()
+const teamMeeting = vi.fn(), teamShare = vi.fn(), teamUnshare = vi.fn(), teamCopyLive = vi.fn()
 let props: Parameters<typeof ShareMenu>[0], changed: () => void
 let tree: ReactNode
 function draw() {
@@ -50,10 +51,12 @@ beforeEach(() => {
   vi.useFakeTimers(); vi.setSystemTime(1000); vi.clearAllMocks()
   hooks.values = []; hooks.refs = []; hooks.effects = []
   props = { id: 'note', shown: 'enhanced', status: 'done', hasEnhanced: true, hasNotes: true, hasTranscript: true, trashed: false, beforeUse }
+  teamMeeting.mockResolvedValue({ connected: false, shared: false })
   list.mockResolvedValue([]); beforeUse.mockResolvedValue(true); copy.mockResolvedValue('copied'); save.mockResolvedValue('saved')
   vi.mocked(flushOpenNotes).mockResolvedValue(true)
   copyLink.mockResolvedValue({ meetingId: 'note', share: live, copied: true })
-  vi.stubGlobal('window', { addEventListener: vi.fn(), removeEventListener: vi.fn(), yogurt: { platform: 'darwin', notes: { get: vi.fn(async () => ({ status: 'done', enhanced: 'Saved summary' })) }, share: { list, copyLink, copy, save, onChange: (fn: () => void) => { changed = fn; return vi.fn() } } } })
+  vi.stubGlobal('window', { addEventListener: vi.fn(), removeEventListener: vi.fn(), yogurt: { platform: 'darwin', notes: { get: vi.fn(async () => ({ status: 'done', enhanced: 'Saved summary' })) }, share: { list, copyLink, copy, save, onChange: (fn: () => void) => { changed = fn; return vi.fn() } },
+    team: { meeting: teamMeeting, share: teamShare, unshare: teamUnshare, copyLive: teamCopyLive, onMeetings: () => vi.fn(), onState: () => vi.fn() } } })
   vi.stubGlobal('document', { addEventListener: vi.fn(), removeEventListener: vi.fn(), activeElement: null })
 })
 afterEach(() => { hooks.effects.forEach(effect => effect.cleanup?.()); setLanguage('en'); vi.useRealTimers(); vi.unstubAllGlobals() })
@@ -383,4 +386,57 @@ it('retains the export fallback if the save guard unexpectedly rejects', async (
   await choose('share-export')
   expect(save).not.toHaveBeenCalled()
   expect(retryToast).toHaveBeenCalledExactlyOnceWith('share-export-error-note', "Couldn't save the file", 'share-export-retry', expect.any(Function), 'share-export-error')
+})
+
+describe('the team server in the Share menu', () => {
+  const ids = () => rows().map(row => row.props['data-testid'])
+  it('shows nothing about a team on a computer that isn’t connected to one', async () => {
+    await open()
+    expect(ids().filter(id => id.startsWith('share-team'))).toEqual([])
+  })
+  it('shares a meeting after saving it, then offers to take it back, with the live link when there is one', async () => {
+    teamMeeting.mockResolvedValue({ connected: true, shared: false })
+    teamShare.mockResolvedValue({ connected: true, shared: true, liveLink: 'http://team/live/note#k=x' })
+    await open()
+    expect(find('share-team').props.label).toBe('Share with team')
+    expect(ids()).not.toContain('share-team-live')
+    await choose('share-team')
+    expect(beforeUse).toHaveBeenCalledOnce(); expect(teamShare).toHaveBeenCalledExactlyOnceWith('note')
+    expect(find('share-said').props['data-tone']).toBe('saved')
+    teamMeeting.mockResolvedValue({ connected: true, shared: true, liveLink: 'http://team/live/note#k=x' })
+    await open()
+    expect(find('share-team').props.label).toBe('Stop sharing with team')
+    teamCopyLive.mockResolvedValue(true)
+    await choose('share-team-live')
+    expect(teamCopyLive).toHaveBeenCalledExactlyOnceWith('note')
+    expect(find('share-said').props['data-tone']).toBe('copied')
+    teamUnshare.mockResolvedValue({ connected: true, shared: false })
+    await open(); await choose('share-team')
+    expect(teamUnshare).toHaveBeenCalledExactlyOnceWith('note')
+    teamMeeting.mockResolvedValue({ connected: true, shared: false })
+    await open()
+    expect(find('share-team').props.label).toBe('Share with team')
+  })
+  it('doesn’t share when the latest edits couldn’t be saved, and says so when the server can’t be reached', async () => {
+    teamMeeting.mockResolvedValue({ connected: true, shared: false })
+    beforeUse.mockResolvedValueOnce(false)
+    await open(); await choose('share-team')
+    expect(teamShare).not.toHaveBeenCalled()
+    expect(find('share-said').props['data-tone']).toBe('error')
+    teamShare.mockRejectedValueOnce(new Error('down'))
+    await open(); await choose('share-team')
+    expect(find('share-said').props['data-tone']).toBe('error')
+  })
+  it('a copy of someone else’s meeting names who shared it and can’t be shared again', async () => {
+    teamMeeting.mockResolvedValue({ connected: true, shared: false, from: 'Ada' })
+    await open()
+    expect(find('share-team-from').props).toMatchObject({ disabled: true, label: 'Shared by Ada' })
+    expect(ids()).not.toContain('share-team')
+  })
+  it('a meeting in the Trash can’t be shared', async () => {
+    teamMeeting.mockResolvedValue({ connected: true, shared: false })
+    props = { ...props, trashed: true }
+    await open()
+    expect(find('share-team').props.disabled).toBe(true)
+  })
 })
