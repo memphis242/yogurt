@@ -178,7 +178,7 @@ export function hookNotes(p: {
     try {
       console.info('NOTES', `writing the notes of ${id}`)
       if (!quiet) set(id, 'waiting', '', undefined, p.model.needsLoad?.() ? 'loading' : undefined)
-      const llm = await p.model.llm(signal)
+      const llm = await p.model.llm(signal, 'summary')
       signal.throwIfAborted()
       // A queued note can be waiting for other work. Only now does the model start on its input.
       if (!quiet) set(id, current ? 'writing' : 'waiting', '', segments.some(s => s.text.trim()) ? 'transcript' : 'notes')
@@ -244,7 +244,7 @@ export function hookNotes(p: {
     }
     void p.queue.enqueue(async (signal) => {
       if (!current()) return
-      const llm = await p.model.llm(signal), m = current()
+      const llm = await p.model.llm(signal, 'small'), m = current()
       if (!m || signal.aborted) return
       const me = p.me?.() ?? ''
       const n = currentNotes(id)

@@ -86,3 +86,27 @@ One-time setup:
 3. In the Azure portal → Microsoft Entra ID → App registrations → that app → Certificates & secrets, create a client secret (Microsoft suggests under 12 months).
 4. In the Azure portal, give the same app **Storage Blob Data Contributor** on the `yogurtdownloads` storage account (resource group `yogurt-downloads`).
 5. Add the four secrets to the repository (Settings → Secrets and variables → Actions).
+
+## Newer notes models on Linux: building the engine from source
+
+Settings → Models offers Muse Glimmer 1.5 and Qwen4 for choosing by hand. Both were released after the llama.cpp that
+`node-llama-cpp` 3.22 ships (v0.5.0, and v1.0.0 in 3.22.4), which stops at their tokenizers
+(`unknown pre-tokenizer type: 'inkling2'`). They load with llama.cpp v1.1.1 or later, so until `node-llama-cpp`
+ships one, the engine is built from source on the computer that runs them. A model chosen in Settings that the
+engine can't load fails when its first summary is written; the log (`NOTES`) says why.
+
+The steps, from the repository root, with `git`, `cmake` and `gcc-c++` installed:
+
+```sh
+L=node_modules/node-llama-cpp/llama
+git clone --depth 1 --branch v1.1.1 https://github.com/ggml-org/llama.cpp $L/llama.cpp
+printf '{\n    "tag": "v1.1.1",\n    "llamaCppGithubRepo": "ggml-org/llama.cpp"\n}\n' > $L/llama.cpp.info.json
+# node-llama-cpp's binding reads two fields of llama.cpp's template values that v1.1 renamed
+sed -i 's/converted->unordered.reserve(length);/converted->key_index.reserve(length);/; s/value->val_str.parts) {/value->as_string().parts) {/' $L/addon/AddonJinjaRenderer.cpp
+npx --no node-llama-cpp source build --gpu false      # the processor
+npx --no node-llama-cpp source build --gpu vulkan     # optional: needs vulkan-headers, vulkan-loader-devel and glslc
+```
+
+`node-llama-cpp` then uses the build in `$L/localBuilds` in place of its own. `pnpm install` puts the shipped engine
+back. Checked with `node-llama-cpp` 3.22.4 and the processor build: Muse Glimmer 1.5's vocabulary and chat template
+load. Not checked: 3.22.1 (the version this repository pins), the Vulkan build, and a full run of either model.

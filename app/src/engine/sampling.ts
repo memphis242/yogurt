@@ -12,3 +12,12 @@ const BY_ARCH: Record<string, typeof QWEN> = {
 
 /** arch: the model file's architecture (general.architecture), e.g. "gemma4", "gpt-oss", "qwen3" */
 export const samplingFor = (arch: string | undefined) => (arch && BY_ARCH[arch]) || QWEN
+
+/**
+ * The sampling a request names (the model's own from the catalog, with what Settings → Models changed), in the
+ * engine's terms; without one, the architecture's. topK 0 is "no limit" in both.
+ */
+export const samplingOf = (arch: string | undefined, s?: import('@yogurt/picker').Sampling) => !s ? samplingFor(arch) : {
+  temperature: s.temperature, topP: s.topP, topK: s.topK, minP: s.minP,
+  repeatPenalty: { lastTokens: LOOPS.repeatPenalty.lastTokens, penalty: s.repeatPenalty, presencePenalty: s.presencePenalty },
+}

@@ -206,7 +206,7 @@ export function hookConversations(p: Deps) {
       try {
         if (agent) {
           if (p.model.needsLoad?.()) { turn.step = { kind: 'loading' }; later() }
-          const llm = await p.model.llm(signal)
+          const llm = await p.model.llm(signal, 'ask')
           if (!llm.agent) throw new Error('Agent model unavailable')
           turn.steps = keepAction(turn) ?? []; turn.step = { kind: 'thinking' }
           agentStarted = turn.startedAt
@@ -235,7 +235,7 @@ export function hookConversations(p: Deps) {
         }
         const got = await retrieve(p, question, { now: now(), scope, context: lastTurn?.question, follow: followOn(lastTurn) })
         if (p.model.needsLoad?.()) { turn.step = { kind: 'loading' }; later() }
-        const llm = await p.model.llm(signal)
+        const llm = await p.model.llm(signal, 'ask')
         // the names of every meeting found, spelled right
         const words = got.items.map((i) => p.store.meeting(i.meetingId)).filter((m) => !!m).map((m) => meetingWords(m))
         // the person's jargon too, found meetings or none

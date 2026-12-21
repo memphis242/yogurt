@@ -155,7 +155,7 @@ export function hookReadAhead(p: {
     if (!p.live()) return
     const { lines: stable, untilMs } = stableTurns(p.store.segments(id), now() - s.startedAt, { final })
     if (!stable.length) return
-    const llm = await p.model.llm(signal)
+    const llm = await p.model.llm(signal, 'summary')
     if (!llm.readAhead || signal.aborted) return
     const language = languageOf(p.store, p.language, id)
     const count = async (lines: string[]) => {
@@ -210,7 +210,7 @@ export function hookReadAhead(p: {
     s.stopTimer = every(() => tick(m.id, s), CHECK_MS)
     // the notes model loads now, in the background: a meeting too short for a read ahead would otherwise have its notes
     // wait for a cold load (about 50 s for the big model). Last in the queue, and dropped when anything needs the model.
-    p.queue.enqueue(async (signal) => { await p.model.llm(signal) }, 'readahead', m.id).catch(() => { /* loaded again later */ })
+    p.queue.enqueue(async (signal) => { await p.model.llm(signal, 'summary') }, 'readahead', m.id).catch(() => { /* loaded again later */ })
   })
 
   // once the transcript is all in, the rest is read; then the session goes

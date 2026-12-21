@@ -47,7 +47,7 @@ export type Backend = 'auto' | 'vulkan'
 export const backendOrder = (platform: string, env: Record<string, string | undefined>, saved?: Backend): Backend[] =>
   platform === 'darwin' || env.NODE_LLAMA_CPP_GPU ? ['auto'] : saved === 'vulkan' ? ['vulkan', 'auto'] : ['auto', 'vulkan']
 
-export type ChatRequest = { messages: EngineMessage[]; maxTokens?: number; thoughtBudget?: number; /** instead of the family's sampling temperature */ temperature?: number }
+export type ChatRequest = { messages: EngineMessage[]; maxTokens?: number; thoughtBudget?: number; /** instead of the family's sampling temperature */ temperature?: number; /** the model's sampling as Settings → Models has it */ sampling?: import('@yogurt/picker').Sampling }
 
 export interface Engine {
   load(modelPath: string, contextSize: number, minContext: number, signal?: AbortSignal): Promise<{ contextSize: number }>
@@ -101,7 +101,7 @@ export class UtilityEngine implements Engine {
    * backends (backendOrder): what probe() checks the graphics with until one finds a card; onBackend: the one that did.
    * gpuLayers: the cap kept from an earlier launch; onGpuLayers: a new one, after the card ran out of memory (#165).
    */
-  constructor(private workerPath: string, private opts: { /** never the graphics card: a small model next to the notes model (the search engine) */ cpuOnly?: boolean; /** what the process is called in the system's task list */ serviceName?: string; /** how main.log names it: its tag (NOTES) and its name in a sentence (notes engine) */ logTag?: string; logName?: string; /** the longest an embedding request may take (loading the model included) before the engine is stopped as stuck and the request fails; without it, only the graphics card's watch applies */ embedMs?: number; gpuFallback?: boolean; cpuCrashes?: boolean; preload?: string; backends?: Backend[]; onBackend?: (b: Backend) => void; gpuLayers?: GpuLayers; onGpuLayers?: (l: GpuLayers) => void } & Partial<Limits> = {}) {
+  constructor(private workerPath: string, private opts: { /** never the graphics card: a small model next to the notes model (the search engine) */ cpuOnly?: boolean; /** what the process is called in the system's task list */ serviceName?: string; /** how main.log names it: its tag (NOTES) and its name in a sentence (notes engine) */ logTag?: string; logName?: string; /** the longest an embedding request may take (loading the model included) before the engine is stopped as stuck and the request fails; without it, only the graphics card's watch applies */ embedMs?: number; gpuFallback?: boolean; cpuCrashes?: boolean; preload?: string; backends?: Backend[]; onBackend?: (b: Backend) => void; gpuLayers?: GpuLayers; onGpuLayers?: (l: GpuLayers) => void; /** a model file set to run on the processor alone (Settings → Models), asked at each load */ processorOnly?: (model: string) => boolean; /** how many times longer a model chosen by hand may take before it counts as stuck: a big one on the processor reads a meeting for many minutes (1 or nothing: as always) */ patience?: (model: string) => number } & Partial<Limits> = {}) {
     this.limits = { ...WATCH, ...opts }
     this.backend = opts.backends?.[0] ?? 'auto'
     this.gpuLayers = opts.gpuLayers
@@ -114,7 +114,7 @@ export class UtilityEngine implements Engine {
   private readonly name: string
 
   /** the cap for this model, if it ran out of memory before */
-  private capFor(model: string) { return this.gpuLayers?.model === model ? this.gpuLayers.layers : undefined }
+  private capFor(model: string) { return this.opts.processorOnly?.(model) ? 0 : this.gpuLayers?.model === model ? this.gpuLayers.layers : undefined }
 
   /**
    * The card ran out of memory (#165: a 4 GB card given every layer and a 32k context): the next engine gets half the
@@ -147,7 +147,9 @@ export class UtilityEngine implements Engine {
     const p = this.pending.get(id)
     if (!p || !this.opts.gpuFallback) return
     clearTimeout(p.timer)
-    const onCard = !this.cpuOnly, ms = onCard ? gpuMs : cpuMs
+    // a model kept off the card (Settings → Models) is watched as the processor is, and a slow one chosen by hand for longer
+    const onCard = !this.cpuOnly && !(this.model && this.capFor(this.model) === 0)
+    const ms = (onCard ? gpuMs : cpuMs) * Math.max(1, (this.model && this.opts.patience?.(this.model)) || 1)
     p.timer = setTimeout(() => {
       if (this.pending.get(id) !== p) return
       if (onCard) this.cpuOnly = true
@@ -301,7 +303,7 @@ export class UtilityEngine implements Engine {
   count(texts: string[], signal?: AbortSignal) { return this.call<number[]>({ type: 'count', texts }, undefined, signal).done }
   chat(req: ChatRequest, onToken: (text: string) => void, signal?: AbortSignal) {
     if (signal?.aborted) return Promise.reject(new Error('Stopped'))
-    const { id, done } = this.call<string>({ type: 'chat', messages: req.messages, thoughtBudget: req.thoughtBudget ?? 0, ...(req.maxTokens ? { maxTokens: req.maxTokens } : {}), ...(req.temperature !== undefined ? { temperature: req.temperature } : {}) }, onToken, signal)
+    const { id, done } = this.call<string>({ type: 'chat', messages: req.messages, thoughtBudget: req.thoughtBudget ?? 0, ...(req.maxTokens ? { maxTokens: req.maxTokens } : {}), ...(req.temperature !== undefined ? { temperature: req.temperature } : {}), ...(req.sampling ? { sampling: req.sampling } : {}) }, onToken, signal)
     // the first word: reading the prompt in comes before it
     this.watch(id, 'the first word', this.limits.firstTokenMs, this.limits.cpuFirstTokenMs)
     return done

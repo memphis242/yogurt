@@ -18,6 +18,24 @@ export interface CatalogBuild {
   sizeGB: number
   paramsB: number
   activeParamsB: number
+  /**
+   * the rest of a build that comes in several files (llama.cpp's split GGUF: url is the first, these the others, in
+   * order). They sit next to the first file under their own names, which is how llama.cpp finds them. sizeGB is all of them.
+   */
+  parts?: { url: string; sha256: string; bytes: number }[]
+}
+
+/**
+ * How a model writes, as its makers recommend: the defaults Settings → Models shows for it, each one changeable there.
+ * topK 0: no limit. repeatPenalty 1 and presencePenalty 0: none.
+ */
+export interface Sampling {
+  temperature: number
+  topP: number
+  topK: number
+  minP: number
+  repeatPenalty: number
+  presencePenalty: number
 }
 
 export interface CatalogModel {
@@ -39,7 +57,20 @@ export interface CatalogModel {
   gpuOnly?: boolean
   /** one-line trade-off shown in the model list, e.g. "Very fast, less capable" */
   description?: string
+  /** only where it is chosen by hand in Settings → Models: never what a computer gets on its own (big, or slow on most) */
+  manual?: boolean
+  /** its makers' sampling; without it, the engine's own for the model's architecture (src/engine/sampling.ts) */
+  sampling?: Sampling
   builds: CatalogBuild[]
+}
+
+/** One model on this computer, for choosing by hand: whether it fits, and how fast it would write */
+export interface Assessed {
+  model: CatalogModel
+  /** nothing: it doesn't fit in this computer's memory */
+  choice: Choice | null
+  /** it fits but writes slowly here (under MIN_TOK_PER_SEC) */
+  slow: boolean
 }
 
 /** A speech model (whisper.cpp ggml file) */

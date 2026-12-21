@@ -6,7 +6,7 @@ import { msg } from '../shared/i18n'
 import type { Installed } from './setup'
 import { fileNameFor } from './downloader'
 
-type ModelFile = { id: string; name: string; purpose: string; file: string; sha256: string }
+type ModelFile = { id: string; name: string; purpose: string; file: string; sha256: string; /** the rest of a build in several files, each beside the first */ parts?: { file: string; sha256: string; bytes: number }[]; /** the first file's size, where there are parts */ bytes?: number }
 export type ModelActivity = { inUse: string[]; downloads: ReadonlyMap<string, number>; busy: boolean; installed?: Installed; parakeetOff?: boolean
   /** notes models kept as a backup while another AI writes the notes: not in use, and they can be removed */
   backup?: string[]
@@ -41,6 +41,7 @@ export function modelFiles(catalog: Catalog, installed?: Installed, parakeetOff 
     ...catalog.models.flatMap(m => m.builds.map(b => ({
       id: `${m.id}/${b.quant}`, name: m.builds.length > 1 ? `${m.name} (${b.quant})` : m.name,
       purpose: msg('Writes summaries and answers questions.'), file: join('llm', fileNameFor(b.url)), sha256: b.sha256,
+      ...(b.parts?.length ? { bytes: Math.max(1, Math.round(b.sizeGB * 1e9) - b.parts.reduce((n, p) => n + p.bytes, 0)), parts: b.parts.map(p => ({ file: join('llm', fileNameFor(p.url)), sha256: p.sha256, bytes: p.bytes })) } : {}),
     }))),
     { id: catalog.embedding.id, name: catalog.embedding.name, purpose: msg('Helps you search across meetings.'), file: join('embed', fileNameFor(catalog.embedding.url)), sha256: catalog.embedding.sha256 },
     // the voice model of Tell speakers apart (Settings → Beta): there only once that was switched on
@@ -86,15 +87,20 @@ export function createModelStorage(o: { dir: string; catalog: Catalog; activity(
       } })
     }
     for (const model of modelFiles(o.catalog, activity.installed, activity.parakeetOff)) {
-      const path = resolve(o.dir, model.file), marker = files.get(path + '.ok')
-      const fraction = downloads.get(path)
-      const verified = files.get(path)?.regular && marker?.regular && marker.bytes <= 128
-        && readFileSync(marker.path, 'utf8') === (o.sha256Override ?? model.sha256)
-      if (!verified && fraction === undefined && !inUse.has(path)) continue
-      const owned = ['', '.ok', '.tested', ...(fraction !== undefined ? ['.part'] : [])]
-        .map(suffix => files.get(path + suffix)).filter((f): f is File => !!f)
+      const path = resolve(o.dir, model.file)
+      // a build in several files: all of them are the model, here only when each one is, downloading while any is
+      const all = [{ path, sha256: model.sha256, bytes: model.bytes ?? 1 }, ...(model.parts ?? []).map(p => ({ path: resolve(o.dir, p.file), sha256: p.sha256, bytes: p.bytes }))]
+      const checked = (f: { path: string; sha256: string }) => { const marker = files.get(f.path + '.ok'); return !!files.get(f.path)?.regular && !!marker?.regular && marker.bytes <= 128
+        && readFileSync(marker.path, 'utf8') === (o.sha256Override ?? f.sha256) }
+      const coming = all.some(f => downloads.has(f.path))
+      const total = all.reduce((n, f) => n + f.bytes, 0)
+      const fraction = !coming ? undefined : all.reduce((n, f) => n + f.bytes * (downloads.get(f.path) ?? (checked(f) ? 1 : 0)), 0) / total
+      const verified = all.every(checked)
+      if (!verified && fraction === undefined && !all.some(f => inUse.has(f.path))) continue
+      const owned = all.flatMap(f => ['', '.ok', '.tested', ...(fraction !== undefined ? ['.part'] : [])]
+        .map(suffix => files.get(f.path + suffix))).filter((f): f is File => !!f)
       if (!owned.length && fraction === undefined) continue
-      add(model, owned, inUse.has(path), fraction, backup.has(path))
+      add(model, owned, all.some(f => inUse.has(f.path)), fraction, backup.has(path))
     }
     if (files.size) {
       const leftovers = [...files.values()]

@@ -4,7 +4,7 @@ import { askTools } from '../main/library/agentTools'
 import { GemmaTools } from './gemmaTools'
 import { cleanAnswer, streamCleaner } from './control'
 import { cleanAnswer as cleanAgentAnswer, streamCleaner as agentStreamCleaner, hasControlSyntax } from './agentControl'
-import { samplingFor } from './sampling'
+import { samplingOf } from './sampling'
 import { holds } from './prefix'
 import { engineThreads } from './threads'
 import { vramCap } from './vram'
@@ -238,7 +238,7 @@ export function createLlm(o: { platform?: string; log?: EngineLog } = {}) {
       const functions = req.requireSearch && req.tools ? { search_words: askTools.search_words, search_meaning: askTools.search_meaning } : declarations
       try {
         const result = await chat.generateResponse(req.history, {
-          ...samplingFor(model.fileInfo.metadata.general.architecture), signal, stopOnAbortSignal: true,
+          ...samplingOf(model.fileInfo.metadata.general.architecture, req.sampling), signal, stopOnAbortSignal: true,
           functions, maxParallelFunctionCalls: 1, maxTokens: req.maxTokens,
           // Keep the same tool definitions in the prefix even on the final answer turn.
           abortOnNonText: !req.tools, budgets: { thoughtTokens: 0 }, onTextChunk: chunk => {
@@ -265,7 +265,7 @@ export function createLlm(o: { platform?: string; log?: EngineLog } = {}) {
       } finally { chat.dispose() }
     },
     /** the answer, without control tags; onToken gets it as it is written (thought: thinking, never shown) */
-    async chat(req: { messages: EngineMessage[]; maxTokens?: number; thoughtBudget: number; temperature?: number }, onToken: (text: string, thought?: boolean) => void, signal?: AbortSignal, onTiming?: (text: string) => void): Promise<string> {
+    async chat(req: { messages: EngineMessage[]; maxTokens?: number; thoughtBudget: number; temperature?: number; sampling?: import('@yogurt/picker').Sampling }, onToken: (text: string, thought?: boolean) => void, signal?: AbortSignal, onTiming?: (text: string) => void): Promise<string> {
       if (!main || !model) throw new Error('No model loaded')
       const last = req.messages.at(-1)
       if (!last || last.role !== 'user') throw new Error('Last message must be from the user')
@@ -276,7 +276,7 @@ export function createLlm(o: { platform?: string; log?: EngineLog } = {}) {
       session.setChatHistory(toHistory(req.messages.slice(0, -1)))
       try {
         await session.prompt(last.content, {
-          ...samplingFor(model.fileInfo.metadata.general.architecture),
+          ...samplingOf(model.fileInfo.metadata.general.architecture, req.sampling),
           // a fixed answer wanted (who is who): colder than the family's sampling, so the same meeting names the same people each time
           ...(req.temperature !== undefined ? { temperature: req.temperature } : {}),
           signal, stopOnAbortSignal: true, budgets: { thoughtTokens: req.thoughtBudget },

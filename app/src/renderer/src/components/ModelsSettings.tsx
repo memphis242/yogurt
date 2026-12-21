@@ -4,6 +4,7 @@ import type { LocalModel, MissingModel, ModelBlock, ModelInventory } from '../..
 import { osWords } from '../keys'
 import { modelSize, notesPercent } from '../notesSetup'
 import { NotesAiSettings } from './NotesAiSettings'
+import { ModelChoiceSettings } from './ModelChoiceSettings'
 import { LoadingContent } from './LoadingContent'
 import { Modal, ModalClose } from './Modal'
 import { InlineError } from './InlineError'
@@ -34,7 +35,7 @@ export function ModelsSettings() {
   }, [])
   // A confirmation stays current if a download finishes or a model becomes needed while it is open.
   const confirming = selected && (inventory?.models.find(m => m.id === selected.id) ?? selected)
-  return <><NotesAiSettings /><section aria-labelledby="models-heading" data-testid="settings-models">
+  return <><NotesAiSettings /><ModelChoiceSettings /><section aria-labelledby="models-heading" data-testid="settings-models">
     <div className="settings-models-heading">
       <h2 id="models-heading" className="settings-section-heading">{osWords({ mac: t('On this Mac'), other: t('On this PC') })}</h2>
       {inventory && <span className="settings-description settings-model-size">{t('{size} on disk', { size: modelSize(inventory.bytes) })}</span>}

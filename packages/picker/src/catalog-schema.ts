@@ -8,6 +8,12 @@ const Build = z.object({
   sizeGB: z.number().positive(),
   paramsB: z.number().positive(),
   activeParamsB: z.number().positive(),
+  parts: z.array(z.object({ url: z.string().url(), sha256: z.string().regex(/^[a-f0-9]{64}$/), bytes: z.number().int().positive() })).min(1).optional(),
+})
+
+const Sampling = z.object({
+  temperature: z.number().min(0).max(2), topP: z.number().gt(0).max(1), topK: z.number().int().min(0).max(1000),
+  minP: z.number().min(0).max(1), repeatPenalty: z.number().min(1).max(2), presencePenalty: z.number().min(0).max(2),
 })
 
 const Model = z.object({
@@ -25,6 +31,8 @@ const Model = z.object({
   squeezedOf: z.string().optional(),
   gpuOnly: z.boolean().optional(),
   description: z.string().max(80).optional(),
+  manual: z.boolean().optional(),
+  sampling: Sampling.optional(),
   builds: z.array(Build).min(1),
 })
 

@@ -1,5 +1,5 @@
 export * from './types'
 export { bandwidthGBs } from './bandwidth'
-export { pick, MIN_TOK_PER_SEC, LITE_AGENT_SCORE } from './pick'
+export { assess, pick, MIN_TOK_PER_SEC, LITE_AGENT_SCORE } from './pick'
 export { CatalogSchema, validateCatalog } from './catalog-schema'
 export { AFTER_MEETING_RTF, asrCandidates, KEEPS_UP_RTF, LAGS_A_LITTLE_RTF, parakeetKeepsUp, pickAsr, pickBySpeed, SPEED_CHECK_VERSION, speedKey } from './asr'

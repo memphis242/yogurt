@@ -685,6 +685,9 @@ button.settings-row:focus-visible { --arrow-offset:2px;background-color:var(--ro
 .settings-model-size { font-variant-numeric:tabular-nums; }
 .settings-model-name { overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
 .settings-model-row .settings-action { white-space:nowrap; }
+.settings-model-number { width:6.5rem; text-align:end; font-variant-numeric:tabular-nums; }
+.settings-model-slow { color:var(--warning, #b45309); }
+.settings-model-note { margin:6px 2px 0; }
 /* a server's address and model are longer than a name */
 .settings-name-field.notes-ai-field { width:280px; }
 

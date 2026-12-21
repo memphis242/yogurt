@@ -26,6 +26,12 @@ const api: YogurtApi = {
     remove: id => ipcRenderer.invoke('models:remove', id),
     download: id => ipcRenderer.invoke('models:download', id),
   },
+  modelChoice: {
+    state: () => ipcRenderer.invoke('model-choice:state'),
+    choose: (job, id) => ipcRenderer.invoke('model-choice:choose', job, id),
+    setRuntime: (id, change) => ipcRenderer.invoke('model-choice:runtime', id, change),
+    onChanged: cb => { const f = () => cb(); ipcRenderer.on('model-choice:changed', f); return () => { ipcRenderer.removeListener('model-choice:changed', f) } },
+  },
   notesAi: {
     state: () => ipcRenderer.invoke('notes-ai:state'),
     models: (url, key) => ipcRenderer.invoke('notes-ai:models', url, key),

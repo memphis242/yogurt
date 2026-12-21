@@ -65,6 +65,15 @@ export type YogurtApi = {
     /** a model listed as not on this computer: downloaded on its own; false if it is not one Yogurt would use here */
     download(id: string): Promise<boolean>
   }
+  /** Settings → Models, "Which model does what": this computer's model for each job, and how each model runs */
+  modelChoice: {
+    state(): Promise<import('./modelChoice').ModelChoiceState>
+    /** id null: the default again. false: not a model this computer can run */
+    choose(job: import('./modelChoice').ModelJob, id: string | null): Promise<boolean>
+    /** change null: the makers' values again. false: values out of range */
+    setRuntime(id: string, change: import('./modelChoice').RuntimeChange | null): Promise<boolean>
+    onChanged(cb: () => void): () => void
+  }
   /** Settings → Models → AI model: this computer's model, or another AI the person picked */
   notesAi: {
     /** what is chosen, and what this computer offers (looked for each time) */

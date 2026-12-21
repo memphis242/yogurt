@@ -18,7 +18,7 @@ export const AGENT_CPU_MS = 5 * AGENT_MS
 export const RESULT_TOKENS = 1500
 export type AgentReadTrace = Partial<ReadSelection> & { name: string; args: unknown; status: 'executed' | 'rejected' | 'failed' | 'unavailable' | 'skipped'; origin?: 'follow-up' | 'scope'; result?: unknown; error?: string }
 export type AgentCall = { name: string; args: unknown; raw?: LlamaTextJSON }
-export type AgentRequest = { history: ChatHistoryItem[]; tools?: ChatModelFunctions; declarations?: ChatModelFunctions; requireSearch?: boolean; diagnostics?: boolean; maxTokens: number }
+export type AgentRequest = { history: ChatHistoryItem[]; tools?: ChatModelFunctions; declarations?: ChatModelFunctions; requireSearch?: boolean; diagnostics?: boolean; maxTokens: number; /** how the model writes, instead of its architecture's own (set by the notes model, Settings → Models) */ sampling?: import('@yogurt/picker').Sampling }
 export type AgentResponse = { text: string; history: ChatHistoryItem[]; calls: AgentCall[]; read: number; written: number; stopReason?: string; unparsedToolSyntax?: boolean; controlSyntax?: boolean; diagnostics?: { rawResponse: string; rawStream: string; cleanResponse: string; cut: boolean; continuationSuffix?: string; responseSegments?: string[]; stopTrigger?: (string | number)[] | null } }
 export type AgentModel = { contextSize: number; count(texts: string[]): Promise<number[]>; turn(req: AgentRequest, onToken: (text: string) => void, signal?: AbortSignal): Promise<AgentResponse> }
 

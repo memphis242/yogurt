@@ -1,5 +1,6 @@
 import type { Llm } from '../notes/enhance'
 import type { NotesModel } from '../notes/model'
+import type { ModelJob } from '../../shared/modelChoice'
 import { guessTokens } from '../chat'
 import { CONTEXT } from '../../shared/engine-protocol'
 import { LOCAL_SERVERS, notesAiName, notesAiTool, type NotesAi } from '../../shared/notesAi'
@@ -57,9 +58,10 @@ export function createNotesRouter(o: {
     local: () => !chosen(),
     /** notes can be written: another AI is chosen, or this computer's model is in */
     ready: () => !!chosen() || o.localReady(),
-    async llm(signal?: AbortSignal): Promise<Llm> {
+    /** job: what it is for, so this computer's model for that job writes it (Settings → Models); another AI writes every job */
+    async llm(signal?: AbortSignal, job?: ModelJob): Promise<Llm> {
       const ai = chosen()
-      if (!ai) return o.local.llm(signal)
+      if (!ai) return o.local.llm(signal, job)
       const backup = o.localReady()
       /** set once the backup took over: the rest of this job goes to it too */
       let local: Llm | undefined
@@ -67,7 +69,7 @@ export function createNotesRouter(o: {
         note(ai, e)
         if (!backup || !unreachable(e) || signal?.aborted) throw e
         console.info('NOTES', `${ai.kind} couldn't be reached: the local model writes this instead`)
-        return local ??= await o.local.llm(signal)
+        return local ??= await o.local.llm(signal, job)
       }
       let llm: Llm
       try { llm = o.provider(ai, signal) } catch (e) { llm = await fallBack(e) }
@@ -92,7 +94,7 @@ export function createNotesRouter(o: {
         },
       }
     },
-    needsLoad: () => !chosen() && !!o.local.needsLoad(),
+    needsLoad: (job?: ModelJob) => !chosen() && !!o.local.needsLoad(job),
     unload: () => o.local.unload(),
     loaded: () => o.local.loaded(),
     problem: () => { const ai = chosen(); return ai && last?.choice === choiceOf(ai) ? last.message : undefined },

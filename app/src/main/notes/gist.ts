@@ -56,7 +56,7 @@ export function createMeetingGists(p: {
       if (!current()) return
       const input = source(id)
       if (!input.trim()) return
-      const llm = await p.model.llm(signal)
+      const llm = await p.model.llm(signal, 'small')
       if (signal.aborted || !current() || source(id) !== input) return
       // As for title-only refreshes, read at most the first 6000 characters.
       const line = cleanGist(await llm.chat(`${gistPrompt}\n\nNotes:\n${input.slice(0, 6000)}`, () => {}, { maxTokens: 64, temperature: 0.3 }))

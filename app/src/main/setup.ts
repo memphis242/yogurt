@@ -160,6 +160,17 @@ export class SetupController {
 
   notesPath() { return this.paths?.recommendedLlm ?? this.paths?.llm }
 
+  /**
+   * A model chosen by hand in Settings → Models (main/modelChoice.ts): one of its files, downloaded as every model is
+   * (resumed, checked, retried), and shown in the Models list while it comes in.
+   */
+  fetchChosen(file: { url: string; sha256: string; bytes: number; dir: string; fileName: string }): Promise<string> { return this.fetch(file) }
+  private hw: Hardware | undefined
+  /** this computer as the check at launch found it (asked again only before that check has run) */
+  async hardware(): Promise<Hardware> { return this.hw ?? this.deps.getHardware() }
+  /** downloads under way, by path, 0 to 1 */
+  downloading(): ReadonlyMap<string, number> { return this.downloads }
+
   /** The engine has disposed the old model and successfully loaded this one, inside the serial job queue. */
   notesModelLoaded(path: string) {
     const first = this.paths?.llm
@@ -401,6 +412,7 @@ export class SetupController {
     this.set({ phase: 'checking', fraction: 0 })
     try {
       const [hw, catalog] = await Promise.all([this.deps.getHardware(), this.deps.getCatalog()])
+      this.hw = hw
       const llm = pick(hw, catalog.models)
       const weak = tooWeak(hw, !!llm.recommended)
       if (!llm.recommended || weak) return this.set({ phase: 'error', fraction: 0, message: weak ?? '' })

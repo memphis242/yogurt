@@ -1,5 +1,5 @@
 import { bandwidthGBs } from './bandwidth'
-import type { CatalogBuild, CatalogModel, Choice, Hardware, PickResult } from './types'
+import type { Assessed, CatalogBuild, CatalogModel, Choice, Hardware, PickResult } from './types'
 
 export const MIN_TOK_PER_SEC = 15
 export const LITE_AGENT_SCORE = 5
@@ -24,9 +24,18 @@ function unifiedGB(totalGB: number): number {
   return totalGB <= 20 ? totalGB * 0.7 : Math.min(totalGB * 0.7, totalGB - MAC_LEFT_FREE_GB)
 }
 
-function pools(hw: Hardware): Pool[] {
-  if (hw.gpu.kind === 'unified') return [{ device: 'gpu', memGB: unifiedGB(hw.totalRamGB), bw: bandwidthGBs(hw, 'gpu') }]
-  const cpu: Pool = { device: 'cpu', memGB: hw.totalRamGB * 0.5, bw: bandwidthGBs(hw, 'cpu') }
+/**
+ * What a model chosen by hand may take off a Mac: three quarters of the memory, never leaving under 6 GB. More than a
+ * computer is given on its own (half): the person asked for this model and is told it is slow.
+ */
+const byHandGB = (totalGB: number) => Math.max(totalGB * 0.5, Math.min(totalGB * 0.75, totalGB - 6))
+
+function pools(hw: Hardware, byHand = false): Pool[] {
+  if (hw.gpu.kind === 'unified') {
+    const memGB = byHand && hw.os !== 'darwin' ? Math.max(unifiedGB(hw.totalRamGB), byHandGB(hw.totalRamGB)) : unifiedGB(hw.totalRamGB)
+    return [{ device: 'gpu', memGB, bw: bandwidthGBs(hw, 'gpu') }]
+  }
+  const cpu: Pool = { device: 'cpu', memGB: byHand ? byHandGB(hw.totalRamGB) : hw.totalRamGB * 0.5, bw: bandwidthGBs(hw, 'cpu') }
   if (hw.gpu.kind !== 'discrete') return [cpu]
   const gpu: Pool = { device: 'gpu', memGB: hw.gpu.vramGB * 0.95, bw: bandwidthGBs(hw, 'gpu') }
   // llama.cpp offloads as many layers as fit on the card and runs the rest from system memory
@@ -34,9 +43,9 @@ function pools(hw: Hardware): Pool[] {
   return [gpu, split, cpu]
 }
 
-function evaluate(hw: Hardware, model: CatalogModel, build: CatalogBuild): Choice | null {
+function evaluate(hw: Hardware, model: CatalogModel, build: CatalogBuild, byHand = false): Choice | null {
   let best: Choice | null = null
-  for (const pool of pools(hw)) {
+  for (const pool of pools(hw, byHand)) {
     const kv = (c: number) => (KV_GB_PER_1K * c) / 1024
     const ctx = CONTEXTS.find((c) => c <= model.contextMax && build.sizeGB + kv(c) + OVERHEAD_GB <= pool.memGB)
     if (!ctx) continue
@@ -45,9 +54,10 @@ function evaluate(hw: Hardware, model: CatalogModel, build: CatalogBuild): Choic
     const onCard = pool.gpuMemGB === undefined ? 1 : Math.min(1, Math.max(0, pool.gpuMemGB - kv(ctx) - OVERHEAD_GB) / build.sizeGB)
     if (pool.device === 'split' && onCard >= 1) continue // fits on the card: that's the gpu pool
     // no usable card, or one too small for it (a 4 GB GTX 1650): it would run from memory, so it isn't offered (#32)
-    if (model.gpuOnly && (pool.device === 'cpu' || onCard < GPU_ONLY_MIN_ON_CARD)) continue
+    // chosen by hand, it is offered all the same, and marked slow
+    if (!byHand && model.gpuOnly && (pool.device === 'cpu' || onCard < GPU_ONLY_MIN_ON_CARD)) continue
     // graphics built into the processor off a Mac (a Radeon 680M) run it from the same memory, at the processor's speed
-    if (model.gpuOnly && hw.os !== 'darwin' && hw.gpu.kind === 'unified') continue
+    if (!byHand && model.gpuOnly && hw.os !== 'darwin' && hw.gpu.kind === 'unified') continue
     const secPerToken = (bytesPerToken * onCard) / pool.bw + (pool.cpuBw ? (bytesPerToken * (1 - onCard)) / pool.cpuBw : 0)
     const estTokPerSec = Math.round((1 / secPerToken) * EFFICIENCY * 10) / 10
     const choice: Choice = {
@@ -66,8 +76,21 @@ const rank = (a: Choice, b: Choice) =>
   b.model.chatScore - a.model.chatScore ||
   b.estTokPerSec - a.estTokPerSec
 
-export function pick(hw: Hardware, models: CatalogModel[], opts: { minTokPerSec?: number } = {}): PickResult {
+/**
+ * Every model as it would run here when chosen by hand (Settings → Models): the ones a computer never gets on its own
+ * too, and the ones too slow to be picked, each with whether it fits and how fast it would write.
+ */
+export function assess(hw: Hardware, models: CatalogModel[]): Assessed[] {
+  return models.map((model) => {
+    const choice = model.builds.map((b) => evaluate(hw, model, b, true)).filter((c): c is Choice => c !== null).sort(rank)[0] ?? null
+    return { model, choice, slow: !!choice && choice.estTokPerSec < MIN_TOK_PER_SEC }
+  })
+}
+
+export function pick(hw: Hardware, all_: CatalogModel[], opts: { minTokPerSec?: number } = {}): PickResult {
   const minTok = opts.minTokPerSec ?? MIN_TOK_PER_SEC
+  // a model for choosing by hand is never what a computer gets on its own
+  const models = all_.filter((m) => !m.manual)
   const runs = models
     .map((m) => m.builds.map((b) => evaluate(hw, m, b)).filter((c): c is Choice => c !== null).sort(rank)[0])
     .filter((c): c is Choice => !!c)

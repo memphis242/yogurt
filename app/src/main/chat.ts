@@ -193,7 +193,7 @@ export function warm(d: Deps, meetingId: string): Promise<void> {
   return d.queue.enqueue(async (signal) => {
     const m = d.store.meeting(meetingId)
     if (!m) return
-    const llm = await d.model.llm(signal)
+    const llm = await d.model.llm(signal, 'ask')
     if (!llm.readAhead || signal.aborted) return
     const { context } = await prepare(d, llm, m, '', [], m.state === 'recording')
     if (signal.aborted || !context.startsWith(transcriptHead)) return
@@ -225,7 +225,7 @@ export async function* ask(d: Deps, meetingId: string, question: string, history
       const m = d.store.meeting(meetingId)
       if (!m) throw new Error('No such meeting')
       if (d.model.needsLoad?.()) o.onStep?.({ kind: 'loading' })
-      const llm = await d.model.llm(signal)
+      const llm = await d.model.llm(signal, 'ask')
       const recording = m.state === 'recording'
       const { context, recent } = await prepare(d, llm, m, question, history, recording)
       if (signal.aborted) return

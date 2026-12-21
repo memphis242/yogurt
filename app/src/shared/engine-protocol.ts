@@ -20,7 +20,7 @@ export type EngineRequest =
   /** tokens in each text, by the loaded model's tokenizer */
   | { id: number; type: 'count'; texts: string[] }
   /** thoughtBudget: thinking tokens allowed before the answer (0: none); temperature: instead of the model family's, for answers that must come out the same each time */
-  | { id: number; type: 'chat'; messages: EngineMessage[]; maxTokens?: number; thoughtBudget: number; temperature?: number }
+  | { id: number; type: 'chat'; messages: EngineMessage[]; maxTokens?: number; thoughtBudget: number; temperature?: number; /** how the model writes, instead of its architecture's own (Settings → Models) */ sampling?: import('@yogurt/picker').Sampling }
   /** read the messages in, the last one (the user's) only as far as its text goes, answering nothing */
   | { id: number; type: 'preload'; messages: EngineMessage[] }
   /** each text as a vector, by the embedding model (loaded on first use, kept beside the notes model) */

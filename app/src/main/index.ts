@@ -52,7 +52,8 @@ import bundledCatalog from '../../../catalog/catalog.json'
 import licenses from '../../../catalog/licenses.json'
 import { loadCatalog } from './catalog'
 import { readSysInfo, toHardware, type GpuProbe } from './hardware'
-import { downloadDeps } from './downloader'
+import { downloadDeps, isVerified } from './downloader'
+import { createModelChoice, type ModelChoice } from './modelChoice'
 import { proxyAwareFetch, proxySwitches } from './proxyFetch'
 import { wavOf } from './fakeCapture'
 import { askFakeNotifications, chatMeetings, fakeAccess, fakeDownloadDeps, fakeHardware, fakeHelper, fakeNow, fakeSettingsOpened, installFakeHooks, manyMeetings, messyMeeting, mediaCalls, previewMeetings, waitForFakeAudioMetadata } from './fake'
@@ -1048,12 +1049,16 @@ app.whenReady().then(() => {
   if (process.platform === 'linux') console.info('NOTES', shim ? `big allocations go through ${shim}` : `${SHIM} is missing: the notes engine can crash on the processor`)
   // Windows and Linux: a CUDA build that won't start finds no card; Vulkan is tried next, and kept when it finds one (#32)
   const saved = loadSettings(settingsFile)
+  // set just below, once the engine it asks exists
+  let chosenModel: ModelChoice | undefined
   const backends = backendOrder(process.platform, process.env, saved.notesGpuBackend)
   const engine = isFake() ? new FakeEngine() : new UtilityEngine(join(__dirname, 'engine.js'), {
     gpuFallback: process.platform !== 'darwin', cpuCrashes: process.platform === 'linux' && !shim, ...(shim ? { preload: shim } : {}),
     backends, onBackend: (b) => { console.info('NOTES', `graphics found with ${b === 'auto' ? 'the default build' : b}; kept for next time`); updateSettings(settingsFile, { notesGpuBackend: b === 'vulkan' ? b : undefined }) },
     // the card ran out of memory (#165): fewer layers from the next launch on, too
     ...(saved.notesGpuLayers ? { gpuLayers: saved.notesGpuLayers } : {}), onGpuLayers: (l) => updateSettings(settingsFile, { notesGpuLayers: l }),
+    // Settings → Models: a model kept off the graphics, and a slow one chosen by hand given longer before it counts as stuck
+    processorOnly: (file) => !!chosenModel?.processorOnly(file), patience: (file) => chosenModel?.patience(file) ?? 1,
   })
   if (engine instanceof UtilityEngine) probeGpu = () => engine.probe().then((g) => {
     console.info('NOTES', `graphics: ${g.gpuType || 'none'}${g.gpuNames.length ? ` (${g.gpuNames.join(', ')})` : ''}, ${g.vramTotalGB.toFixed(1)} GB`)
@@ -1062,7 +1067,17 @@ app.whenReady().then(() => {
   // fake mode: the fixed Mac (a bigger one) unless a test asks for a 16 GB one
   const smallMac = isFake() ? process.env.YOGURT_FAKE_SMALL_MAC === '1' : isSmallMac(os.totalmem())
   const memory = notesMemory(smallMac)
-  const localModel = createNotesModel({ engine, modelPath: () => setup.notesPath(), onLoaded: path => setup.notesModelLoaded(path), contextSize: memory.contextSize, ...(memory.releaseSpeech ? { beforeLoad: releaseIdleSpeech } : {}) })
+  // Settings → Models, "Which model does what": a model chosen by hand for a job, and how each model runs
+  const modelChoice = createModelChoice({
+    models: loadCatalog({ bundled: bundledCatalog, licenses }).models, hardware: () => setup.hardware(), dir: join(modelsFolder(), 'llm'),
+    settings: () => loadSettings(settingsFile), save: (patch) => { updateSettings(settingsFile, patch) },
+    automaticPath: () => setup.notesPath(), verified: (dir, file, sha) => isVerified(dir, file, isFake() ? 'FAKE' : sha),
+    fetch: (file) => setup.fetchChosen(file), downloads: () => setup.downloading(),
+    elsewhere: () => { const ai = loadSettings(settingsFile).notesAi; return !!ai && ai.kind !== 'local' },
+    changed: () => win?.webContents.send('model-choice:changed'),
+  })
+  chosenModel = modelChoice
+  const localModel = createNotesModel({ engine, modelPath: (job) => modelChoice.pathFor(job), sampling: (path) => modelChoice.samplingFor(path), processorOnly: (path) => modelChoice.processorOnly(path), onLoaded: path => setup.notesModelLoaded(path), contextSize: memory.contextSize, ...(memory.releaseSpeech ? { beforeLoad: releaseIdleSpeech } : {}) })
   // the notes model every caller uses: this computer's, or another AI picked in Settings → Models (notesAi/).
   // Test mode never looks in the home folder, so a real Claude Code or Codex is never found there
   const findNotesCli = (kind: 'claude' | 'codex') => findCli(kind, { platform: process.platform, env: process.env, home: os.homedir(), common: !isFake() })
@@ -1090,11 +1105,19 @@ app.whenReady().then(() => {
       const backup = model.local() ? [] : [installed?.llm, installed?.recommendedLlm].filter((p): p is string => !!p && p !== loaded)
       // the voice model counts as in use while Tell speakers apart is on, and as downloading while it is fetched
       return { ...activity, downloads: voice?.fraction === undefined ? activity.downloads : new Map([...activity.downloads, [voice.file, voice.fraction]]),
-        inUse: [...modelsInUse(installed, loaded).filter(p => !backup.includes(p)), ...(voice?.inUse ? [voice.file] : [])], backup, installed, parakeetOff: !!parakeetOff(), missing: setup.notesMissing() }
+        inUse: [...modelsInUse(installed, loaded).filter(p => !backup.includes(p)), ...modelChoice.inUse(), ...(voice?.inUse ? [voice.file] : [])], backup, installed, parakeetOff: !!parakeetOff(), missing: setup.notesMissing() }
     },
     ...(isFake() ? { sha256Override: 'FAKE' } : {}),
   })
   ipcMain.handle('models:list', () => modelStorage.list())
+  // Settings → Models, "Which model does what"
+  const fromSettings = (event: Electron.IpcMainInvokeEvent) => event.sender === win?.webContents
+  ipcMain.handle('model-choice:state', () => modelChoice.state())
+  ipcMain.handle('model-choice:choose', (event, job: unknown, id: unknown) => fromSettings(event) && modelChoice.choose(job, id))
+  ipcMain.handle('model-choice:runtime', (event, id: unknown, change: unknown) => fromSettings(event) && modelChoice.setRuntime(id, change))
+  // a chosen model whose download was cut short picks up where it stopped, once the first models are in
+  let resumedChoice = false
+  setup.onState((st) => { if (st.phase === 'ready' && !resumedChoice) { resumedChoice = true; modelChoice.resume() } })
   // a model listed as not on this computer: downloaded on its own (kept as a backup while another AI writes the notes)
   ipcMain.handle('models:download', (event, id: unknown) => {
     if (event.sender !== win?.webContents || typeof id !== 'string') return false
@@ -1368,7 +1391,7 @@ app.whenReady().then(() => {
     foldersChanged: () => foldersChanged(),
     locale: () => localeTag(app.getSystemLocale()),
     // test mode's stand-in model makes no tool calls, and neither does another AI for notes: they answer the one-shot way
-    agentEnabled: () => !isFake() && model.local() && agentEnabled(true, bundledCatalog.models.find(m => m.builds.some(b => basename(setup.notesPath() ?? '') === b.url.split('/').pop()))?.id),
+    agentEnabled: () => !isFake() && model.local() && agentEnabled(true, modelChoice.modelFor('ask')?.id),
     store, library, indexer, embedder, queue, model, onProcessor: () => 'onProcessor' in engine && engine.onProcessor(),
     send: (v) => {
       win?.webContents.send('conversations:changed', v)

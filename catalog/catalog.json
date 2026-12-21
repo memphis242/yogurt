@@ -13,6 +13,14 @@
       "minAppVersion": "0.1.0",
       "addedAt": "2026-10-14",
       "starter": false,
+      "sampling": {
+        "temperature": 0.6,
+        "topP": 0.95,
+        "topK": 20,
+        "minP": 0,
+        "repeatPenalty": 1.05,
+        "presencePenalty": 0.5
+      },
       "builds": [
         {
           "quant": "Q8_0",
@@ -35,6 +43,14 @@
       "minAppVersion": "0.1.0",
       "addedAt": "2026-10-21",
       "starter": false,
+      "sampling": {
+        "temperature": 1,
+        "topP": 0.95,
+        "topK": 64,
+        "minP": 0,
+        "repeatPenalty": 1.05,
+        "presencePenalty": 0.5
+      },
       "builds": [
         {
           "quant": "Q4_0",
@@ -57,6 +73,14 @@
       "minAppVersion": "0.1.0",
       "addedAt": "2026-10-21",
       "starter": true,
+      "sampling": {
+        "temperature": 1,
+        "topP": 0.95,
+        "topK": 64,
+        "minP": 0,
+        "repeatPenalty": 1.05,
+        "presencePenalty": 0.5
+      },
       "builds": [
         {
           "quant": "Q4_0",
@@ -80,6 +104,14 @@
       "addedAt": "2026-10-22",
       "starter": false,
       "squeezedOf": "gemma-4-e4b",
+      "sampling": {
+        "temperature": 1,
+        "topP": 0.95,
+        "topK": 64,
+        "minP": 0,
+        "repeatPenalty": 1.05,
+        "presencePenalty": 0.5
+      },
       "builds": [
         {
           "quant": "Q3_K_S",
@@ -102,6 +134,14 @@
       "minAppVersion": "0.1.0",
       "addedAt": "2026-10-14",
       "starter": false,
+      "sampling": {
+        "temperature": 1,
+        "topP": 1,
+        "topK": 0,
+        "minP": 0,
+        "repeatPenalty": 1.05,
+        "presencePenalty": 0.5
+      },
       "builds": [
         {
           "quant": "MXFP4",
@@ -125,6 +165,14 @@
       "addedAt": "2026-10-21",
       "starter": false,
       "gpuOnly": true,
+      "sampling": {
+        "temperature": 1,
+        "topP": 0.95,
+        "topK": 64,
+        "minP": 0,
+        "repeatPenalty": 1.05,
+        "presencePenalty": 0.5
+      },
       "builds": [
         {
           "quant": "Q4_0",
@@ -148,6 +196,14 @@
       "addedAt": "2026-10-22",
       "starter": false,
       "squeezedOf": "gemma-4-26b-a4b",
+      "sampling": {
+        "temperature": 1,
+        "topP": 0.95,
+        "topK": 64,
+        "minP": 0,
+        "repeatPenalty": 1.05,
+        "presencePenalty": 0.5
+      },
       "builds": [
         {
           "quant": "IQ2_XXS",
@@ -170,6 +226,14 @@
       "minAppVersion": "0.1.0",
       "addedAt": "2026-10-14",
       "starter": false,
+      "sampling": {
+        "temperature": 1,
+        "topP": 1,
+        "topK": 0,
+        "minP": 0,
+        "repeatPenalty": 1.05,
+        "presencePenalty": 0.5
+      },
       "builds": [
         {
           "quant": "MXFP4",
@@ -178,6 +242,82 @@
           "sizeGB": 63.39,
           "paramsB": 117,
           "activeParamsB": 5.1
+        }
+      ]
+    },
+    {
+      "id": "muse-glimmer-1.5-30b",
+      "name": "Muse Glimmer 1.5 30B",
+      "family": "muse-glimmer",
+      "license": "Apache-2.0",
+      "agentScore": 8,
+      "chatScore": 9,
+      "contextMax": 1048576,
+      "minAppVersion": "0.3.123",
+      "addedAt": "2026-12-21",
+      "starter": false,
+      "manual": true,
+      "description": "Careful summaries, slow without a graphics card",
+      "sampling": {
+        "temperature": 1,
+        "topP": 0.95,
+        "topK": 64,
+        "minP": 0,
+        "repeatPenalty": 1.05,
+        "presencePenalty": 0.5
+      },
+      "builds": [
+        {
+          "quant": "Q4_K",
+          "url": "https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF/resolve/916bf4e6737f6e99751310a7d4c569f21da516aa/Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf",
+          "sha256": "ded20b3bb3e98b9872a53e6e4c59b4b2e4c77d793c9559ac5c534d415addeb91",
+          "sizeGB": 15.69,
+          "paramsB": 30,
+          "activeParamsB": 30
+        }
+      ]
+    },
+    {
+      "id": "qwen4-35b-a3b",
+      "name": "Qwen4 35B-A3B",
+      "family": "qwen4",
+      "license": "Apache-2.0",
+      "agentScore": 8,
+      "chatScore": 8,
+      "contextMax": 1048576,
+      "minAppVersion": "0.3.123",
+      "addedAt": "2026-12-21",
+      "starter": false,
+      "manual": true,
+      "description": "Careful summaries, needs 48 GB of memory",
+      "sampling": {
+        "temperature": 0.7,
+        "topP": 0.8,
+        "topK": 20,
+        "minP": 0,
+        "repeatPenalty": 1,
+        "presencePenalty": 1.5
+      },
+      "builds": [
+        {
+          "quant": "Q4_K_M",
+          "url": "https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF/resolve/3491e7cd686ae33d406931faf76db98fc6cb9c06/Qwen4-35B-A3B-Q4_K_M-00001-of-00003.gguf",
+          "sha256": "3541f3a49fa532033534566924d059f408365636fb0bb7e43743e3a1868e972c",
+          "sizeGB": 32.9,
+          "paramsB": 35,
+          "activeParamsB": 3,
+          "parts": [
+            {
+              "url": "https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF/resolve/3491e7cd686ae33d406931faf76db98fc6cb9c06/Qwen4-35B-A3B-Q4_K_M-00002-of-00003.gguf",
+              "sha256": "5adee87dac6970b651dae0221d822f8ffbe99f3dbd49b9f654c750ae091a0634",
+              "bytes": 27989660224
+            },
+            {
+              "url": "https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF/resolve/3491e7cd686ae33d406931faf76db98fc6cb9c06/Qwen4-35B-A3B-Q4_K_M-00003-of-00003.gguf",
+              "sha256": "70d8ede707bb6c36bdd91c3d728b76378e61a991177cdcc7b65bee70dde5f5e7",
+              "bytes": 4897230240
+            }
+          ]
         }
       ]
     }
@@ -266,8 +406,14 @@
     "query": "Represent this sentence for searching relevant passages: {query}",
     "document": "{title}\n{text}",
     "maxChars": 2400,
-    "palette": { "floor": 0.64, "margin": 0.06 },
-    "page": { "floor": 0.62, "margin": 0.1 }
+    "palette": {
+      "floor": 0.64,
+      "margin": 0.06
+    },
+    "page": {
+      "floor": 0.62,
+      "margin": 0.1
+    }
   },
   "voices": {
     "id": "titanet-large-en",
