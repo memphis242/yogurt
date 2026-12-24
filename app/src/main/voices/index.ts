@@ -1,24 +1,29 @@
 import { setImmediate as yieldThread } from 'node:timers/promises'
-import type { Store } from '../store'
+import type { Meeting, Store } from '../store'
 import type { Queue } from '../notes/queue'
 import { inRoom, micBlank } from '../../shared/micVoice'
 import { LABEL, nameVoices, unnamed } from './assign'
 import { namesByUnmuted, unmutedPoints } from './unmuted'
 import type { VoicesRequest } from './worker'
+import { otherAttendees } from './attendees'
+import { speakerName } from '../speakerName'
 
 /**
  * Who said what, told apart by voice once a meeting is over. Runs after the transcript is final and the call app's
  * names are in, before the summary is written (the summary uses the names, and a summarised meeting may have its
- * audio removed). Only lines with no name yet get one (assign.ts), so the call app's names always stand.
+ * audio removed). Lines with no name get one (assign.ts); a call's real names stand, apart from its one check against
+ * its voices (learned.ts).
  *
  * A room heard on one microphone (nothing from a call, shared/micVoice.ts inRoom) is what gets told apart, on the mic's
  * track: with two or more voices every one of them gets a number, the person's own too (nobody is guessed to be
- * "You"); with one voice the lines stay as they are. A call is never numbered: the mic is the person, the other side
- * is its own track, and the call app names people. The one use of voices there is carrying the names Zoom gives by who
- * is unmuted (unmuted.ts) to the rest of that voice's lines.
+ * "You"); with one voice the lines stay as they are. An uploaded file is numbered the same way. On a call the mic is
+ * the person and only the other side is told apart. With no app names, one other attendee names its lines without
+ * listening; two or more give a cap on its numbered voices, since not everyone listed speaks. Without attendees the
+ * lines stay as they are. Zoom's names from who was unmuted (unmuted.ts) still name voices where they can.
+ * Catch-up repeats a call with a changed attendee cap while its recording is here, replacing only numbers and unnamed lines.
  *
  * Each pass is a job in the model queue (notes/queue.ts), so it never runs next to the notes model's work, and on a
- * small Mac never while a meeting records. Most of the listening is done while the meeting records (precompute.ts).
+ * small Mac never while a meeting records. Listening can start while the meeting records (precompute.ts).
  * Nothing about a voice is kept once the pass is done.
  */
 
@@ -58,11 +63,11 @@ export function hookVoices(p: {
    */
   early?: { ready(id: string, track: 'me' | 'them', spans: Array<{ startMs: number; endMs: number }>): { known: Array<[string, Float32Array]>; clips: Array<[string, Float32Array]>; early: number }; done(id: string): void }
   /** the meetings that had a pass, kept between starts, so each is told apart once without being asked (passed.ts) */
-  passed?: { version(id: string): number | undefined; add(id: string, version: number): void }
+  passed?: { version(id: string): number | undefined; maxVoices?(id: string): number | undefined; add(id: string, version: number, maxVoices?: number): void }
   /** every finished meeting, newest first: the ones never told apart whose recording is still here are done by themselves */
   meetings?: () => string[]
   /**
-   * the meetings whose lines (or who was unmuted in them) were written since this was last asked (touched.ts). With it
+   * the meetings whose lines, attendees, own address or unmuted data were written since this was last asked (touched.ts). With it
    * the catch-up remembers a meeting it found nothing to do for, and reads it again only once it is named here;
    * without it nothing is remembered
    */
@@ -94,19 +99,29 @@ export function hookVoices(p: {
   const runs = new Map<string, Promise<void>>()
   /** passes the person stopped (stop): what follows a pass does not follow these */
   const halted = new Set<string>()
-  /** the side to tell apart: the mic's in a room, the other side's on a call; and which of its lines have no name yet. The meeting's lines are read here, once */
-  const sideOf = (id: string, m?: { source?: string }) => {
+  /** The store resolves display names before this list is read; an absent head count leaves the pass uncapped. */
+  const capOf = (m: Meeting) => otherAttendees(m, p.myNames?.() ?? []).length || undefined
+  /**
+   * The mic in a room, the other side on a call or upload. Rooms and uploads have no cap; an unnamed call uses the
+   * other attendees as its cap. A changed cap opens old numbers too, while real names stand. Lines are read once here.
+   */
+  const sideOf = (id: string, m = p.store.meeting(id)) => {
     const all = p.store.segments(id), room = inRoom(all), track: 'me' | 'them' = room ? 'me' : 'them'
-    // told apart by an older pass: only the lines it left with no name are filled in. Nothing that has a name changes
-    const fill = (p.passed?.version(id) ?? VOICES_VERSION) < VOICES_VERSION
+    // a grouping change fills only unnamed lines; a cap change opens numbers too
+    const older = (p.passed?.version(id) ?? VOICES_VERSION) < VOICES_VERSION
     const lines = all.filter(s => s.track === track)
     // a call whose app names people is left to those names: on call audio one voice can sound like two, and a number
     // beside the real names (the same person as Speaker 1 and Speaker 2) is worse than no name
     const named = !room && lines.some(s => !unnamed(s.speaker) && !LABEL.test(s.speaker!))
     // an uploaded recording is one file with no call behind it (a voice memo of a room), kept on the other side's track:
     // it is numbered like a room (#328)
-    const numbers = room || (m ?? p.store.meeting(id))?.source === 'audio-file'
-    return { room, track, open: room ? micBlank : unnamed, fill, named, lines, numbers }
+    const call = !room && m?.source !== 'audio-file'
+    const maxVoices = call && !named && m ? capOf(m) : undefined
+    const replace = call && !named && maxVoices !== p.passed?.maxVoices?.(id)
+    const single = maxVoices === 1 && m ? speakerName(otherAttendees(m, p.myNames?.() ?? [])[0].name) : null
+    const numbers = room || !call || (maxVoices ?? 0) >= 2
+    const open = room ? micBlank : replace ? (s: string | null) => unnamed(s) || LABEL.test(s ?? '') : unnamed
+    return { room, track, open, fill: older && !replace, named, lines, numbers, maxVoices, replace, single }
   }
   /** the name the call app gave a line; none for a line with no name, or a number from an older pass */
   const given = (speaker: string | null) => (unnamed(speaker) || LABEL.test(speaker!) ? null : speaker)
@@ -117,29 +132,43 @@ export function hookVoices(p: {
   const learns = (id: string, side: ReturnType<typeof sideOf>) =>
     // with one person named there is no one to tell their voice apart from
     side.named && !side.numbers && p.passed?.version(id) === undefined && new Set(side.lines.map(s => given(s.speaker)).filter(Boolean)).size >= 2
-  /** who Zoom showed unmuted through the call, the only thing voices are used for on a call (#230) */
+  /** who Zoom showed unmuted through the call, for naming its voices (#230) */
   const unmuted = (id: string) => unmutedPoints(p.store.recordingSpeakers(id), p.myNames?.() ?? [])
   /**
    * One look at a meeting, its lines read once: the side to tell apart, whether its names are checked against its
-   * voices (learns), and whether it is due. Due: a finished meeting with lines still to name. A room on one microphone
-   * or an uploaded file always; a call only when Zoom showed who was unmuted: the call already splits the person from
-   * the other side, and numbering its voices got people wrong. Nothing for a meeting that is gone or still recording.
+   * voices (learns), and whether it is due. Finished rooms and uploads with unnamed lines are due. An unnamed call
+   * needs one usable attendee name, a head count of at least two, or Zoom unmuted data. A changed cap opens its numbers
+   * too. Removing the head count leaves the lines as they are unless Zoom can name them, and records no cap.
+   * Nothing runs before it ends.
    */
   const look = (id: string) => {
     const m = p.store.meeting(id)
-    if (!m || m.state === 'recording') return undefined
+    if (!m || (m.state !== 'stopped' && m.state !== 'done')) return undefined
     const side = sideOf(id, m), checked = learns(id, side)
-    const due = checked || (!side.named && side.lines.some(s => side.open(s.speaker)) && (side.numbers || unmuted(id).some(u => u.open?.length)))
-    return { side, learns: checked, due }
+    const zoom = !side.named && !side.numbers && side.maxVoices !== 1 && unmuted(id).some(u => u.open?.length)
+    const due = checked || (!side.named && ((side.lines.some(s => side.open(s.speaker)) && (!!side.single || side.numbers || zoom)) || (side.replace && side.maxVoices === undefined)))
+    const noAudio = side.maxVoices === 1 || (side.replace && side.maxVoices === undefined && !zoom)
+    return { side, learns: checked, due, noAudio }
   }
 
   const pass = async (id: string, signal: AbortSignal) => {
     if (!p.on()) return
     const first = look(id)
     if (!first?.due) return
+    if (first.noAudio) {
+      const named = first.side.single ? first.side.lines.filter(s => first.side.open(s.speaker)).map(s => ({ id: s.id, speaker: first.side.single! })) : []
+      if (named.length) {
+        p.store.setSegmentSpeakers(named)
+        p.store.speakerOrder(id, first.side.single)
+        p.changed(id)
+      }
+      p.passed?.add(id, VOICES_VERSION, first.side.maxVoices)
+      p.early?.done(id)
+      return
+    }
     const embedding = p.fake ? '' : p.model()
     if (embedding === undefined) { log('voices: the voice model is not on this computer yet'); return }
-    const { room, track } = first.side
+    const { room, track, maxVoices } = first.side
     const file = p.trackFile(id, track)
     if (!file) { log(`voices: no recording of ${room ? 'the microphone' : 'the other side'}`); return }
     const started = Date.now()
@@ -171,22 +200,24 @@ export function hookVoices(p: {
     // every line of that side, named or not: names already there carry over to the rest of their voice
     const spans = first.side.lines.map(s => ({ startMs: s.startMs, endMs: s.endMs }))
     const pre = p.early?.ready(id, track, spans)
-    const { turns, voices, short, windows } = p.fake ? await fakeVoices(spans) : await p.tellApart({ file, helper: p.helper(), embedding, spans, ...(pre ? { known: pre.known, clips: pre.clips } : {}) }, signal)
+    const { turns, voices, short, windows } = p.fake ? await fakeVoices(spans) : await p.tellApart({ file, helper: p.helper(), embedding, spans, ...(maxVoices === undefined ? {} : { maxVoices }), ...(pre ? { known: pre.known, clips: pre.clips } : {}) }, signal)
     // stopped for a recording: the queue runs it again from the start afterwards
     signal.throwIfAborted()
     // read again: the call app's names may have come while this ran, and they stand
     const now = sideOf(id), lines = now.lines
-    if (p.store.meeting(id)?.state === 'recording' || now.track !== track || now.named) return
+    if (p.store.meeting(id)?.state === 'recording' || now.track !== track || now.named || now.maxVoices !== maxVoices) return
     // on a call, who the app showed unmuted names voices it never marked talking (#230)
     const known = room ? undefined : namesByUnmuted(turns, unmuted(id))
-    const named = nameVoices(lines, turns, voices, { open: now.open, fill: now.fill, known, numbers: now.numbers })
+    const named: Array<{ id: number; speaker: string | null }> = nameVoices(lines, turns, voices, { open: now.open, fill: now.fill, known, numbers: now.numbers })
+    // one voice now, or a line with no audio: an old number no longer says who spoke
+    if (now.replace) for (const l of lines) if (LABEL.test(l.speaker ?? '') && !named.some(n => n.id === l.id)) named.push({ id: l.id, speaker: null })
     if (named.length) {
       p.store.setSegmentSpeakers(named)
       for (const name of new Set(named.map(n => n.speaker))) p.store.speakerOrder(id, name)
       p.changed(id)
     }
     // counts only: main.log is pasted into public issues
-    p.passed?.add(id, VOICES_VERSION)
+    p.passed?.add(id, VOICES_VERSION, maxVoices)
     p.early?.done(id)
     const total = (windows?.embedded ?? 0) + (windows?.known ?? 0)
     log(`voices: ${voices} told apart in ${Math.round((Date.now() - started) / 1000)} s, ${named.length} of ${lines.length} lines of ${room ? 'the microphone (a room)' : 'the other side'} named${short && voices >= 2 ? `; short lines: ${short.byVoice} by their own voice, ${short.byNeighbour} by the line next to them` : ''}${now.fill ? ' (told apart before: only lines with no name were filled in)' : ''}${pre && total ? `; ${pre.early} of ${total} windows were listened to while the meeting was recorded, ${windows?.embedded ?? 0} read from the recording now` : ''}`)
@@ -225,7 +256,7 @@ export function hookVoices(p: {
   let catching: Promise<void> | undefined, again = false
   const pause = p.pause ?? (() => yieldThread())
   /** what every verdict rests on besides the meeting itself, or nothing when the catch-up does not run at all */
-  const standing = () => (p.off || !p.on() || !p.passed || !p.meetings || (!p.fake && p.model() === undefined) ? undefined : JSON.stringify([p.fake ? '' : p.model(), p.myNames?.() ?? []]))
+  const standing = () => (p.off || !p.on() || !p.passed || !p.meetings ? undefined : JSON.stringify([p.fake ? '' : p.model(), p.myNames?.() ?? []]))
 
   const sweep = async () => {
     const now = standing()
@@ -244,18 +275,26 @@ export function hookVoices(p: {
       listed = ids.length
       for (const id of [...verdicts.keys(), ...due]) if (!inList.has(id)) { verdicts.delete(id); due.delete(id) }
       for (const id of ids) {
-        if ((p.passed!.version(id) ?? 0) >= VOICES_VERSION || runs.has(id) || due.has(id) || p.stopped?.(id)) continue
+        if (runs.has(id) || due.has(id) || p.stopped?.(id)) continue
         const known = verdicts.get(id)
         if (known === 'no') continue
+        if (!known && (p.passed!.version(id) ?? 0) >= VOICES_VERSION) {
+          const m = p.store.meeting(id)
+          if (!m || m.source === 'audio-file' || capOf(m) === p.passed!.maxVoices?.(id)) {
+            if (p.touched) verdicts.set(id, 'no')
+            continue
+          }
+        }
         // found due before, but its recording was not there: only the file is looked for again
         let track = known
         if (!track) {
           const seen = look(id)
           read++
+          const ready = p.fake || p.model() !== undefined || seen?.noAudio
           // a call's names are checked against its voices when the call ends, never later by itself: a meeting from
           // before keeps the names it has
-          if (seen && p.touched && (!seen.due || seen.learns)) verdicts.set(id, 'no')
-          if (seen?.due && !seen.learns) track = seen.side.track
+          if (seen && p.touched && (!seen.due || seen.learns || !ready)) verdicts.set(id, 'no')
+          if (seen?.due && !seen.learns && ready) track = seen.side.track
         }
         if (track) {
           if (p.trackFile(id, track)) { verdicts.delete(id); due.add(id) }

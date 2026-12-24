@@ -32,6 +32,7 @@ function rig(o: { remember?: boolean; pause?: () => Promise<unknown>; log?: (lin
   const reads = new Map<string, number>()
   vi.spyOn(store, 'segments').mockImplementation((id, opts) => { reads.set(id, (reads.get(id) ?? 0) + 1); return linesOf(id, opts) })
   const passed = new Map<string, number>(), recordings = new Set<string>(), asked: string[] = []
+  const caps = new Map<string, number | undefined>()
   const set = { on: true, model: '/models/voices/voice.onnx' as string | undefined, names: ['Me Myself'] }
   let at = 0
   /** a finished meeting: the mic's lines and the other side's, each with the name it has (null: none) */
@@ -47,7 +48,7 @@ function rig(o: { remember?: boolean; pause?: () => Promise<unknown>; log?: (lin
   const voices = hookVoices({
     store, queue: createQueue({ recording: () => false, smallMac: false }), on: () => set.on, model: () => set.model, myNames: () => set.names,
     trackFile, helper: () => '/bin/yogurt-audio', tellApart: twoVoices, log: o.log ?? (() => {}),
-    passed: { version: (id) => passed.get(id), add: (id, version) => { passed.set(id, version) } },
+    passed: { version: (id) => passed.get(id), maxVoices: (id) => caps.get(id), add: (id, version, maxVoices) => { passed.set(id, version); caps.set(id, maxVoices) } },
     meetings: () => store.finishedIds(1000), changed: () => {},
     ...(o.remember === false ? {} : { touched: touchedMeetings(store.db) }), ...(o.pause ? { pause: o.pause } : {}),
   })
@@ -77,7 +78,7 @@ function rig(o: { remember?: boolean; pause?: () => Promise<unknown>; log?: (lin
     await Promise.all(expected.map((id) => voices.settled(id)))
     return { told: told(), expected, read: [...reads].filter(([id, n]) => n > (read.get(id) ?? 0)).map(([id]) => id) }
   }
-  return { store, voices, meeting, reads, passed, recordings, asked, set, linesOf, catchUp, reference }
+  return { store, voices, meeting, reads, passed, caps, recordings, asked, set, linesOf, catchUp, reference }
 }
 
 /** the kinds of meeting the catch-up has nothing to do for */
@@ -246,6 +247,89 @@ describe('what was found out about a meeting stops counting when the meeting cha
     r.store.db.prepare('UPDATE segments SET start_ms = start_ms + 5, end_ms = end_ms + 5, echo_confident = 1 WHERE meeting_id = ?').run(namedRoom)
     expect((await r.catchUp()).read).toEqual([unnamedCall])
     expect(r.reads.get(namedRoom)).toBe(1)
+  })
+})
+
+describe('attendee changes make an unnamed call due again', () => {
+  const attendees = [{ name: 'Ana Ruiz', email: null }, { name: 'Bo Park', email: null }, { name: 'Cy Lee', email: null }]
+  const speakers = (r: ReturnType<typeof rig>, id: string) => r.linesOf(id).filter(s => s.track === 'them').map(s => s.speaker)
+  const sweep = async (r: ReturnType<typeof rig>, id: string) => { await r.voices.catchUp(); await r.voices.settled(id) }
+  it('a call remembered with no work becomes numbered when attendees are added, then stays done', async () => {
+    const r = rig(), id = r.meeting({ mic: [null], them: [null, null, null, null] })
+    await sweep(r, id)
+    expect(r.asked).toEqual([])
+    r.store.updateMeeting(id, { attendees })
+    await sweep(r, id)
+    expect(speakers(r, id)).toEqual(['Speaker 1', 'Speaker 2', 'Speaker 1', 'Speaker 2'])
+    expect(r.caps.get(id)).toBe(3)
+    expect(r.asked).toEqual([id])
+    await sweep(r, id)
+    expect(r.asked).toEqual([id])
+  })
+  it('a changed cap replaces numbers, including one name without the model, but never a real name', async () => {
+    const r = rig(), id = r.meeting({ mic: [null], them: ['Speaker 7', 'Speaker 8', null, null] })
+    r.passed.set(id, VOICES_VERSION); r.caps.set(id, 3)
+    r.store.updateMeeting(id, { attendees: attendees.slice(0, 2) })
+    await sweep(r, id)
+    expect(speakers(r, id)).toEqual(['Speaker 1', 'Speaker 2', 'Speaker 1', 'Speaker 2'])
+    expect(r.caps.get(id)).toBe(2)
+    expect(r.asked).toEqual([id])
+    r.set.model = undefined
+    r.store.updateMeeting(id, { attendees: attendees.slice(0, 1) })
+    await sweep(r, id)
+    expect(speakers(r, id)).toEqual(Array(4).fill('Ana Ruiz'))
+    expect(r.caps.get(id)).toBe(1)
+    expect(r.asked).toEqual([id])
+    r.store.updateMeeting(id, { attendees })
+    await sweep(r, id)
+    expect(speakers(r, id)).toEqual(Array(4).fill('Ana Ruiz'))
+    expect(r.asked).toEqual([id])
+  })
+  it('a real name beside old numbers is left alone when the cap changes', async () => {
+    const r = rig(), id = r.meeting({ mic: [null], them: ['Dana Lund', 'Speaker 7', null, null] })
+    r.passed.set(id, VOICES_VERSION); r.caps.set(id, 3)
+    r.store.updateMeeting(id, { attendees: attendees.slice(0, 2) })
+    await sweep(r, id)
+    expect(speakers(r, id)).toEqual(['Dana Lund', 'Speaker 7', null, null])
+    expect(r.asked).toEqual([])
+  })
+  it('a changed cap waits for the recording to be here', async () => {
+    const r = rig(), id = r.meeting({ mic: [null], them: ['Speaker 7', 'Speaker 8', null, null] }, { recording: false })
+    r.passed.set(id, VOICES_VERSION); r.caps.set(id, 3)
+    r.store.updateMeeting(id, { attendees: attendees.slice(0, 2) })
+    await sweep(r, id)
+    expect(r.asked).toEqual([])
+    expect(r.caps.get(id)).toBe(3)
+    r.recordings.add(`${id}:them`)
+    await sweep(r, id)
+    expect(r.asked).toEqual([id])
+    expect(r.caps.get(id)).toBe(2)
+  })
+  it('a current pass saved before caps were kept is redone with the new head count', async () => {
+    const r = rig(), id = r.meeting({ mic: [null], them: ['Speaker 7', 'Speaker 8', null, null] })
+    r.passed.set(id, VOICES_VERSION)
+    r.store.updateMeeting(id, { attendees })
+    await sweep(r, id)
+    expect(speakers(r, id)).toEqual(['Speaker 1', 'Speaker 2', 'Speaker 1', 'Speaker 2'])
+    expect(r.caps.get(id)).toBe(3)
+  })
+  it('removing all attendees keeps the lines and records that there is no cap', async () => {
+    const r = rig(), id = r.meeting({ mic: [null], them: ['Speaker 1', 'Speaker 2', null, null] })
+    r.passed.set(id, VOICES_VERSION); r.caps.set(id, 2)
+    await sweep(r, id)
+    expect(speakers(r, id)).toEqual(['Speaker 1', 'Speaker 2', null, null])
+    expect(r.caps.get(id)).toBeUndefined()
+    expect(r.asked).toEqual([])
+  })
+  it('a change of the own address also changes the head count', async () => {
+    const r = rig(), id = r.meeting({ mic: [null], them: ['Speaker 1', 'Speaker 2', null, null] })
+    r.store.updateMeeting(id, { eventId: 'event', attendees: [{ name: 'Ana Ruiz', email: 'ana@example.com' }, { name: 'Me Myself', email: 'me@example.com' }] })
+    r.passed.set(id, VOICES_VERSION); r.caps.set(id, 2)
+    r.store.updateMeeting(id, { ownEmail: 'me@example.com' })
+    await sweep(r, id)
+    expect(speakers(r, id)).toEqual(Array(4).fill('Ana Ruiz'))
+    expect(r.caps.get(id)).toBe(1)
+    expect(r.asked).toEqual([])
   })
 })
 

@@ -4,7 +4,7 @@ import type { VoiceTurn } from './run'
 /**
  * From voices to names on the transcript's lines. Only lines that say nothing yet (Them, Audio on an uploaded
  * recording, or the mic's lines in a room) get one: a name from the call app or a voice label from an earlier pass is
- * never changed.
+ * never changed unless the caller opens numbered lines to replace them after an attendee cap changes.
  *
  * A voice whose already-named lines are mostly one name, with no other name having a real share of them, is that
  * person, so the call app's names carry over to that voice's unnamed lines. A wrong name is worse than none, so a
@@ -53,7 +53,7 @@ export function voiceOfLines(lines: NamedLine[], turns: VoiceTurn[]): Map<number
 export function nameVoices(lines: NamedLine[], turns: VoiceTurn[], voices: number, o: { /** a line with no name yet (the mic's lines in a room: as recorded) */ open?: (speaker: string | null) => boolean
   /** a meeting told apart before: only lines with no name get one, the one most of their voice's named lines have. No new numbers, nothing renamed */ fill?: boolean
   /** names for voices from the call app's other readings (who was unmuted, voices/unmuted.ts), used where lines name none */ known?: Map<number, string>
-  /** false on a call: a voice with no name stays as it is, never Speaker 1 */ numbers?: boolean } = {}): Array<{ id: number; speaker: string }> {
+  /** false on a call with no attendee head count: a voice with no name stays as it is */ numbers?: boolean } = {}): Array<{ id: number; speaker: string }> {
   const blank = o.open ?? unnamed
   const voiceOf = voiceOfLines(lines, turns)
   const open = lines.filter(l => blank(l.speaker) && voiceOf.get(l.id) != null)

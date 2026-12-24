@@ -1,7 +1,8 @@
 import { EigenvalueDecomposition, Matrix } from 'ml-matrix'
+import assert from 'node:assert/strict'
 
 /**
- * Groups voice embeddings into speakers without being told how many there are.
+ * Groups voice embeddings into speakers, with an optional cap on how many there can be.
  *
  * Spectral clustering on a pruned cosine-affinity graph, the count from the largest eigengap of its Laplacian, tried
  * at several pruning levels and the best-separated kept (NME-SC, Park et al. 2019). Measured on a 57-minute Teams call
@@ -58,7 +59,7 @@ export function kmeans(points: number[][], k: number, starts = KMEANS_STARTS, se
 
 export type Level = { k: number; ratio: number; labels: number[] }
 /** One pruning level: the count from the eigengap, how well it separates (smaller is better), and the labels */
-export function spectral(affinity: number[][], p: number): Level {
+export function spectral(affinity: number[][], p: number, maxVoices?: number): Level {
   const n = affinity.length, keep = Math.max(2, Math.floor(p * n))
   // each row keeps only its strongest links, then made symmetric
   const pruned = affinity.map(row => {
@@ -71,10 +72,10 @@ export function spectral(affinity: number[][], p: number): Level {
   const eig = new EigenvalueDecomposition(lap, { assumeSymmetric: true })
   const order = eig.realEigenvalues.map((v, i) => [v, i] as const).sort((a, b) => a[0] - b[0])
   const vals = order.map(([v]) => v)
-  const kmax = Math.min(K_MAX, n - 1)
+  const kmax = Math.min(K_MAX, n - 1, maxVoices ?? K_MAX)
   const gaps = vals.slice(1, kmax + 1).map((v, i) => v - vals[i])
-  // at least two: the gap after the first eigenvalue only says the graph is connected
-  let k = 2
+  // at least two unless capped at one: the first gap only says the graph is connected
+  let k = Math.min(2, kmax)
   for (let i = 2; i <= kmax; i++) if (gaps[i - 1] > gaps[k - 1]) k = i
   const ratio = p / (gaps[k - 1] + 1e-9)
   const vecs = eig.eigenvectorMatrix
@@ -85,11 +86,11 @@ export function spectral(affinity: number[][], p: number): Level {
 /**
  * Speaker labels (0 = the one heard most) for each embedding, and how many speakers.
  * `anchors`: the embeddings to build the groups from (windows of longer turns, which carry a clearer voice); the
- * others take the nearest group. All of them when left out.
+ * others take the nearest group. All of them when left out. `maxVoices` caps the eigengap search, never requires that count.
  */
-export function clusterVoices(embeddings: Vec[], anchors?: number[]): { count: number; labels: number[] } {
-  const s = prepare(embeddings, anchors)
-  return 'done' in s ? s.done : s.finish(PRUNING.map(p => spectral(s.affinity, p)))
+export function clusterVoices(embeddings: Vec[], anchors?: number[], maxVoices?: number): { count: number; labels: number[] } {
+  const s = prepare(embeddings, anchors, maxVoices)
+  return 'done' in s ? s.done : s.finish(PRUNING.map(p => spectral(s.affinity, p, maxVoices)))
 }
 
 /**
@@ -97,13 +98,14 @@ export function clusterVoices(embeddings: Vec[], anchors?: number[]): { count: n
  * to 800 by 800, and one after another they were most of the wait once the listening is done early (11 of 14
  * seconds on a 29-minute meeting). The answer is the same: the same levels, compared in the same order.
  */
-export async function clusterVoicesWith(embeddings: Vec[], anchors: number[] | undefined, level: (affinity: number[][], p: number) => Promise<Level>): Promise<{ count: number; labels: number[] }> {
-  const s = prepare(embeddings, anchors)
-  return 'done' in s ? s.done : s.finish(await Promise.all(PRUNING.map(p => level(s.affinity, p))))
+export async function clusterVoicesWith(embeddings: Vec[], anchors: number[] | undefined, level: (affinity: number[][], p: number, maxVoices?: number) => Promise<Level>, maxVoices?: number): Promise<{ count: number; labels: number[] }> {
+  const s = prepare(embeddings, anchors, maxVoices)
+  return 'done' in s ? s.done : s.finish(await Promise.all(PRUNING.map(p => level(s.affinity, p, maxVoices))))
 }
 
 type Result = { count: number; labels: number[] }
-function prepare(embeddings: Vec[], anchors?: number[]): { done: Result } | { affinity: number[][]; finish(levels: Level[]): Result } {
+function prepare(embeddings: Vec[], anchors?: number[], maxVoices?: number): { done: Result } | { affinity: number[][]; finish(levels: Level[]): Result } {
+  assert(maxVoices === undefined || Number.isInteger(maxVoices) && maxVoices >= 1)
   const n = embeddings.length
   if (n === 0) return { done: { count: 0, labels: [] } }
   const dim = embeddings[0].length
@@ -139,6 +141,7 @@ function prepare(embeddings: Vec[], anchors?: number[]): { done: Result } | { af
   const size = new Map<number, number>()
   for (const l of labels) size.set(l, (size.get(l) ?? 0) + 1)
   const rank = new Map([...size].sort((a, b) => b[1] - a[1]).map(([g], i) => [g, i]))
+  assert(maxVoices === undefined || rank.size <= maxVoices)
   return { count: rank.size, labels: labels.map(l => rank.get(l)!) }
   } }
 }

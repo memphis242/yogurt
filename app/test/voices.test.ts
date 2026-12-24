@@ -46,6 +46,32 @@ describe('clusterVoices', () => {
     const { emb } = voices([50, 40, 30])
     expect(clusterVoices(emb)).toEqual(clusterVoices(emb))
   })
+  it('caps the eigengap search and the merged voices when there are more natural groups', async () => {
+    const { emb } = voices([24, 24, 20, 16, 12])
+    expect(clusterVoices(emb).count).toBe(5)
+    for (const maxVoices of [1, 2, 3]) {
+      const capped = clusterVoices(emb, undefined, maxVoices)
+      expect(capped.count).toBeGreaterThan(0)
+      expect(capped.count).toBeLessThanOrEqual(maxVoices)
+      expect(new Set(capped.labels).size).toBe(capped.count)
+      const level = async (affinity: number[][], p: number, cap?: number) => {
+        expect(cap).toBe(maxVoices)
+        const r = spectral(affinity, p, cap)
+        expect(r.k).toBeLessThanOrEqual(maxVoices)
+        return r
+      }
+      expect(await clusterVoicesWith(emb, undefined, level, maxVoices)).toEqual(capped)
+    }
+  })
+  it('a cap is never a required count, and leaving it unset keeps the same grouping', () => {
+    for (const sizes of [[24, 20], [24, 20, 16], [40]]) {
+      const { emb } = voices(sizes)
+      const before = clusterVoices(emb)
+      expect(clusterVoices(emb, undefined, undefined)).toEqual(before)
+      expect(clusterVoices(emb, undefined, 5)).toEqual(before)
+      expect(before.count).toBe(sizes.length)
+    }
+  })
   it('with its levels worked out side by side the answer is the same, whatever order they finish in', async () => {
     for (const sizes of [[80, 60], [90, 70, 50], [150]]) {
       const { emb } = voices(sizes)
@@ -154,6 +180,11 @@ describe('voiceTurns', () => {
     expect(r.turns).toHaveLength(60)
     expect(new Set(r.turns.slice(0, 30).map(t => t.voice)).size).toBe(1)
     expect(r.turns[0].voice).not.toBe(r.turns[59].voice)
+    const capped = await voiceTurns(audio(), spans, engine, undefined, undefined, undefined, 1)
+    expect(capped.voices).toBe(1)
+    expect(capped.turns.map(t => t.voice)).toEqual(Array(60).fill(0))
+    const level = async (affinity: number[][], p: number, maxVoices?: number) => spectral(affinity, p, maxVoices)
+    expect(await voiceTurns(audio(), spans, engine, undefined, undefined, level, 1)).toEqual(capped)
   })
   it('gives no voice to a line too short to hear one in', async () => {
     const engine: Engine = { embed: () => Float32Array.from([1, 0, 0]) }

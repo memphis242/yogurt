@@ -1,6 +1,6 @@
 /**
  * A floor on how much speech a voice needs to be someone, for the pass after a meeting (run.ts). The grouping in
- * cluster.ts always offers at least two voices and splits further on little audio: two lines once came out as five
+ * cluster.ts offers at least two voices unless capped at one and splits further on little audio: two lines once came out as five
  * speakers. A wrong extra speaker is worse than one too few, so a voice with a few seconds or a single line is put
  * with the nearest voice that has enough. With plenty of speech nothing changes: on a 15-minute, three-voice room
  * recording every line kept the voice the grouping gave it.

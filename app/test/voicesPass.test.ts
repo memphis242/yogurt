@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { openStore, type Store } from '../src/main/store'
+import { openStore, type Person, type Store } from '../src/main/store'
 import { createQueue } from '../src/main/notes/queue'
 import { hookVoices, VOICES_VERSION, VOICES_WAIT_MS, type TellApart } from '../src/main/voices'
 import { passedMeetings } from '../src/main/voices/passed'
@@ -29,10 +29,10 @@ const wait = (ms = 5) => new Promise((r) => setTimeout(r, ms))
 /** two voices taking turns: the lines of the other side, each a voice of its own in turn */
 const twoVoices: TellApart = async (request) => ({ turns: request.spans.map((s, i) => ({ ...s, voice: i % 2 })), voices: 2 })
 
-function setup(o: { source?: string; tellApart?: TellApart; on?: () => boolean; model?: () => string | undefined; recording?: () => boolean; smallMac?: boolean; summaryWaitMs?: number; speakers?: Array<string | null>; room?: Array<string | null>; passed?: Map<string, number>; audio?: (track: string) => string | null; stopped?: (id: string) => boolean } = {}) {
+function setup(o: { source?: string; attendees?: Person[]; ownEmail?: string; myNames?: string[]; tellApart?: TellApart; on?: () => boolean; model?: () => string | undefined; recording?: () => boolean; smallMac?: boolean; summaryWaitMs?: number; speakers?: Array<string | null>; room?: Array<string | null>; passed?: Map<string, number>; audio?: (track: string) => string | null; stopped?: (id: string) => boolean } = {}) {
   const store = openStore(join(tmp(), 'yogurt.db'))
   stores.push(store)
-  const m = store.createMeeting({ title: 'Sync', startedAt: 1, endedAt: 2, eventId: null, app: null, attendees: [], state: 'stopped', ...(o.source ? { source: o.source } : {}) })
+  const m = store.createMeeting({ title: 'Sync', startedAt: 1, endedAt: 2, eventId: o.ownEmail ? 'event' : null, ownEmail: o.ownEmail, app: null, attendees: o.attendees ?? [], state: 'stopped', ...(o.source ? { source: o.source } : {}) })
   const speakers = o.speakers ?? [null, null, null, null]
   store.addSegments([
     ...(o.room ? o.room.map((speaker, i) => ({ meetingId: m.id, track: 'me' as const, startMs: 100_000 + i * 2000, endMs: 101_800 + i * 2000, text: `Room line ${i + 1}.`, speaker })) : [{ meetingId: m.id, track: 'me' as const, startMs: 0, endMs: 900, text: 'Shall we start?', speaker: null }]),
@@ -41,17 +41,18 @@ function setup(o: { source?: string; tellApart?: TellApart; on?: () => boolean; 
   const queue = createQueue({ recording: o.recording ?? (() => false), smallMac: o.smallMac ?? false })
   const changed: string[] = [], logs: string[] = [], after: string[] = []
   const passed = o.passed ?? new Map<string, number>()
+  const caps = new Map<string, number | undefined>()
   const asked: Array<Parameters<TellApart>[0]> = []
   const tellApart: TellApart = (request, signal) => { asked.push(request); return (o.tellApart ?? twoVoices)(request, signal) }
   const voices = hookVoices({
-    store, queue, on: o.on ?? (() => true), model: o.model ?? (() => '/models/voices/voice.onnx'),
+    store, queue, on: o.on ?? (() => true), model: o.model ?? (() => '/models/voices/voice.onnx'), myNames: () => o.myNames ?? [],
     trackFile: (_id, track) => (o.audio ? o.audio(track) : `/meetings/${track}.ogg`), helper: () => '/bin/yogurt-audio', tellApart,
-    passed: { version: (id) => passed.get(id), add: (id, version) => { passed.set(id, version) } }, meetings: () => store.meetings({ limit: 50 }).map((x) => x.id), touched: touchedMeetings(store.db),
+    passed: { version: (id) => passed.get(id), maxVoices: (id) => caps.get(id), add: (id, version, maxVoices) => { passed.set(id, version); caps.set(id, maxVoices) } }, meetings: () => store.meetings({ limit: 50 }).map((x) => x.id), touched: touchedMeetings(store.db),
     changed: (id) => changed.push(id), log: (s) => logs.push(s), summaryWaitMs: o.summaryWaitMs, after: (id) => after.push(id), stopped: o.stopped,
   })
   const them = () => store.segments(m.id).filter((s) => s.track === 'them').map((s) => s.speaker)
   const mic = () => store.segments(m.id).filter((s) => s.track === 'me').map((s) => s.speaker)
-  return { store, m, queue, voices, changed, logs, asked, them, mic, passed, after }
+  return { store, m, queue, voices, changed, logs, asked, them, mic, passed, caps, after }
 }
 
 describe('telling the voices of a finished meeting apart', () => {
@@ -292,6 +293,16 @@ describe('a meeting told apart by an older pass gets its leftover lines filled i
     passed.add('made-up-meeting-a', 2); passed.add('made-up-meeting-c', 2)
     const again = passedMeetings(file)
     expect([again.version('made-up-meeting-a'), again.version('made-up-meeting-b'), again.version('made-up-meeting-c')]).toEqual([2, 1, 2])
+    expect(again.maxVoices('made-up-meeting-a')).toBeUndefined()
+    again.add('made-up-meeting-a', 2, 3)
+    expect(passedMeetings(file).maxVoices('made-up-meeting-a')).toBe(3)
+    again.add('made-up-meeting-a', 2, 1)
+    expect(passedMeetings(file).maxVoices('made-up-meeting-a')).toBe(1)
+    again.add('made-up-meeting-a', 2)
+    expect(passedMeetings(file).maxVoices('made-up-meeting-a')).toBeUndefined()
+    writeFileSync(file, JSON.stringify({ 'made-up-meeting-a': 2 }))
+    expect(passedMeetings(file).version('made-up-meeting-a')).toBe(2)
+    expect(passedMeetings(file).maxVoices('made-up-meeting-a')).toBeUndefined()
     expect(passedMeetings(join(tmp(), 'none.json')).version('x')).toBeUndefined()
   })
 })
@@ -437,8 +448,161 @@ describe("where the worker finds sherpa-onnx's libraries", () => {
   })
 })
 
-describe('on a call the voices never number anyone: the call app names people, or they stay Them', () => {
-  it('a call whose app named no one is left alone: nothing is listened to, nothing labeled', async () => {
+describe('a call with attendees and no app names', () => {
+  const attendees = [{ name: 'Ana Ruiz', email: null }, { name: 'Bo Park', email: null }, { name: 'Cy Lee', email: null }]
+  it('a booked room on the invite is no one: the one person beside it is still the only other', async () => {
+    const s = setup({ attendees: [attendees[0], { name: 'Board Room', email: 'c_188abc@resource.calendar.google.com' }], model: () => undefined, audio: () => { throw new Error('not needed') } })
+    await s.voices.run(s.m.id)
+    expect(s.them()).toEqual(Array(4).fill('Ana Ruiz'))
+    expect(s.caps.get(s.m.id)).toBe(1)
+  })
+  it('with one other attendee uses their resolved display name without a model or audio', async () => {
+    const s = setup({ attendees: [{ name: '', email: 'ana.ruiz@example.com' }], model: () => undefined, audio: () => { throw new Error('not needed') } })
+    s.store.renameAttendee(s.m.id, 0, 'Ana Ruiz')
+    await s.voices.run(s.m.id)
+    expect(s.them()).toEqual(Array(4).fill('Ana Ruiz'))
+    expect(s.mic()).toEqual([null])
+    expect(s.asked).toEqual([])
+    expect(s.caps.get(s.m.id)).toBe(1)
+    expect(s.changed).toEqual([s.m.id])
+  })
+  it('excludes the own email first and otherwise the own names, with the people list comparisons', async () => {
+    const byEmail = setup({ attendees: [{ name: 'A Different Name', email: ' ME@example.com ' }, attendees[0]], ownEmail: 'me@example.com', model: () => undefined })
+    const byName = setup({ attendees: [{ name: '  ME MYSELF  ', email: null }, attendees[0]], myNames: ['Me Myself'], model: () => undefined })
+    for (const s of [byEmail, byName]) {
+      await s.voices.run(s.m.id)
+      expect(s.them()).toEqual(Array(4).fill('Ana Ruiz'))
+      expect(s.asked).toEqual([])
+    }
+    // a different address is someone else even with the same display name
+    const different = setup({ attendees: [{ name: 'Me Myself', email: 'other@example.com' }, attendees[0]], ownEmail: 'me@example.com', myNames: ['Me Myself'] })
+    await different.voices.run(different.m.id)
+    expect(different.asked[0].maxVoices).toBe(2)
+  })
+  it('an attendee without a usable name gives nothing, even with Zoom unmuted data', async () => {
+    const s = setup({ attendees: [{ name: ' ', email: null }] })
+    s.store.saveRecordingSpeakers(s.m.id, [{ ms: 0, speaking: [], participants: ['Ana Ruiz'], me: null, unmuted: ['Ana Ruiz'] }])
+    await s.voices.run(s.m.id)
+    expect(s.them()).toEqual(Array(4).fill(null))
+    expect(s.asked).toEqual([])
+  })
+  it('one other attendee names numbered lines too when no saved cap is known', async () => {
+    const s = setup({ attendees: attendees.slice(0, 1), speakers: ['Speaker 7', null, 'Speaker 8', null], model: () => undefined })
+    await s.voices.run(s.m.id)
+    expect(s.them()).toEqual(Array(4).fill('Ana Ruiz'))
+    expect(s.asked).toEqual([])
+  })
+  it('a list containing only the person using Yogurt supplies no head count', async () => {
+    const s = setup({ attendees: [{ name: 'Me Myself', email: null }], myNames: ['Me Myself'] })
+    await s.voices.run(s.m.id)
+    expect(s.them()).toEqual(Array(4).fill(null))
+    expect(s.asked).toEqual([])
+  })
+  it('the setting and the end of the meeting still gate the single name', async () => {
+    const off = setup({ attendees: attendees.slice(0, 1), on: () => false })
+    const recording = setup({ attendees: attendees.slice(0, 1) })
+    recording.store.updateMeeting(recording.m.id, { state: 'recording' })
+    const prepared = setup({ attendees: attendees.slice(0, 1) })
+    prepared.store.updateMeeting(prepared.m.id, { state: 'prepared' })
+    for (const s of [off, recording, prepared]) {
+      await s.voices.run(s.m.id)
+      expect(s.them()).toEqual(Array(4).fill(null))
+      expect(s.asked).toEqual([])
+    }
+  })
+  it('with two or more others numbers voices and sends their count as a cap', async () => {
+    for (const count of [2, 3]) {
+      const s = setup({ attendees: attendees.slice(0, count) })
+      await s.voices.run(s.m.id)
+      expect(s.them()).toEqual(['Speaker 1', 'Speaker 2', 'Speaker 1', 'Speaker 2'])
+      expect(s.asked[0]).toMatchObject({ file: '/meetings/them.ogg', maxVoices: count })
+      expect(new Set(s.them()).size).toBeLessThanOrEqual(count)
+      expect(s.caps.get(s.m.id)).toBe(count)
+      expect(s.mic()).toEqual([null])
+    }
+  })
+  it('with one voice heard keeps its lines unnamed, however many others are listed', async () => {
+    const s = setup({ attendees, tellApart: async r => ({ turns: r.spans.map(s => ({ ...s, voice: 0 })), voices: 1 }) })
+    await s.voices.run(s.m.id)
+    expect(s.them()).toEqual(Array(4).fill(null))
+    expect(s.caps.get(s.m.id)).toBe(3)
+  })
+  it('a real name from the call stands, and that call receives no cap', async () => {
+    const s = setup({ attendees, speakers: ['Ana Ruiz', null, 'Speaker 3', null] })
+    await s.voices.run(s.m.id)
+    expect(s.asked).toEqual([])
+    expect(s.them()).toEqual(['Ana Ruiz', null, 'Speaker 3', null])
+  })
+  it('a real name arriving during the pass stands', async () => {
+    const s = setup({ attendees, tellApart: async (r, signal) => {
+      s.store.setSegmentSpeakers([{ id: s.store.segments(s.m.id).find(l => l.track === 'them')!.id, speaker: 'Ana Ruiz' }])
+      return twoVoices(r, signal)
+    } })
+    await s.voices.run(s.m.id)
+    expect(s.them()).toEqual(['Ana Ruiz', null, null, null])
+    expect(s.passed.has(s.m.id)).toBe(false)
+  })
+  it('an attendee cap changed during listening waits for a pass with that cap', async () => {
+    let change = true
+    const s = setup({ attendees, tellApart: async (r, signal) => {
+      if (change) { change = false; s.store.updateMeeting(s.m.id, { attendees: attendees.slice(0, 2) }) }
+      return twoVoices(r, signal)
+    } })
+    await s.voices.run(s.m.id)
+    expect(s.them()).toEqual(Array(4).fill(null))
+    expect(s.passed.has(s.m.id)).toBe(false)
+    await s.voices.run(s.m.id)
+    expect(s.asked.map(r => r.maxVoices)).toEqual([3, 2])
+    expect(s.them()).toEqual(['Speaker 1', 'Speaker 2', 'Speaker 1', 'Speaker 2'])
+    expect(s.caps.get(s.m.id)).toBe(2)
+  })
+  it('a changed cap with just one voice heard clears the old numbers', async () => {
+    const s = setup({ attendees, speakers: ['Speaker 7', 'Speaker 8', null, null], tellApart: async r => ({ turns: r.spans.map(s => ({ ...s, voice: 0 })), voices: 1 }) })
+    s.passed.set(s.m.id, VOICES_VERSION); s.caps.set(s.m.id, 4)
+    await s.voices.run(s.m.id)
+    expect(s.them()).toEqual(Array(4).fill(null))
+    expect(s.caps.get(s.m.id)).toBe(3)
+  })
+  it('Zoom unmuted names still apply over the numbered voices', async () => {
+    const halves: TellApart = async () => ({ turns: [{ startMs: 0, endMs: 25_000, voice: 0 }, { startMs: 25_000, endMs: 52_000, voice: 1 }], voices: 2 })
+    const s = setup({ attendees, tellApart: halves, speakers: Array(26).fill(null) })
+    s.store.saveRecordingSpeakers(s.m.id, [
+      { ms: 0, speaking: [], participants: attendees.map(a => a.name), me: null, unmuted: ['Ana Ruiz'] },
+      { ms: 25_000, speaking: [], participants: attendees.map(a => a.name), me: null, unmuted: ['Bo Park', 'Cy Lee'] },
+    ])
+    await s.voices.run(s.m.id)
+    expect(s.asked[0].maxVoices).toBe(3)
+    expect(s.them().slice(0, 12)).toEqual(Array(12).fill('Ana Ruiz'))
+    expect(s.them().slice(13)).toEqual(Array(13).fill('Speaker 1'))
+  })
+  it('removing the head count still allows Zoom unmuted naming, without a cap', async () => {
+    const halves: TellApart = async () => ({ turns: [{ startMs: 0, endMs: 25_000, voice: 0 }, { startMs: 25_000, endMs: 52_000, voice: 1 }], voices: 2 })
+    const s = setup({ tellApart: halves, speakers: Array(26).fill(null) })
+    s.passed.set(s.m.id, VOICES_VERSION); s.caps.set(s.m.id, 3)
+    s.store.saveRecordingSpeakers(s.m.id, [
+      { ms: 0, speaking: [], participants: attendees.map(a => a.name), me: null, unmuted: ['Ana Ruiz'] },
+      { ms: 25_000, speaking: [], participants: attendees.map(a => a.name), me: null, unmuted: ['Bo Park', 'Cy Lee'] },
+    ])
+    await s.voices.run(s.m.id)
+    expect(s.asked[0].maxVoices).toBeUndefined()
+    expect(s.them().slice(0, 12)).toEqual(Array(12).fill('Ana Ruiz'))
+    expect(s.them().slice(13)).toEqual(Array(13).fill(null))
+    expect(s.caps.get(s.m.id)).toBeUndefined()
+  })
+  it('rooms and uploaded files keep numbering without a cap, regardless of attendees', async () => {
+    const room = setup({ room: [null, null, null, null], attendees: attendees.slice(0, 1) })
+    const upload = setup({ source: 'audio-file', attendees: attendees.slice(0, 1) })
+    for (const s of [room, upload]) {
+      await s.voices.run(s.m.id)
+      expect(s.asked[0].maxVoices).toBeUndefined()
+      expect(s.caps.get(s.m.id)).toBeUndefined()
+      expect(s === room ? s.mic() : s.them()).toEqual(['Speaker 1', 'Speaker 2', 'Speaker 1', 'Speaker 2'])
+    }
+  })
+})
+
+describe('a call with no other attendees listed', () => {
+  it('with no app names is left alone: nothing is listened to, nothing labeled', async () => {
     const s = setup()
     await s.voices.run(s.m.id)
     expect(s.asked).toEqual([])

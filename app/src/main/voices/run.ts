@@ -1,4 +1,5 @@
 import { clusterVoices, clusterVoicesWith, type Level } from './cluster'
+import assert from 'node:assert/strict'
 import { foldSmall } from './floor'
 import { learnNames, type HeardLine } from './learned'
 
@@ -94,11 +95,6 @@ export function planWindows(spans: Span[]) {
   return { sorted, brief, wanted, slots: long.length }
 }
 
-/**
- * A voice for each line, from a whole recording read piece by piece (16 kHz mono float32, on meeting time).
- * known: the embedding of a window worked out earlier, by its key. With every window known the recording is not read
- * at all. level: the grouping's pruning levels worked out side by side (cluster.ts clusterVoicesWith), where that can be.
- */
 /** What each line sounds like: its windows embedded, from what was listened to earlier (known) or the recording */
 async function listen(audio: AsyncIterable<Float32Array>, spans: Span[], engine: Engine, onProgress?: (seconds: number) => void, known?: (key: string) => Float32Array | undefined) {
   const plan = planWindows(spans), { sorted, brief } = plan
@@ -154,7 +150,13 @@ export async function namedLines(audio: AsyncIterable<Float32Array>, spans: Arra
   return { named, windows: { embedded, known: reused } }
 }
 
-export async function voiceTurns(audio: AsyncIterable<Float32Array>, spans: Span[], engine: Engine, onProgress?: (seconds: number) => void, known?: (key: string) => Float32Array | undefined, level?: (affinity: number[][], p: number) => Promise<Level>): Promise<{ turns: VoiceTurn[]; voices: number; /** short lines given a voice afterwards: by their own audio, or by the line next to them */ short?: { byVoice: number; byNeighbour: number }; /** windows listened to now, and ones known from earlier */ windows?: { embedded: number; known: number } }> {
+/**
+ * A voice for each line, from a recording read piece by piece (16 kHz mono float32, on meeting time).
+ * known: the embedding of a window worked out earlier, by its key. With every window known the recording is not read.
+ * level: the grouping's pruning levels worked out side by side, with the optional maxVoices cap passed to each one.
+ * The cap limits the count after merging and folding too; it never requires everyone listed to have spoken.
+ */
+export async function voiceTurns(audio: AsyncIterable<Float32Array>, spans: Span[], engine: Engine, onProgress?: (seconds: number) => void, known?: (key: string) => Float32Array | undefined, level?: (affinity: number[][], p: number, maxVoices?: number) => Promise<Level>, maxVoices?: number): Promise<{ turns: VoiceTurn[]; voices: number; /** short lines given a voice afterwards: by their own audio, or by the line next to them */ short?: { byVoice: number; byNeighbour: number }; /** windows listened to now, and ones known from earlier */ windows?: { embedded: number; known: number } }> {
   const { sorted, brief, windows, embedded, reused } = await listen(audio, spans, engine, onProgress, known)
   if (!windows.length) return { turns: [], voices: 0 }
 
@@ -168,10 +170,11 @@ export async function voiceTurns(audio: AsyncIterable<Float32Array>, spans: Span
   // the windows grouped (cluster.ts), each line with the voice most of its windows have, then voices with too little
   // speech to be someone put with the nearest that has enough (floor.ts)
   const anchors = windows.flatMap((w, i) => (sorted[w.span].endMs - sorted[w.span].startMs >= ANCHOR_S * 1000 ? [i] : []))
-  const { count, labels } = level ? await clusterVoicesWith(windows.map(w => w.emb), anchors, level) : clusterVoices(windows.map(w => w.emb), anchors)
+  const { count, labels } = level ? await clusterVoicesWith(windows.map(w => w.emb), anchors, level, maxVoices) : clusterVoices(windows.map(w => w.emb), anchors, maxVoices)
   const votes = new Map<number, number[]>()
   windows.forEach((w, i) => { const v = votes.get(w.span) ?? new Array(count).fill(0); v[labels[i]]++; votes.set(w.span, v) })
   const folded = foldSmall(heard.map(span => { const v = votes.get(span)!; return { ...lineOf(span), voice: v.indexOf(Math.max(...v)) } }))
+  assert(maxVoices === undefined || folded.count <= maxVoices)
   const turns: VoiceTurn[] = heard.map((span, i) => ({ ...sorted[span], voice: folded.voices[i] }))
   // the lines too short to go by get the voice they sound nearest to, so none is left over as nobody's
   const centres = Array.from({ length: folded.count }, (_, v) => {

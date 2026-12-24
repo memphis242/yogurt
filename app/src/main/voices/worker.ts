@@ -16,6 +16,8 @@ import { sherpaEngine } from './sherpa'
  * covering everything the recording is never opened.
  */
 export type VoicesRequest = { file: string; helper: string; embedding: string; spans: Span[]; known?: Array<[string, Float32Array]>; clips?: Array<[string, Float32Array]>
+  /** the other attendees on an unnamed call: at most this many voices, never a required count */
+  maxVoices?: number
   /** a call: the name the call app gave each of spans (null: none). The answer is then `named`, the lines whose voice gives them another name (learned.ts) */
   names?: Array<string | null> }
 /** a round while the meeting is recorded: these windows embedded and nothing else (precompute.ts) */
@@ -45,16 +47,16 @@ async function* wavStream(file: string): AsyncGenerator<Float32Array> {
  * The grouping's pruning levels, each in a thread of its own (this same file, started as a thread): seven
  * eigendecompositions side by side instead of one after another.
  */
-const inThread = (affinity: number[][], p: number) => new Promise<Level>((resolve, reject) => {
+const inThread = (affinity: number[][], p: number, maxVoices?: number) => new Promise<Level>((resolve, reject) => {
   let thread: Worker
-  try { thread = new Worker(new URL(import.meta.url), { workerData: { affinity, p } }) } catch (e) { reject(e); return }
+  try { thread = new Worker(new URL(import.meta.url), { workerData: { affinity, p, maxVoices } }) } catch (e) { reject(e); return }
   thread.once('message', resolve); thread.once('error', reject)
   thread.once('exit', code => { if (code) reject(new Error(`a grouping thread ended (${code})`)) })
 })
 
 if (!isMainThread) {
-  const { affinity, p } = workerData as { affinity: number[][]; p: number }
-  parentPort!.postMessage(spectral(affinity, p))
+  const { affinity, p, maxVoices } = workerData as { affinity: number[][]; p: number; maxVoices?: number }
+  parentPort!.postMessage(spectral(affinity, p, maxVoices))
 } else process.parentPort.on('message', ({ data }: { data: VoicesRequest | EmbedRequest }) => {
   const send = (e: VoicesEvent) => process.parentPort.postMessage(e)
   void (async () => {
@@ -75,8 +77,8 @@ if (!isMainThread) {
         return
       }
       // a level whose thread can't be started or fails is worked out here instead, as before
-      const level = (affinity: number[][], p: number) => inThread(affinity, p).catch(() => spectral(affinity, p))
-      const { turns, voices, short, windows } = await voiceTurns(audio, data.spans, engine, seconds => send({ type: 'progress', seconds }), key => known.get(key), level)
+      const level = (affinity: number[][], p: number, maxVoices?: number) => inThread(affinity, p, maxVoices).catch(() => spectral(affinity, p, maxVoices))
+      const { turns, voices, short, windows } = await voiceTurns(audio, data.spans, engine, seconds => send({ type: 'progress', seconds }), key => known.get(key), level, data.maxVoices)
       send({ type: 'result', turns, voices, short, windows })
     } catch (e) {
       send({ type: 'error', message: e instanceof Error ? e.message : String(e) })

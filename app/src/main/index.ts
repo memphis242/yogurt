@@ -1215,7 +1215,7 @@ app.whenReady().then(() => {
   // the slow part, listening, is done while the meeting records, so little is left when it stops (voices/precompute.ts).
   // Not on a small Mac: the speech models need its memory while it records, and the pass does it all afterwards
   const early = hookPrecompute({
-    store, on: () => !isFake() && !smallMac && speakersApart(), model: voicesModel.path, backlogMs: transcriptionBacklogMs,
+    store, on: () => !isFake() && !smallMac && speakersApart(), model: voicesModel.path, backlogMs: transcriptionBacklogMs, myNames: () => [me(), macName()],
     onStart: onMeetingStart, onStop: onMeetingStop,
     onAudio: (fn) => onCaptureStart((c, id) => fn(id, (cb) => c.on('pcm', (track, ms, samples) => cb(track, ms, samples)))),
     embed: embedProcess(join(__dirname, 'voices.js')), dirOf: (id) => join(userDataDir(), 'meetings', id),

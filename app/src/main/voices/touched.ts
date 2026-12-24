@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 
 /**
- * The meetings whose lines, or whose record of who was unmuted, were written since this was last asked, and the ones
+ * The meetings whose lines, attendees, own address or record of who was unmuted were written since this was last asked, and the ones
  * that were stopped, carried on, moved to the Trash or brought back: what the catch-up (index.ts) needs to know before
  * it trusts what it found out about a meeting earlier.
  *
@@ -19,7 +19,7 @@ export function touchedMeetings(db: DatabaseSync): () => string[] {
       ${note('old.meeting_id')} ${note('new.meeting_id')} END;
     CREATE TEMP TRIGGER IF NOT EXISTS voices_touched_unmuted_ai AFTER INSERT ON recording_speakers BEGIN ${note('new.meeting_id')} END;
     CREATE TEMP TRIGGER IF NOT EXISTS voices_touched_unmuted_ad AFTER DELETE ON recording_speakers BEGIN ${note('old.meeting_id')} END;
-    CREATE TEMP TRIGGER IF NOT EXISTS voices_touched_meeting_au AFTER UPDATE OF state, source, trashed_at ON meetings BEGIN ${note('new.id')} END;
+    CREATE TEMP TRIGGER IF NOT EXISTS voices_touched_meeting_au AFTER UPDATE OF state, source, trashed_at, attendees, own_email ON meetings BEGIN ${note('new.id')} END;
   `)
   const all = db.prepare('SELECT meeting_id FROM voices_touched'), clear = db.prepare('DELETE FROM voices_touched')
   return () => {

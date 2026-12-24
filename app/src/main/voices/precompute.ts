@@ -4,6 +4,8 @@ import { appendWindows, forgetWindows, readWindows, type Embedded, type Track } 
 import { RecentAudio } from './recent'
 import { planWindows, type Span } from './run'
 import type { EmbedRequest } from './worker'
+import { otherAttendees } from './attendees'
+import { LABEL, unnamed } from './assign'
 
 /**
  * The slow part of telling a meeting's voices apart, done while it is recorded: listening to every window of speech
@@ -48,6 +50,8 @@ type Session = { audio: Record<Track, RecentAudio>; known: Record<Track, Map<str
 
 export function hookPrecompute(p: {
   store: Pick<Store, 'segments' | 'meeting'>
+  /** the person's own names, as in the pass after the meeting */
+  myNames?: () => string[]
   /** telling speakers apart is on, and this computer has the room for it while it records (not a small Mac) */
   on: () => boolean
   /** the voice model's file once it is downloaded and checked */
@@ -73,15 +77,16 @@ export function hookPrecompute(p: {
   /** the side being told apart, from what the meeting has heard so far, and its lines */
   const sideOf = (id: string) => {
     const all = p.store.segments(id), track: Track = inRoom(all) ? 'me' : 'them'
-    return { track, spans: all.filter(s => s.track === track).map(s => ({ startMs: s.startMs, endMs: s.endMs })) }
+    const lines = all.filter(s => s.track === track)
+    return { track, lines, spans: lines.map(s => ({ startMs: s.startMs, endMs: s.endMs })) }
   }
 
   const round = async (id: string, s: Session) => {
     const embedding = p.model()
     if (!embedding || !p.on()) return
-    const { track, spans } = sideOf(id)
-    // on a call the voices only carry the names Zoom gives by who is unmuted (index.ts due): other calls aren't listened to
-    if (track === 'them' && p.store.meeting(id)?.app !== 'Zoom') return
+    const { track, spans, lines } = sideOf(id), m = p.store.meeting(id)
+    // Zoom's rounds prepare its unmuted naming; a lone attendee needs no listening for its name
+    if (track === 'them' && (m?.app !== 'Zoom' || (m.source !== 'audio-file' && otherAttendees(m, p.myNames?.() ?? []).length === 1 && !lines.some(s => !unnamed(s.speaker) && !LABEL.test(s.speaker!))))) return
     const clips = roundClips(spans, key => s.known[track].has(key), s.audio[track]).slice(0, ROUND_WINDOWS)
     if (!clips.length) return
     const skip = skipRound({ running: s.running, backlogMs: p.backlogMs() })

@@ -163,7 +163,7 @@ describe('a meeting listened to while it is recorded', () => {
     const e = engine()
     let hold: Promise<void> | undefined
     const early = hookPrecompute({
-      store, on: o.on ?? (() => true), model: o.model ?? (() => '/models/voices/voice.onnx'), backlogMs: o.backlogMs ?? (() => 0),
+      store, on: o.on ?? (() => true), model: o.model ?? (() => '/models/voices/voice.onnx'), backlogMs: o.backlogMs ?? (() => 0), myNames: () => ['Me Myself'],
       onStart: (fn) => starts.push(fn), onStop: (fn) => stops.push(fn), onAudio: (fn) => fn(m.id, (cb) => { feed = cb }),
       embed: async (request) => { rounds.push(request); await hold; return request.clips.map(([key, samples]) => [key, e.embed(samples)]) },
       dirOf: (id) => join(dir, id), roundMs: 3_600_000, log: (s) => logs.push(s),
@@ -183,6 +183,16 @@ describe('a meeting listened to while it is recorded', () => {
       hold: (p?: Promise<void>) => { hold = p } }
   }
 
+  it('a Zoom call with one other attendee needs no early listening for its name', async () => {
+    const s = setup({ room: false })
+    s.store.updateMeeting(s.m.id, { app: 'Zoom', attendees: [{ name: 'Me Myself', email: null }, { name: 'Ana Ruiz', email: null }] })
+    s.begin()
+    s.say(0.5); s.say(-0.5)
+    await s.early.roundNow(s.m.id)
+    expect(s.rounds).toEqual([])
+    expect(readWindows(s.file)).toEqual([])
+    s.end(); s.early.done(s.m.id)
+  })
   it('each round listens only to the lines saved since the last one, keeps what it heard, and says so in the log', async () => {
     const s = setup()
     s.begin()
