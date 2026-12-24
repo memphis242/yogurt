@@ -204,3 +204,32 @@ it.each(['ja', null] as const)('uses the confirmed language for saved model sele
   expect(modelPath).toHaveBeenLastCalledWith(language)
   expect(cpuOnly).toHaveBeenCalledWith(language)
 })
+
+it('a chosen whisper replaces the whisper slot, excludes Parakeet, and the next meeting gets its own model back', async () => {
+  const create = vi.spyOn(transcription, 'createTranscriber')
+  try {
+    const h = hooks({ whisper: '/m/default.bin', parakeet: { model: '/m/parakeet.bin', lid: '/m/lid.bin' } })
+    const first = meeting(); store.updateMeeting(first.id, { state: 'stopped' })
+    await transcribeRecorded(first.id, {}, undefined, { model: { engine: 'whisper', path: '/m/chosen.bin' } })
+    expect(h.s.made.map(s => s.model)).toEqual(['/m/chosen.bin'])
+    expect(create.mock.calls[0][0].parakeet).toBeUndefined()
+    const next = meeting(); h.begin(next)
+    expect(h.s.of('/m/chosen.bin')[0].stops).toBe(1)
+    expect(h.s.of('/m/default.bin')).toHaveLength(1)
+    expect(h.s.of('/m/parakeet.bin')).toHaveLength(1)
+    await h.end(next)
+  } finally { create.mockRestore() }
+})
+it('a chosen Parakeet uses its file and the small language detector while the computer whisper stands by', async () => {
+  const create = vi.spyOn(transcription, 'createTranscriber'), servers = fakeServers()
+  try {
+    disposers.push(hookTranscription({ store, modelPath: () => '/m/default.bin', lidModel: () => '/m/lid.bin', spoken: () => 'multi', server: servers.make,
+      send() {}, warn() {}, onStart() {}, onStop() {} }))
+    const m = meeting(); store.updateMeeting(m.id, { state: 'stopped' })
+    await transcribeRecorded(m.id, {}, undefined, { model: { engine: 'parakeet', path: '/m/custom-parakeet.bin' }, language: null })
+    expect(servers.of('/m/default.bin')[0].urls).toBe(0)
+    expect(servers.of('/m/lid.bin')[0].urls).toBe(1)
+    expect(servers.of('/m/custom-parakeet.bin')[0].urls).toBe(1)
+    expect(create.mock.calls[0][0].parakeet?.lid).toBeDefined()
+  } finally { create.mockRestore() }
+})

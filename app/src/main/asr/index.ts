@@ -15,7 +15,7 @@ import { basename, dirname, join } from 'node:path'
 import { createWhisperServer, parakeetServerPath, recoverer, vadModelPath, whisperServerPath, type WhisperServer } from './server'
 import { clipStart, hearsClip } from './speedCheck'
 import { MissingDictationModel } from '../../shared/dictation'
-import { createParakeetReader, createTranscriber, type Line, type Target, type Transcribe } from './transcribe'
+import { createParakeetReader, createTranscriber, modelOfLine, modelOfReading, type Line, type Target, type Transcribe } from './transcribe'
 import { engineFor, parakeetCovers } from './parakeet'
 import { meetingWords, respell, whisperPrompt } from '../vocab'
 import { applyDictionary, type DictionaryEntry } from '../../shared/dictionary'
@@ -34,6 +34,8 @@ type Session = { abort: AbortController; complete?: () => boolean; pipeline: Pip
   /** a live meeting whose speech engine was there: a transcript left incomplete is queued for its saved recording */
   liveEngine?: boolean
   replacement?: boolean
+  models?: Set<string>
+  completed?: (model: string | null, at: number) => void
   /** reads a saved recording (transcribeRecorded), not a meeting as it is recorded */
   later?: boolean
   /** the person stopped it while it was being finished (stopTranscript): the rest waits in the recording for them */
@@ -128,6 +130,7 @@ let parakeetTrouble: string | null = null
 export const forgetParakeetTrouble = (): void => { parakeetTrouble = null }
 const servers = new Map<Slot, { srv: WhisperServer; key: string }>()
 const sessions = new Map<string, Session>()
+export const activeTranscriptionModel = (id: string): string | null => { const models = sessions.get(id)?.models; return models?.size ? [...models].sort().join(', ') : null }
 let deferredInput: { id: string; live: NonNullable<Session['live']> } | undefined
 /** Unknown, stale or paused input is not evidence that a conversation ended. */
 export function liveSilentMs(id: string, now = Date.now()): number {
@@ -140,7 +143,7 @@ export function liveSilentMs(id: string, now = Date.now()): number {
 }
 
 /** language: a fixed code instead of the spoken setting; null explicitly selects Auto. */
-export type RecordedOptions = { nameOf?: (startMs: number, endMs: number) => string | null; signal?: AbortSignal; progress?: (ms: number) => void; fromMs?: Partial<Record<Track,number>>; save?: (segments: Omit<Segment,'id'>[]) => void; language?: string | null }
+export type RecordedOptions = { completed?: (model: string | null, at: number) => void; model?: { engine: 'whisper' | 'parakeet'; path: string }; nameOf?: (startMs: number, endMs: number) => string | null; signal?: AbortSignal; progress?: (ms: number) => void; fromMs?: Partial<Record<Track,number>>; save?: (segments: Omit<Segment,'id'>[]) => void; language?: string | null }
 type Recorded = (id: string, tracks: Partial<Record<Track, AsyncIterable<Float32Array>>>, stopped?: () => boolean, options?: RecordedOptions) => Promise<boolean>
 let recorded: Recorded = async () => false
 /**
@@ -272,6 +275,7 @@ export function hookTranscription(p: {
   store: Pick<Store, 'addSegments' | 'updateMeeting'> & Partial<Pick<Store, 'segments' | 'hideSegments' | 'meeting' | 'deleteSegments'>>
   /** the speech model, once setup has it */
   modelPath: (language?: string | null) => string | undefined
+  modelId?: (path: string) => string
   /** On a small Mac, let the notes models go before loading speech; capture keeps feeding the pipeline. */
   beforeLoad?: () => Promise<void> | undefined
   /** smaller speech models already on disk, best first: one takes over when the processor is too slow for the model (#156) */
@@ -297,6 +301,7 @@ export function hookTranscription(p: {
    * the small whisper that hears which language a track is in. Nothing: whisper reads everything, as before.
    */
   parakeet?: () => { model: string; lid: string } | undefined
+  lidModel?: () => string | undefined
   /** why Parakeet is switched off (YOGURT_ASR=whisper), for the log; null: it is not */
   parakeetOff?: () => string | null
   /** a track was heard in a language Parakeet doesn't cover: a bigger whisper may be fetched for the next meetings */
@@ -357,6 +362,7 @@ export function hookTranscription(p: {
     const warned = new Set<TranscribeWarn>()
     const warnOnce = (k: TranscribeWarn) => { if (!warned.has(k)) { warned.add(k); p.warn(k) } }
     let transcribe: Transcribe | undefined
+    const models = new Set<string>()
     const langs = new Map<string, number>()
     heard.set(id, langs)
     const hear = (lang: string, chars: number, locked = false) => {
@@ -368,16 +374,17 @@ export function hookTranscription(p: {
     if (p.transcriber) { const f = p.transcriber; transcribe = async (c, o) => f(c, (l, n, locked) => hear(l, n, locked), o) }
     // fake mode's stand-in is loaded only in fake mode, so it stays out of what real runs load
     // (the fixtures are in English, so with Parakeet there it reads them in either mode)
-    else if (isFake()) transcribe = async (c, o) => (await import('./fake')).fakeTranscribe(c, o, promptOf(), language(), engineFor({ parakeet: !!p.parakeet?.(), language: 'en' }).engine)
+    else if (isFake()) transcribe = async (c, o) => (await import('./fake')).fakeTranscribe(c, o, promptOf(), language(), options?.model?.engine ?? engineFor({ parakeet: !!p.parakeet?.(), language: 'en' }).engine)
     else {
-      const model = p.modelPath(options?.language)
+      const model = options?.model?.engine === 'whisper' ? options.model.path : p.modelPath(options?.language)
       if (model) {
         const keepCpu = !!p.cpuOnly?.(options?.language)
         let srv = serverFor(model, p.pidFile, p.server, { keepCpu })
         srv.resetBudget()
         // no other meeting on it: a graphics card set aside earlier gets another chance (#156: it stayed off until a restart)
         if (!sessions.size) srv.gpuAgain(later ? 'a saved recording' : 'a new meeting')
-        const pk = parakeetTrouble ? undefined : p.parakeet?.()
+        const pk = options?.model?.engine === 'whisper' ? undefined : options?.model?.engine === 'parakeet'
+          ? { model: options.model.path, lid: p.lidModel?.() ?? p.parakeet?.()?.lid ?? model } : parakeetTrouble ? undefined : p.parakeet?.()
         const told = language()
         const pidBeside = (name: string) => (p.pidFile ? join(dirname(p.pidFile), name) : undefined)
         const pkSrv = pk && serverFor(pk.model, pidBeside('parakeet-server.pid'), p.server, { slot: 'parakeet' })
@@ -447,7 +454,7 @@ export function hookTranscription(p: {
         // parakeet-server that can't be brought back pauses nothing: the transcriber hands its chunks, then its track, to whisper
         const pkTarget = pkSrv && { ...beside(pkSrv, 'parakeet-server', parakeetSlow), recover: (reason: 'gone' | 'timeout', used?: string) => recoverer(pkSrv, { slow: () => { if (!later && pkSrv.tooSlow) parakeetSlow('parakeet-server on the processor is slower than the audio') } })(reason, used) }
         const parakeet = pkTarget && {
-          ...pkTarget, ...(lidSrv ? { lid: beside(lidSrv, 'whisper-server') } : {}), handedOff: () => handedOff,
+          ...pkTarget, modelPath: () => pk!.model, ...(lidSrv ? { lid: { ...beside(lidSrv, 'whisper-server'), modelPath: () => pk!.lid } } : {}), handedOff: () => handedOff,
           onFailed: (f: { track: Track; error: unknown; never: boolean }) => {
             const why = f.error instanceof Error ? f.error.message : String(f.error)
             if (f.never && !parakeetTrouble) { parakeetTrouble = why; console.warn('ASR', `parakeet-server never answered in this meeting (${why}): the next meetings start on whisper, and it is tried again when Yogurt is next started`) }
@@ -462,7 +469,7 @@ export function hookTranscription(p: {
           },
           onUncovered: (language: string) => { try { p.uncovered?.(language) } catch (e) { console.error('noting a language Parakeet does not cover failed', e) } },
         }
-        transcribe = createTranscriber({ ...(parakeet ? { parakeet } : {}), url: () => url(srv), recover: (reason, used) => recoverer(srv, { slow: tooSlow, gaveUp })(reason, used),
+        transcribe = createTranscriber({ modelPath: () => reading, ...(parakeet ? { parakeet } : {}), url: () => url(srv), recover: (reason, used) => recoverer(srv, { slow: tooSlow, gaveUp })(reason, used),
           // a saved recording has no hurry: on the processor a request may take 10 times its audio
           timeoutMs: (n) => (later && srv.cpuOnly ? Math.max(srv.timeoutMs(n), Math.round((n / 16) * 10)) : srv.timeoutMs(n)),
           onTimed: (n, ms, used) => { srv.timed(n, ms, used); tooSlow() },
@@ -499,6 +506,8 @@ export function hookTranscription(p: {
             Promise.resolve(read(chunk, opts)).then(resolve, reject)
           })
           if (signal.aborted) return []
+          if (!opts?.partial && modelOfReading(lines)) { const path = modelOfReading(lines)!; models.add(p.modelId?.(path) ?? `file:${basename(path)}`) }
+          if (!opts?.partial) for (const line of lines) { const path = modelOfLine(line); if (path) models.add(p.modelId?.(path) ?? `file:${basename(path)}`) }
           options?.progress?.(chunk.startMs + chunk.samples.length / 16)
           return lines
         } catch (error) { if (signal.aborted) return []; throw error }
@@ -509,7 +518,7 @@ export function hookTranscription(p: {
     const whole = !later || !Object.values(options?.fromMs ?? {}).some((ms) => (ms ?? 0) > 0)
     const cleanMic = transcribe && whole && p.meetingDir ? createCleanMic(p.meetingDir(id)) : undefined
     const s: Session = {
-      abort, cleanMic, aborted: () => signal.aborted,
+      abort, cleanMic, models, completed: options?.completed, aborted: () => signal.aborted,
       complete: () => !!transcribe && !pendingBefore && !saveFailed && !warned.has('transcribe-failed') && !s.failed && !signal.aborted && !s.pipeline?.paused() && !Object.keys(s.pipeline?.gaps() ?? {}).length,
       replacement: !!options?.save, later, liveEngine: !later && !!transcribe, store: p.store, refresh: p.refresh, speech: later ? null : speechLocaleFor(id), priorLines: new Set(p.store.segments?.(id).map((s) => s.id) ?? []),
       pipeline: transcribe ? createPipeline({ meetingId: id, transcribe, save: (segs) => {
@@ -542,7 +551,7 @@ export function hookTranscription(p: {
 
   const offStart = (p.onStart ?? onMeetingStart)((m) => { if (m.transcriptionDeferred) void releaseIdleSpeech(); else open(m.id) })
   recorded = async (id, tracks, stopped, options) => {
-    if (options?.signal?.aborted || stopped?.() || sessions.has(id) || !p.modelPath()) return false
+    if (options?.signal?.aborted || stopped?.() || sessions.has(id) || !(options?.model?.engine === 'whisper' ? options.model.path : p.modelPath())) return false
     const s = open(id, true, options)
     if (!s.pipeline) { sessions.delete(id); return false }
     const pipe = s.pipeline
@@ -681,6 +690,11 @@ function finishSession(id: string, s: Session, audioDone: () => Promise<void> = 
     if (s.cleanMic && s.pipeline) s.cleanMic.finish({ echo: s.pipeline.echoPresent(), ...s.pipeline.span(), failed: !!s.failed || (!!s.aborted?.() && !s.stopped) })
     if (!s.replacement) clearAfterGaps(id, s)
     if (!s.replacement) sweepEcho(id, s)
+    if (s.complete?.()) {
+      const model = s.models?.size ? [...s.models].sort().join(', ') : null, at = Date.now()
+      if (s.later) s.completed?.(model, at)
+      else s.store?.updateMeeting(id, { transcribedWith: model, transcribedAt: at })
+    }
     // stopped by the person: it stays stopped until they continue it (nothing is queued, at launch either)
     if (s.stopped) s.store?.updateMeeting(id, { transcriptionPending: true, transcriptionState: 'stopped' })
     else if (!s.replacement && s.complete?.()) {

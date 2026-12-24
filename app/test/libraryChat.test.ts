@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { NotesAiError } from '../src/main/notesAi/error'
 import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -407,6 +407,19 @@ describe('questions waiting for the first notes download', () => {
 })
 
 describe('one question from another app (askOnce)', () => {
+  it('reports growing text and stops when its caller disconnects without the usual timeout', async () => {
+    const abort = new AbortController(), texts: string[] = []
+    let started!: () => void
+    const writing = new Promise<void>(resolve => { started = resolve })
+    const t = await rig({ llm: { chat: (_p, token) => new Promise(() => { token('Twenty '); started() }) } })
+    const answer = t.chats.askOnce('What did Tarun say?', [], { timeoutMs: Infinity, signal: abort.signal, onText: text => texts.push(text) })
+    await writing
+    await vi.waitFor(() => expect(texts.some(text => text.includes('Twenty'))).toBe(true))
+    abort.abort()
+    expect(await answer).toMatchObject({ answer: 'Twenty', stopped: true })
+    expect(t.library.conversations()).toEqual([])
+  })
+
   it('answers across meetings with the sources it cites, and keeps no conversation in Ask', async () => {
     const t = await rig()
     const got = await t.chats.askOnce('What did Tarun say about the price?', [])

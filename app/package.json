@@ -4,13 +4,15 @@
   "private": true,
   "type": "module",
   "main": "out/main/index.js",
+  "bin": { "yogurt": "bin/yogurt.mjs" },
   "scripts": {
     "dev": "node scripts/dev.mjs",
     "preview": "node scripts/dev.mjs --preview",
     "dev:real": "node scripts/dev.mjs --real",
-    "build": "node scripts/native.mjs && electron-vite build",
+    "build": "node scripts/native.mjs && electron-vite build && vite build -c vite.cli.config.ts",
+    "cli:build": "vite build -c vite.cli.config.ts",
     "test": "vitest run",
-    "e2e": "node scripts/native.mjs && electron-vite build && playwright test",
+    "e2e": "node scripts/native.mjs && electron-vite build && vite build -c vite.cli.config.ts && playwright test",
     "native": "node scripts/native.mjs",
     "typecheck": "tsc -p ."
   },

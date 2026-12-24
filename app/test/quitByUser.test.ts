@@ -16,6 +16,16 @@ const marked = () => existsSync(join(dir, QUIT_MARKER))
 beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'yq-')); quit.mockClear(); resetQuitByUser() })
 
 describe('the person quitting Yogurt keeps AI apps from starting it again (#147)', () => {
+  it('allows an explicit command start and preserves the person-quit record through its idle quit', () => {
+    for (const markedBefore of [false, true]) {
+      rmSync(join(dir, QUIT_MARKER), { force: true })
+      if (markedBefore) { quitByUser(); quitting(dir); resetQuitByUser() }
+      expect(started(dir, 'cli')).toBe(false)
+      quitting(dir)
+      expect(marked()).toBe(markedBefore)
+      expect(started(dir, 'ai-app')).toBe(markedBefore)
+    }
+  })
   it('is marked when the person chose Quit', () => {
     quitByUser()
     expect(quit).toHaveBeenCalledOnce()

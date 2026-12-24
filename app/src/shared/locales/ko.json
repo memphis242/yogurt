@@ -1,4 +1,5 @@
 {
+  "Yogurt is still stopping. Wait a moment, then open it again.": "Yogurt가 아직 종료 중입니다. 잠시 기다린 후 다시 여세요.",
   "Add shortcut": "단축키 추가",
   "Allow notifications": "알림 허용",
   "Helps Yogurt tell which speaker is you and spell your name right.": "Yogurt가 화자 중 누가 나인지 구별하고 이름을 정확하게 표기하는 데 도움이 돼요.",
@@ -1298,5 +1299,12 @@
   "Move to…": "이동…",
   "Folders it is in": "상위 폴더",
   "Folders inside": "안에 있는 폴더",
-  "New folder “{name}”": "새 폴더 “{name}”"
+  "New folder “{name}”": "새 폴더 “{name}”",
+  "Speech model": "음성 모델",
+  "On this computer": "이 컴퓨터에 있음",
+  "Downloads {size}": "{size} 다운로드",
+  "Unavailable: {reason}": "사용할 수 없음: {reason}",
+  "Transcribe again with {model}?": "{model}로 다시 받아쓸까요?",
+  "Yogurt will listen to this recording again with this model and replace the transcript when it is ready, keeping the current transcript until then.": "Yogurt가 이 모델로 녹음을 다시 듣고 준비가 되면 받아쓰기를 교체합니다; 그때까지 현재 받아쓰기는 유지됩니다.",
+  "The model downloads first ({size}).": "먼저 모델을 다운로드합니다({size})."
 }

@@ -18,7 +18,7 @@ describe('bringing meetings in from other notes apps', () => {
     expect(m.endedAt).toBe(m.startedAt + store.segments(m.id).at(-1)!.endMs)
     expect(store.segments(m.id).map((s) => [s.track, s.speaker, s.startMs, s.text])).toEqual([
       ['me', 'me', 5_000, 'Shall we start?'], ['them', 'Raj Patel', 9_000, 'The rollout slips to March.'], ['them', null, 20_000, 'Okay.']])
-    expect(store.notes(m.id)).toEqual({ mine: 'ask about March', enhanced: '## Rollout\n- Moves to March.', edited: true })
+    expect(store.notes(m.id)).toEqual({ summaryModel: null, summarizedAt: null, mine: 'ask about March', enhanced: '## Rollout\n- Moves to March.', edited: true })
     expect(store.search('rollout', 10).map((h) => h.meetingId)).toContain(m.id)
     expect(calls).toContainEqual(['imported', m.id])
     expect((await json(mcp, 'get_meeting', { id: m.id })).imported).toBe(true)

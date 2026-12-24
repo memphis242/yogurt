@@ -1,4 +1,5 @@
 {
+  "Yogurt is still stopping. Wait a moment, then open it again.": "Yogurt vẫn đang đóng. Hãy đợi một lát rồi mở lại.",
   "Add shortcut": "Thêm phím tắt",
   "Allow notifications": "Cho phép thông báo",
   "Helps Yogurt tell which speaker is you and spell your name right.": "Giúp Yogurt nhận ra bạn là người nói nào và viết đúng tên bạn.",
@@ -1298,5 +1299,12 @@
   "Move to…": "Di chuyển đến…",
   "Folders it is in": "Các thư mục chứa nó",
   "Folders inside": "Thư mục bên trong",
-  "New folder “{name}”": "Thư mục mới “{name}”"
+  "New folder “{name}”": "Thư mục mới “{name}”",
+  "Speech model": "Mô hình giọng nói",
+  "On this computer": "Trên máy tính này",
+  "Downloads {size}": "Tải xuống {size}",
+  "Unavailable: {reason}": "Không khả dụng: {reason}",
+  "Transcribe again with {model}?": "Chép lại với {model}?",
+  "Yogurt will listen to this recording again with this model and replace the transcript when it is ready, keeping the current transcript until then.": "Yogurt sẽ nghe lại bản ghi này bằng mô hình này và thay thế bản chép khi sẵn sàng; bản chép hiện tại được giữ lại cho đến lúc đó.",
+  "The model downloads first ({size}).": "Mô hình sẽ được tải xuống trước ({size})."
 }

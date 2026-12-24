@@ -11,16 +11,19 @@ export const userDataDir = (): string => process.env.YOGURT_USER_DATA ?? join(el
  * (build/installer.nsh writes it to models-dir.txt, UTF-16 with a byte-order mark), else <profile>/models.
  * Settings, meetings and logs stay in the profile either way.
  */
-export const modelsFolder = (): string => {
-  const env = process.env.YOGURT_MODELS_DIR
+export const modelsFolder = (): string => modelsFolderFor(userDataDir(), process.env)
+
+/** The models folder for a profile, including the installer's saved choice. */
+export const modelsFolderFor = (profile: string, environment: NodeJS.ProcessEnv): string => {
+  const env = environment.YOGURT_MODELS_DIR
   if (env && isAbsolute(env)) return env
   try {
-    const raw = readFileSync(join(userDataDir(), 'models-dir.txt'))
+    const raw = readFileSync(join(profile, 'models-dir.txt'))
     const text = raw[0] === 0xff && raw[1] === 0xfe ? raw.subarray(2).toString('utf16le') : raw.toString('utf8')
     const chosen = text.trim()
-    if (chosen && isAbsolute(chosen)) return chosen
+    return chooseModelsFolder(profile, environment, chosen)
   } catch { /* no folder chosen */ }
-  return join(userDataDir(), 'models')
+  return chooseModelsFolder(profile, environment)
 }
 
 /** Test mode: stand-ins for everything that needs a model, the microphone or a calendar */
@@ -31,3 +34,7 @@ export const isFake = (): boolean => process.env.YOGURT_FAKE === '1'
  * alone: no shortcut is taken from it, the keychain is not asked, and nothing is uploaded.
  */
 export const isPreview = (): boolean => process.env.YOGURT_PREVIEW === '1'
+
+/** Absolute choices only: relative folders depend on how the app was launched. */
+export const chooseModelsFolder = (profile: string, env: NodeJS.ProcessEnv, chosen = ''): string =>
+  env.YOGURT_MODELS_DIR && isAbsolute(env.YOGURT_MODELS_DIR) ? env.YOGURT_MODELS_DIR : chosen && isAbsolute(chosen) ? chosen : join(profile, 'models')

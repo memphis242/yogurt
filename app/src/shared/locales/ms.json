@@ -1,4 +1,5 @@
 {
+  "Yogurt is still stopping. Wait a moment, then open it again.": "Yogurt masih ditutup. Tunggu sebentar, kemudian buka semula.",
   "Add shortcut": "Tambah pintasan",
   "Allow notifications": "Benarkan pemberitahuan",
   "Helps Yogurt tell which speaker is you and spell your name right.": "Membantu Yogurt mengenal pasti penutur yang merupakan anda dan mengeja nama anda dengan betul.",
@@ -1298,5 +1299,12 @@
   "Move to…": "Alih ke…",
   "Folders it is in": "Folder yang mengandunginya",
   "Folders inside": "Folder di dalamnya",
-  "New folder “{name}”": "Folder baharu “{name}”"
+  "New folder “{name}”": "Folder baharu “{name}”",
+  "Speech model": "Model pertuturan",
+  "On this computer": "Pada komputer ini",
+  "Downloads {size}": "Muat turun {size}",
+  "Unavailable: {reason}": "Tidak tersedia: {reason}",
+  "Transcribe again with {model}?": "Transkripsi semula dengan {model}?",
+  "Yogurt will listen to this recording again with this model and replace the transcript when it is ready, keeping the current transcript until then.": "Yogurt akan mendengar rakaman ini semula dengan model ini dan menggantikan transkrip apabila siap; transkrip semasa dikekalkan sehingga itu.",
+  "The model downloads first ({size}).": "Model dimuat turun dahulu ({size})."
 }

@@ -1,4 +1,5 @@
 {
+  "Yogurt is still stopping. Wait a moment, then open it again.": "Το Yogurt κλείνει ακόμα. Περιμένετε λίγο και ανοίξτε το ξανά.",
   "Add shortcut": "Προσθήκη συντόμευσης",
   "Allow notifications": "Να επιτρέπονται οι γνωστοποιήσεις",
   "Helps Yogurt tell which speaker is you and spell your name right.": "Βοηθά το Yogurt να αναγνωρίζει ποιος ομιλητής είστε και να γράφει σωστά το όνομά σας.",
@@ -1379,5 +1380,12 @@
   "Move to…": "Μετακίνηση σε…",
   "Folders it is in": "Φάκελοι όπου βρίσκεται",
   "Folders inside": "Φάκελοι μέσα",
-  "New folder “{name}”": "Νέος φάκελος «{name}»"
+  "New folder “{name}”": "Νέος φάκελος «{name}»",
+  "Speech model": "Μοντέλο ομιλίας",
+  "On this computer": "Σε αυτόν τον υπολογιστή",
+  "Downloads {size}": "Λήψη {size}",
+  "Unavailable: {reason}": "Μη διαθέσιμο: {reason}",
+  "Transcribe again with {model}?": "Νέα απομαγνητοφώνηση με {model};",
+  "Yogurt will listen to this recording again with this model and replace the transcript when it is ready, keeping the current transcript until then.": "Το Yogurt θα ακούσει ξανά αυτή την εγγραφή με αυτό το μοντέλο και θα αντικαταστήσει την απομαγνητοφώνηση όταν είναι έτοιμη; η τρέχουσα απομαγνητοφώνηση παραμένει μέχρι τότε.",
+  "The model downloads first ({size}).": "Πρώτα γίνεται λήψη του μοντέλου ({size})."
 }

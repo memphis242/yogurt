@@ -1,4 +1,5 @@
 {
+  "Yogurt is still stopping. Wait a moment, then open it again.": "Yogurt todavía se está cerrando. Espera un momento y vuelve a abrirlo.",
   "Add shortcut": "Añadir atajo",
   "Allow notifications": "Permitir notificaciones",
   "Helps Yogurt tell which speaker is you and spell your name right.": "Ayuda a Yogurt a reconocer qué hablante eres tú y a escribir bien tu nombre.",
@@ -1391,5 +1392,12 @@
   "Move to…": "Mover a…",
   "Folders it is in": "Carpetas que la contienen",
   "Folders inside": "Carpetas dentro",
-  "New folder “{name}”": "Nueva carpeta “{name}”"
+  "New folder “{name}”": "Nueva carpeta “{name}”",
+  "Speech model": "Modelo de voz",
+  "On this computer": "En este equipo",
+  "Downloads {size}": "Descarga de {size}",
+  "Unavailable: {reason}": "No disponible: {reason}",
+  "Transcribe again with {model}?": "¿Transcribir de nuevo con {model}?",
+  "Yogurt will listen to this recording again with this model and replace the transcript when it is ready, keeping the current transcript until then.": "Yogurt volverá a escuchar esta grabación con este modelo y reemplazará la transcripción cuando esté lista; la transcripción actual se conserva hasta entonces.",
+  "The model downloads first ({size}).": "Primero se descarga el modelo ({size})."
 }

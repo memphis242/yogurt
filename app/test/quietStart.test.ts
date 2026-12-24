@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { createQuietStart, QUIT_AFTER_MS } from '../src/main/quietStart'
+import { createQuietStart, quietPeriod, QUIT_AFTER_MS } from '../src/main/quietStart'
 
 beforeEach(() => { vi.useFakeTimers() })
 afterEach(() => { vi.useRealTimers() })
@@ -12,6 +12,29 @@ const make = (reason: Parameters<typeof createQuietStart>[0]['reason'], busy = (
 }
 
 describe('a Yogurt an AI app started (#147)', () => {
+  it('counts command connections alongside AI apps, including for a command start', async () => {
+    const quit = vi.fn(), tick = vi.fn(async () => {})
+    const q = createQuietStart({ reason: 'cli', quit, busy: () => false, env: { YOGURT_FAKE: '1', YOGURT_FAKE_QUIET_MS: '100' } })
+    expect(q.window()).toBe(false)
+    await q.detect(tick)
+    expect(tick).not.toHaveBeenCalled()
+    q.clients(1); q.commands(2); q.clients(0)
+    vi.advanceTimersByTime(1000)
+    expect(quit).not.toHaveBeenCalled()
+    q.commands(1)
+    vi.advanceTimersByTime(1000)
+    expect(quit).not.toHaveBeenCalled()
+    q.commands(0)
+    vi.advanceTimersByTime(99)
+    expect(quit).not.toHaveBeenCalled()
+    vi.advanceTimersByTime(1)
+    expect(quit).toHaveBeenCalledOnce()
+  })
+  it('allows a shorter idle period only in fake mode, with a positive whole number', () => {
+    expect(quietPeriod({ YOGURT_FAKE: '1', YOGURT_FAKE_QUIET_MS: '25' })).toBe(25)
+    for (const value of ['0', '-1', 'NaN', '1.5', 'Infinity']) expect(quietPeriod({ YOGURT_FAKE: '1', YOGURT_FAKE_QUIET_MS: value })).toBe(QUIT_AFTER_MS)
+    expect(quietPeriod({ YOGURT_FAKE_QUIET_MS: '25' })).toBe(QUIT_AFTER_MS)
+  })
   it('watches for no calls and offers nothing until the person opens it', async () => {
     const { q } = make('ai-app')
     const tick = vi.fn(async () => {})

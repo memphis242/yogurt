@@ -1,4 +1,5 @@
 {
+  "Yogurt is still stopping. Wait a moment, then open it again.": "Yogurt încă se închide. Așteaptă puțin, apoi deschide-l din nou.",
   "Add shortcut": "Adaugă o scurtătură",
   "Allow notifications": "Permite notificările",
   "Helps Yogurt tell which speaker is you and spell your name right.": "Ajută Yogurt să vă recunoască printre vorbitori și să vă scrie corect numele.",
@@ -1402,5 +1403,12 @@
   "Move to…": "Mută în…",
   "Folders it is in": "Dosarele în care se află",
   "Folders inside": "Dosare în interior",
-  "New folder “{name}”": "Dosar nou „{name}”"
+  "New folder “{name}”": "Dosar nou „{name}”",
+  "Speech model": "Model de vorbire",
+  "On this computer": "Pe acest computer",
+  "Downloads {size}": "Descarcă {size}",
+  "Unavailable: {reason}": "Indisponibil: {reason}",
+  "Transcribe again with {model}?": "Transcrieți din nou cu {model}?",
+  "Yogurt will listen to this recording again with this model and replace the transcript when it is ready, keeping the current transcript until then.": "Yogurt va asculta din nou această înregistrare cu acest model și va înlocui transcrierea când este gata; transcrierea actuală se păstrează până atunci.",
+  "The model downloads first ({size}).": "Modelul se descarcă mai întâi ({size})."
 }

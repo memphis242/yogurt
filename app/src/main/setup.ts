@@ -97,7 +97,7 @@ export function friendly(err: unknown): string {
 }
 
 /** One file to fetch: where it goes inside the models folder, and how big it is (for the progress bar) */
-type Item = { url: string; sha256: string; bytes: number; dir: string; fileName: string; /** a notes model's name, for Settings */ name?: string }
+export type Item = { url: string; sha256: string; bytes: number; dir: string; fileName: string; /** a notes model's name, for Settings */ name?: string }
 
 const llmItem = (dir: string, c: Choice): Item => ({ url: c.build.url, sha256: c.build.sha256, bytes: c.build.sizeGB * 1e9, dir, fileName: fileNameFor(c.build.url), name: c.model.name })
 
@@ -106,6 +106,9 @@ export class SetupController {
   private listeners = new Set<(s: SetupState) => void>()
   private busy = false
   private downloads = new Map<string, number>()
+  private downloadListeners = new Set<(path: string, fraction: number) => void>()
+  onDownload(listener: (path: string, fraction: number) => void) { this.downloadListeners.add(listener); return () => { this.downloadListeners.delete(listener) } }
+  private files = new Map<string, Promise<string>>()
   private background: Promise<void> | undefined
   private backgroundItem: Item | undefined
   private firstItem: Item | undefined
@@ -771,12 +774,25 @@ export class SetupController {
 
   private sha(i: Item) { return this.deps.sha256Override ?? i.sha256 }
 
-  /** Download (or reuse) a verified file, retrying transient failures. */
-  private async fetch(i: Item, onProgress?: (p: { fraction: number; etaSec: number }) => void, signal?: AbortSignal): Promise<string> {
+  /** Fetch a chosen speech model with the same checks and progress as setup. */
+  downloadSpeech(item: Item): Promise<string> { return this.fetch(item) }
+
+  /** Download or reuse a verified file, sharing one write per destination. */
+  private fetch(i: Item, onProgress?: (p: { fraction: number; etaSec: number }) => void, signal?: AbortSignal): Promise<string> {
+    const path = join(i.dir, i.fileName), existing = this.files.get(path)
+    if (existing) return existing
+    const pending = this.fetchFile(i, onProgress, signal).finally(() => this.files.delete(path))
+    this.files.set(path, pending)
+    return pending
+  }
+
+  private async fetchFile(i: Item, onProgress?: (p: { fraction: number; etaSec: number }) => void, signal?: AbortSignal): Promise<string> {
     const path = join(i.dir, i.fileName)
     this.downloads.set(path, 0)
+    for (const listener of this.downloadListeners) listener(path, 0)
     const progress = (p: { fraction: number; etaSec: number }) => {
       this.downloads.set(path, p.fraction)
+      for (const listener of this.downloadListeners) listener(path, p.fraction)
       onProgress?.(p)
     }
     try {
@@ -784,7 +800,9 @@ export class SetupController {
       for (let attempt = 0; ; attempt++) {
         try {
           signal?.throwIfAborted()
-          return await ensureFile({ url: i.url, sha256: this.sha(i), sizeGB: i.bytes / 1e9, dir: i.dir, fileName: i.fileName, onProgress: progress, signal }, this.deps.download)
+          const ready = await ensureFile({ url: i.url, sha256: this.sha(i), sizeGB: i.bytes / 1e9, dir: i.dir, fileName: i.fileName, onProgress: progress, signal }, this.deps.download)
+          for (const listener of this.downloadListeners) listener(path, 1)
+          return ready
         } catch (err) {
           signal?.throwIfAborted()
           if (err instanceof DiskSpaceError || err instanceof ChecksumError || attempt >= delays.length) throw err

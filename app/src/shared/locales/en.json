@@ -1,4 +1,5 @@
 {
+  "Yogurt is still stopping. Wait a moment, then open it again.": "Yogurt is still stopping. Wait a moment, then open it again.",
   "Account": "Account",
   "Add shortcut": "Add shortcut",
   "Allow notifications": "Allow notifications",
@@ -798,5 +799,12 @@
   "Move to…": "Move to…",
   "Folders it is in": "Folders it is in",
   "Folders inside": "Folders inside",
-  "New folder “{name}”": "New folder “{name}”"
+  "New folder “{name}”": "New folder “{name}”",
+  "Speech model": "Speech model",
+  "On this computer": "On this computer",
+  "Downloads {size}": "Downloads {size}",
+  "Unavailable: {reason}": "Unavailable: {reason}",
+  "Transcribe again with {model}?": "Transcribe again with {model}?",
+  "Yogurt will listen to this recording again with this model and replace the transcript when it is ready, keeping the current transcript until then.": "Yogurt will listen to this recording again with this model and replace the transcript when it is ready, keeping the current transcript until then.",
+  "The model downloads first ({size}).": "The model downloads first ({size})."
 }

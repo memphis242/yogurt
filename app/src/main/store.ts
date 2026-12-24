@@ -60,6 +60,9 @@ export type Meeting = {
   transcriptionAgain?: boolean
   /** A confirmed language re-read, retained until its replacement succeeds or is cancelled. */
   transcriptionSpoken?: Spoken | null
+  transcriptionModel?: string | null
+  transcribedWith?: string | null
+  transcribedAt?: number | null
   /** when it was moved to the Trash; there it is out of every list, search and chat until restored */
   trashedAt?: number
 }
@@ -71,13 +74,16 @@ export type Segment = { id: number; meetingId: string; track: 'me' | 'them'; sta
   echoConfident?: boolean
   /** Shared display-only palette index, supplied by the transcript bridge. */
   speakerColor?: number }
-export type Notes = { mine: string; enhanced: string | null; edited: boolean }
+export type Notes = { mine: string; enhanced: string | null; edited: boolean; summaryModel?: string | null; summarizedAt?: number | null }
 
 const toMeeting = (r: Row): Meeting => ({
   ...(r.summary_manual ? { summaryManual: true } : {}),
   ...(r.summary_on_continue ? { summaryOnContinue: true } : {}),
   ...(r.transcription_state ? { transcriptionState: r.transcription_state as TranscriptionState } : {}),
   ...(r.transcription_again ? { transcriptionAgain: true } : {}),
+  ...(r.transcription_model != null ? { transcriptionModel: String(r.transcription_model) } : {}),
+  ...(r.transcribed_with != null ? { transcribedWith: String(r.transcribed_with) } : {}),
+  ...(r.transcribed_at != null ? { transcribedAt: Number(r.transcribed_at) } : {}),
   ...(isSpoken(r.transcription_spoken) ? { transcriptionSpoken: r.transcription_spoken } : {}),
   ...(r.transcription_deferred ? { transcriptionDeferred: true } : {}),
   ...(r.transcription_pending ? { transcriptionPending: true } : {}),
@@ -369,6 +375,8 @@ export class Store {
     // notes tables made before "edited" existed (the developers' own copies) get it added
     const cols = (this.db.prepare('PRAGMA table_info(notes)').all() as Row[]).map((r) => String(r.name))
     if (!cols.includes('edited')) this.db.exec('ALTER TABLE notes ADD COLUMN edited INTEGER NOT NULL DEFAULT 0')
+    if (!cols.includes('summary_model')) this.db.exec('ALTER TABLE notes ADD COLUMN summary_model TEXT')
+    if (!cols.includes('summarized_at')) this.db.exec('ALTER TABLE notes ADD COLUMN summarized_at INTEGER')
     const meetingCols = (this.db.prepare('PRAGMA table_info(meetings)').all() as Row[]).map((r) => String(r.name))
     if (!meetingCols.includes('gist')) this.db.exec('ALTER TABLE meetings ADD COLUMN gist TEXT')
     if (!meetingCols.includes('created_at')) this.db.exec('ALTER TABLE meetings ADD COLUMN created_at INTEGER; UPDATE meetings SET created_at = started_at')
@@ -387,6 +395,9 @@ export class Store {
     this.db.exec(`CREATE INDEX IF NOT EXISTS meetings_list_time ON meetings(${LIST_TIME} DESC, id DESC)`)
     if (!meetingCols.includes('transcription_state')) this.db.exec('ALTER TABLE meetings ADD COLUMN transcription_state TEXT')
     if (!meetingCols.includes('transcription_was_pending')) this.db.exec('ALTER TABLE meetings ADD COLUMN transcription_was_pending INTEGER NOT NULL DEFAULT 0')
+    if (!meetingCols.includes('transcription_model')) this.db.exec('ALTER TABLE meetings ADD COLUMN transcription_model TEXT')
+    if (!meetingCols.includes('transcribed_at')) this.db.exec('ALTER TABLE meetings ADD COLUMN transcribed_at INTEGER')
+    if (!meetingCols.includes('transcribed_with')) this.db.exec('ALTER TABLE meetings ADD COLUMN transcribed_with TEXT')
     if (!meetingCols.includes('transcription_spoken')) this.db.exec('ALTER TABLE meetings ADD COLUMN transcription_spoken TEXT')
     if (!meetingCols.includes('transcription_again')) this.db.exec('ALTER TABLE meetings ADD COLUMN transcription_again INTEGER NOT NULL DEFAULT 0')
     this.db.exec('CREATE TABLE IF NOT EXISTS recording_speakers (meeting_id TEXT NOT NULL REFERENCES meetings(id) ON DELETE CASCADE, samples TEXT NOT NULL)')
@@ -559,7 +570,7 @@ export class Store {
     if (patch.attendees) patch = { ...patch, attendees: this.mergeNames(id, patch.attendees, patch.ownEmail) }
     if (patch.ownEmail) this.rememberOwnEmail(patch.ownEmail)
     if (patch.attendees) rememberPeople(this.db, patch.attendees)
-    const col: Record<string, string> = { title: 'title', startedAt: 'started_at', endedAt: 'ended_at', eventId: 'event_id', eventStartedAt: 'event_started_at', eventEndedAt: 'event_ended_at', eventTitle: 'event_title', eventCalendarName: 'event_calendar_name', eventCalendarSource: 'event_calendar_source', ownEmail: 'own_email', app: 'app', attendees: 'attendees', keepAttendees: 'keep_attendees', state: 'state', language: 'language', titleSource: 'title_source', durationMs: 'duration_ms', transcriptionPending: 'transcription_pending', transcriptionDeferred: 'transcription_deferred', summaryManual: 'summary_manual', summaryOnContinue: 'summary_on_continue', transcriptionState: 'transcription_state', transcriptionAgain: 'transcription_again', transcriptionSpoken: 'transcription_spoken', sourceId: 'source_id' }
+    const col: Record<string, string> = { title: 'title', startedAt: 'started_at', endedAt: 'ended_at', eventId: 'event_id', eventStartedAt: 'event_started_at', eventEndedAt: 'event_ended_at', eventTitle: 'event_title', eventCalendarName: 'event_calendar_name', eventCalendarSource: 'event_calendar_source', ownEmail: 'own_email', app: 'app', attendees: 'attendees', keepAttendees: 'keep_attendees', state: 'state', language: 'language', titleSource: 'title_source', durationMs: 'duration_ms', transcriptionPending: 'transcription_pending', transcriptionDeferred: 'transcription_deferred', summaryManual: 'summary_manual', summaryOnContinue: 'summary_on_continue', transcriptionState: 'transcription_state', transcriptionAgain: 'transcription_again', transcriptionSpoken: 'transcription_spoken', transcriptionModel: 'transcription_model', transcribedWith: 'transcribed_with', transcribedAt: 'transcribed_at', sourceId: 'source_id' }
     const keys = Object.keys(patch).filter((k) => k in col && (patch as Row)[k] !== undefined)
     if (!keys.length) return
     const vals = keys.map(k => {
@@ -695,7 +706,7 @@ export class Store {
       AND transcription_state IN ('queued','transcribing','waiting-model','waiting-recording') RETURNING id`).all() as Array<{ id: string }>).map(r => r.id)
   }
   /** Clear obsolete work on recording start, preserving its manual transcription choice. */
-  clearTranscriptionState(id:string) { this.db.prepare("UPDATE meetings SET transcription_state=CASE WHEN transcription_state='manual' THEN 'manual' END,transcription_again=0 WHERE id=?").run(id);this.clearTranscriptionDraft(id) }
+  clearTranscriptionState(id:string) { this.db.prepare("UPDATE meetings SET transcription_state=CASE WHEN transcription_state='manual' THEN 'manual' END,transcription_again=0,transcription_model=NULL WHERE id=?").run(id);this.clearTranscriptionDraft(id) }
   interruptAudioPreparations() {
     this.db.prepare("UPDATE meetings SET transcription_state='error',transcription_pending=0 WHERE source='audio-file' AND transcription_state='preparing'").run()
   }
@@ -707,7 +718,7 @@ export class Store {
     this.db.exec('BEGIN')
     try {
       this.clearTranscriptionDraft(id)
-      this.db.prepare("UPDATE meetings SET transcription_pending=transcription_was_pending,transcription_state=CASE WHEN transcription_was_pending=1 THEN 'stopped' ELSE 'done' END,transcription_again=0,transcription_was_pending=0,transcription_spoken=NULL WHERE id=?").run(id)
+      this.db.prepare("UPDATE meetings SET transcription_pending=transcription_was_pending,transcription_state=CASE WHEN transcription_was_pending=1 THEN 'stopped' ELSE 'done' END,transcription_again=0,transcription_was_pending=0,transcription_spoken=NULL,transcription_model=NULL WHERE id=?").run(id)
       this.db.exec('COMMIT')
     } catch(error) {this.db.exec('ROLLBACK');throw error}
   }
@@ -732,7 +743,7 @@ export class Store {
     this.db.prepare('INSERT INTO transcription_drafts (meeting_id,payload) VALUES (?,?)').run(id,JSON.stringify(segments.map(draftLine)))
   }
   clearTranscriptionDraft(id: string) { this.db.prepare('DELETE FROM transcription_drafts WHERE meeting_id = ?').run(id) }
-  commitTranscriptionDraft(id: string) {
+  commitTranscriptionDraft(id: string, model: string | null = this.meeting(id)?.transcriptionModel ?? null, at = Date.now()) {
     const segments = this.transcriptionDraft(id)
     this.db.exec('BEGIN')
     try {
@@ -745,7 +756,7 @@ export class Store {
       this.clearTranscriptionDraft(id)
       // A replacement can keep the same line count, text length and timestamps.
       this.db.prepare("UPDATE library_sources SET signature='' WHERE meeting_id=?").run(id)
-      this.updateMeeting(id,{transcriptionAgain:false,transcriptionPending:false,transcriptionDeferred:false,transcriptionState:'done',transcriptionSpoken:null,summaryOnContinue:false})
+      this.updateMeeting(id,{transcriptionAgain:false,transcriptionPending:false,transcriptionDeferred:false,transcriptionState:'done',transcriptionSpoken:null,transcribedWith:model,transcribedAt:at,transcriptionModel:null,summaryOnContinue:false})
       this.db.exec('COMMIT')
     } catch(error) { this.db.exec('ROLLBACK'); throw error }
   }
@@ -851,16 +862,18 @@ export class Store {
 
   /** edited: the person changed the enhanced notes since they were written */
   notes(meetingId: string): Notes {
-    const r = this.db.prepare('SELECT mine, enhanced, edited FROM notes WHERE meeting_id = ?').get(meetingId) as Row | undefined
-    return r ? { mine: String(r.mine), enhanced: r.enhanced == null ? null : String(r.enhanced), edited: Number(r.edited) === 1 } : { mine: '', enhanced: null, edited: false }
+    const r = this.db.prepare('SELECT * FROM notes WHERE meeting_id = ?').get(meetingId) as Row | undefined
+    return r ? { mine: String(r.mine), enhanced: r.enhanced == null ? null : String(r.enhanced), edited: Number(r.edited) === 1, summaryModel: r.summary_model == null ? null : String(r.summary_model), summarizedAt: r.summarized_at == null ? null : Number(r.summarized_at) } : { mine: '', enhanced: null, edited: false, summaryModel: null, summarizedAt: null }
   }
   setNotes(meetingId: string, patch: Partial<Notes>) {
     const cur = this.notes(meetingId)
     const mine = patch.mine ?? cur.mine
     const enhanced = patch.enhanced === undefined ? cur.enhanced : patch.enhanced
     const edited = patch.edited ?? cur.edited
-    this.db.prepare('INSERT INTO notes (meeting_id, mine, enhanced, edited) VALUES (?, ?, ?, ?) ON CONFLICT(meeting_id) DO UPDATE SET mine = excluded.mine, enhanced = excluded.enhanced, edited = excluded.edited')
-      .run(meetingId, mine, enhanced, edited ? 1 : 0)
+    const summaryModel = patch.summaryModel === undefined ? cur.summaryModel ?? null : patch.summaryModel
+    const summarizedAt = patch.summarizedAt === undefined ? cur.summarizedAt ?? null : patch.summarizedAt
+    this.db.prepare('INSERT INTO notes (meeting_id, mine, enhanced, edited, summary_model, summarized_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(meeting_id) DO UPDATE SET mine = excluded.mine, enhanced = excluded.enhanced, edited = excluded.edited, summary_model = excluded.summary_model, summarized_at = excluded.summarized_at')
+      .run(meetingId, mine, enhanced, edited ? 1 : 0, summaryModel, summarizedAt)
   }
 
   /** Who was at the meeting when the enhanced notes were last written (null: not recorded) */
@@ -883,6 +896,10 @@ export class Store {
   }
   /** Resume managed jobs. A live transcript cut short (lines, no job) is not one: launch queues it if it is recent
    * (markInterrupted), and one still being finished is the live transcriber's own. */
+  /** meetings being recorded, or whose transcription is under way or waiting: what is going on right now */
+  transcriptionWork(): Meeting[] {
+    return (this.db.prepare("SELECT * FROM meetings WHERE trashed_at IS NULL AND (state = 'recording' OR transcription_state IN ('preparing','queued','transcribing','waiting-model','waiting-recording'))").all() as Row[]).map(r => this.readMeeting(r))
+  }
   untranscribedMeetings(): Meeting[] {
     return (this.db.prepare(`SELECT * FROM meetings m WHERE state IN ('stopped', 'done') AND trashed_at IS NULL AND transcription_pending = 1
       AND (transcription_state IS NULL OR transcription_state NOT IN ('manual','stopped','error','preparing')) AND (transcription_state IS NOT NULL OR transcription_deferred=1 OR source='audio-file' OR NOT EXISTS (SELECT 1 FROM segments s WHERE s.meeting_id=m.id)) ORDER BY started_at`).all() as Row[]).map(r => this.readMeeting(r))

@@ -1,4 +1,5 @@
 {
+  "Yogurt is still stopping. Wait a moment, then open it again.": "Yogurt ще завершує роботу. Зачекайте трохи та відкрийте його знову.",
   "Add shortcut": "Додати сполучення клавіш",
   "Allow notifications": "Дозволити сповіщення",
   "Helps Yogurt tell which speaker is you and spell your name right.": "Допомагає Yogurt впізнати вас серед співрозмовників і правильно написати ваше ім’я.",
@@ -1426,5 +1427,12 @@
   "Move to…": "Перемістити до…",
   "Folders it is in": "Батьківські папки",
   "Folders inside": "Папки всередині",
-  "New folder “{name}”": "Нова папка «{name}»"
+  "New folder “{name}”": "Нова папка «{name}»",
+  "Speech model": "Модель мовлення",
+  "On this computer": "На цьому комп’ютері",
+  "Downloads {size}": "Завантаження {size}",
+  "Unavailable: {reason}": "Недоступно: {reason}",
+  "Transcribe again with {model}?": "Повторити розшифрування з {model}?",
+  "Yogurt will listen to this recording again with this model and replace the transcript when it is ready, keeping the current transcript until then.": "Yogurt знову прослухає цей запис із цією моделлю та замінить розшифрування, коли воно буде готове; до того часу поточне розшифрування збережеться.",
+  "The model downloads first ({size}).": "Спочатку завантажиться модель ({size})."
 }

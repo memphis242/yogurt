@@ -1,4 +1,5 @@
 {
+  "Yogurt is still stopping. Wait a moment, then open it again.": "Yogurt sulkeutuu vielä. Odota hetki ja avaa se sitten uudelleen.",
   "Add shortcut": "Lisää pikanäppäin",
   "Allow notifications": "Salli ilmoitukset",
   "Helps Yogurt tell which speaker is you and spell your name right.": "Auttaa Yogurtia tunnistamaan, kuka puhujista olet sinä, ja kirjoittamaan nimesi oikein.",
@@ -1379,5 +1380,12 @@
   "Move to…": "Siirrä kohteeseen…",
   "Folders it is in": "Kansiot, joissa se on",
   "Folders inside": "Sisällä olevat kansiot",
-  "New folder “{name}”": "Uusi kansio ”{name}”"
+  "New folder “{name}”": "Uusi kansio ”{name}”",
+  "Speech model": "Puhemalli",
+  "On this computer": "Tällä tietokoneella",
+  "Downloads {size}": "Ladataan {size}",
+  "Unavailable: {reason}": "Ei käytettävissä: {reason}",
+  "Transcribe again with {model}?": "Litteroidaanko uudelleen mallilla {model}?",
+  "Yogurt will listen to this recording again with this model and replace the transcript when it is ready, keeping the current transcript until then.": "Yogurt kuuntelee tämän tallenteen uudelleen tällä mallilla ja korvaa litteroinnin, kun se on valmis; nykyinen litterointi säilyy siihen asti.",
+  "The model downloads first ({size}).": "Malli ladataan ensin ({size})."
 }

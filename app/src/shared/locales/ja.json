@@ -1,4 +1,5 @@
 {
+  "Yogurt is still stopping. Wait a moment, then open it again.": "Yogurt は終了処理中です。少し待ってから、もう一度開いてください。",
   "Add shortcut": "ショートカットを追加",
   "Allow notifications": "通知を許可",
   "Helps Yogurt tell which speaker is you and spell your name right.": "Yogurtがどの話者があなたかを見分け、名前を正しく表記するのに役立ちます。",
@@ -1298,5 +1299,12 @@
   "Move to…": "移動…",
   "Folders it is in": "上位のフォルダ",
   "Folders inside": "中のフォルダ",
-  "New folder “{name}”": "新規フォルダ「{name}」"
+  "New folder “{name}”": "新規フォルダ「{name}」",
+  "Speech model": "音声モデル",
+  "On this computer": "このコンピュータに保存済み",
+  "Downloads {size}": "{size} をダウンロード",
+  "Unavailable: {reason}": "利用不可: {reason}",
+  "Transcribe again with {model}?": "{model} でもう一度文字起こししますか？",
+  "Yogurt will listen to this recording again with this model and replace the transcript when it is ready, keeping the current transcript until then.": "Yogurt はこのモデルで録音をもう一度聞き、準備ができたら文字起こしを置き換えますが、それまでは現在の文字起こしが保持されます。",
+  "The model downloads first ({size}).": "先にモデルをダウンロードします（{size}）。"
 }

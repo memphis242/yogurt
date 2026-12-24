@@ -1,4 +1,5 @@
 {
+  "Yogurt is still stopping. Wait a moment, then open it again.": "Yogurt กำลังปิดอยู่ โปรดรอสักครู่แล้วเปิดอีกครั้ง",
   "Add shortcut": "เพิ่มปุ่มลัด",
   "Allow notifications": "อนุญาตการแจ้งเตือน",
   "Helps Yogurt tell which speaker is you and spell your name right.": "ช่วยให้ Yogurt แยกได้ว่าผู้พูดคนไหนคือคุณและสะกดชื่อคุณได้ถูกต้อง",
@@ -1298,5 +1299,12 @@
   "Move to…": "ย้ายไปที่…",
   "Folders it is in": "โฟลเดอร์ที่อยู่",
   "Folders inside": "โฟลเดอร์ข้างใน",
-  "New folder “{name}”": "โฟลเดอร์ใหม่ “{name}”"
+  "New folder “{name}”": "โฟลเดอร์ใหม่ “{name}”",
+  "Speech model": "โมเดลเสียงพูด",
+  "On this computer": "อยู่ในคอมพิวเตอร์นี้",
+  "Downloads {size}": "ดาวน์โหลด {size}",
+  "Unavailable: {reason}": "ไม่พร้อมใช้งาน: {reason}",
+  "Transcribe again with {model}?": "ถอดเสียงอีกครั้งด้วย {model} หรือไม่?",
+  "Yogurt will listen to this recording again with this model and replace the transcript when it is ready, keeping the current transcript until then.": "Yogurt จะฟังการบันทึกนี้อีกครั้งด้วยโมเดลนี้ และแทนที่ข้อความถอดเสียงเมื่อพร้อม ข้อความถอดเสียงปัจจุบันจะคงอยู่จนกว่าจะถึงตอนนั้น",
+  "The model downloads first ({size}).": "จะดาวน์โหลดโมเดลก่อน ({size})"
 }

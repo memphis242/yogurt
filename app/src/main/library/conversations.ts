@@ -34,7 +34,7 @@ export const titleOf = (q: string) => {
   return one.length <= TITLE_CHARS ? one : one.slice(0, TITLE_CHARS).replace(/\s+\S*$/, '') + '…'
 }
 
-type AskOptions = { scope?: string[]; openMeetingId?: string }
+type AskOptions = { scope?: string[]; openMeetingId?: string; onText?: (text: string) => void; signal?: AbortSignal }
 
 type Deps = {
   search?: AskThread
@@ -165,6 +165,9 @@ export function hookConversations(p: Deps) {
     else all.push(turn)
     p.library.setTurnMode(turn.id, beta)
     const ac = new AbortController()
+    const abort = () => ac.abort()
+    o.signal?.addEventListener('abort', abort, { once: true })
+    if (o.signal?.aborted) abort()
     const requests = running.get(cid) ?? []
     const request: Request = { turn, ac, scope }
     requests.push(request)
@@ -173,7 +176,7 @@ export function hookConversations(p: Deps) {
     push(cid)
 
     let timer: NodeJS.Timeout | undefined, last = 0, over = false
-    const flush = () => { if (timer) clearTimeout(timer); timer = undefined; last = Date.now(); if (!over) push(cid) }
+    const flush = () => { if (timer) clearTimeout(timer); timer = undefined; last = Date.now(); if (!over) { push(cid); if (!ac.signal.aborted) o.onText?.(turn.answer) } }
     const later = () => {
       // a stopped job can still be finishing in the queue: the turn is settled, nothing more to show
       if (timer || over) return
@@ -309,6 +312,8 @@ export function hookConversations(p: Deps) {
       } finally {
         console.info(`ASK tools offered=${[...usage.offered].join(',') || 'none'} called=${[...usage.called].join(',') || 'none'}`)
         delete turn.startedAt
+        o.signal?.removeEventListener('abort', abort)
+        if (!ac.signal.aborted) o.onText?.(turn.answer)
         over = true
         if (timer) clearTimeout(timer)
         requests.shift()
@@ -425,22 +430,23 @@ export function hookConversations(p: Deps) {
      * only the person's own. It never waits for a download or a recording to end: it says so instead. A long answer
      * is stopped after timeoutMs, with what was written.
      */
-    async askOnce(question: string, chips: import('../../shared/askContext').ContextChip[], o: { timeoutMs?: number } = {}):
+    async askOnce(question: string, chips: import('../../shared/askContext').ContextChip[], o: { timeoutMs?: number; onText?: (text: string) => void; signal?: AbortSignal } = {}):
       Promise<{ unavailable: 'model' | 'recording' } | { answer: string; sources: LibrarySource[]; stopped?: true }> {
       if (p.waitsForModel()) return { unavailable: 'model' }
       if (p.waitsForMeeting() || waitsForTranscript(chips)) return { unavailable: 'recording' }
       const cid = p.library.current(chips, true)
+      let timer: NodeJS.Timeout | undefined
       try {
-        const { done } = ask(cid, question)
-        let timer: NodeJS.Timeout | undefined
-        await Promise.race([done, new Promise<void>((r) => { timer = setTimeout(() => { running.get(cid)?.[0].ac.abort(); r() }, o.timeoutMs ?? 120_000) })])
-        clearTimeout(timer)
+        const { done } = ask(cid, question, { onText: o.onText, signal: o.signal })
+        const timeout = o.timeoutMs ?? 120_000
+        if (Number.isFinite(timeout)) timer = setTimeout(() => { running.get(cid)?.[0].ac.abort() }, timeout)
         await done
+        clearTimeout(timer)
         const turn = turns(cid).at(-1)
         if (!turn || turn.status === 'failed') throw new Error('The answer failed')
         const cited = new Set(citedIn(turn.answer))
         return { answer: turn.answer, sources: turn.sources.filter((s) => cited.has(s.n)), ...(turn.status === 'stopped' ? { stopped: true as const } : {}) }
-      } finally { api.remove(cid) }
+      } finally { clearTimeout(timer); api.remove(cid) }
     },
     /** Imports may bring waiting questions too; open conversations hear when the model arrives. */
     refresh() { recover(); for (const id of open.keys()) push(id) },

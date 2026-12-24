@@ -1,4 +1,5 @@
 {
+  "Yogurt is still stopping. Wait a moment, then open it again.": "Nagsasara pa ang Yogurt. Maghintay sandali, pagkatapos ay buksan itong muli.",
   "Add shortcut": "Magdagdag ng shortcut",
   "Allow notifications": "Payagan ang mga notification",
   "Helps Yogurt tell which speaker is you and spell your name right.": "Tinutulungan ang Yogurt na makilala ka sa mga nagsasalita at baybayin nang tama ang pangalan mo.",
@@ -1355,5 +1356,12 @@
   "Move to…": "Ilipat sa…",
   "Folders it is in": "Mga folder na kinalalagyan nito",
   "Folders inside": "Mga folder sa loob",
-  "New folder “{name}”": "Bagong folder “{name}”"
+  "New folder “{name}”": "Bagong folder “{name}”",
+  "Speech model": "Modelo ng pagsasalita",
+  "On this computer": "Nasa computer na ito",
+  "Downloads {size}": "Magda-download ng {size}",
+  "Unavailable: {reason}": "Hindi available: {reason}",
+  "Transcribe again with {model}?": "I-transcribe muli gamit ang {model}?",
+  "Yogurt will listen to this recording again with this model and replace the transcript when it is ready, keeping the current transcript until then.": "Pakikinggan muli ng Yogurt ang recording gamit ang modelong ito at papalitan ang transcript kapag handa na; mananatili ang kasalukuyang transcript hanggang doon.",
+  "The model downloads first ({size}).": "Ida-download muna ang modelo ({size})."
 }

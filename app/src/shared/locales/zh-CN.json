@@ -1,4 +1,5 @@
 {
+  "Yogurt is still stopping. Wait a moment, then open it again.": "Yogurt 仍在关闭中。请稍等片刻，然后重新打开。",
   "Add shortcut": "添加快捷键",
   "Allow notifications": "允许通知",
   "Helps Yogurt tell which speaker is you and spell your name right.": "帮助 Yogurt 辨认哪位发言者是你，并正确拼写你的名字。",
@@ -1298,5 +1299,12 @@
   "Move to…": "移动到…",
   "Folders it is in": "所在的文件夹",
   "Folders inside": "其中的文件夹",
-  "New folder “{name}”": "新建文件夹“{name}”"
+  "New folder “{name}”": "新建文件夹“{name}”",
+  "Speech model": "语音模型",
+  "On this computer": "已在此电脑上",
+  "Downloads {size}": "下载 {size}",
+  "Unavailable: {reason}": "不可用：{reason}",
+  "Transcribe again with {model}?": "使用 {model} 重新转录？",
+  "Yogurt will listen to this recording again with this model and replace the transcript when it is ready, keeping the current transcript until then.": "Yogurt 会使用此模型重新收听这段录音，并在转录完成后替换当前转录，在此之前当前转录会保留。",
+  "The model downloads first ({size}).": "将先下载模型（{size}）。"
 }

@@ -47,7 +47,7 @@ export function transcriptionNotice(state: TranscriptionState | null | undefined
 export function noteTranscriptNotice(m: { transcriptionState?: TranscriptionState | null; transcriptionPending?: boolean; transcriptionDeferred?: boolean; stopSavePending?: boolean },
   o: { recording: boolean; hasAudio: boolean; hasTranscript: boolean; run: () => void; upload: () => void }): TranscriptNotice | undefined {
   if (o.recording && m.transcriptionDeferred && m.transcriptionPending) return { kind: m.transcriptionState === 'manual' ? 'manual-call' : 'after-call' }
-  if (o.hasAudio && (m.transcriptionPending || !o.hasTranscript) || m.transcriptionState === 'waiting-model' || m.transcriptionState === 'waiting-recording')
+  if (o.hasAudio && (m.transcriptionPending || !o.hasTranscript || m.transcriptionState === 'error') || m.transcriptionState === 'waiting-model' || m.transcriptionState === 'waiting-recording')
     return transcriptionNotice(m.transcriptionState, o.run, o.recording || !!m.stopSavePending)
   if (!o.hasAudio && m.transcriptionState === 'error') return { kind: 'upload', run: o.upload }
 }

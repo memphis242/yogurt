@@ -1,11 +1,19 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { AI_APP_ARG, startArgs, startReason } from '../src/main/startReason'
+import { AI_APP_ARG, CLI_ARG, startArgs, startReason, stepsAside } from '../src/main/startReason'
 
 const env = {}
 
 describe('why Yogurt started (#147)', () => {
+  it('recognizes a command start, including with inherited AI app environment', () => {
+    expect(startReason({ argv: ['Yogurt', '--hidden', CLI_ARG], env: { YOGURT_STARTED_BY: 'ai-app' } })).toBe('cli')
+    expect(startReason({ argv: ['Yogurt'], env: { YOGURT_STARTED_BY: 'cli' } })).toBe('cli')
+  })
+  it('steps aside for desktop starts and keeps serving command and AI starts', () => {
+    for (const reason of ['user', 'login', 'update'] as const) expect(stepsAside(reason)).toBe(true)
+    for (const reason of ['cli', 'ai-app'] as const) expect(stepsAside(reason)).toBe(false)
+  })
   it('is an AI app when its yogurt-mcp says so', () => {
     expect(startReason({ argv: ['Yogurt.exe', '--hidden', AI_APP_ARG], env })).toBe('ai-app')
     expect(startReason({ argv: ['Yogurt'], env: { YOGURT_STARTED_BY: 'ai-app' } })).toBe('ai-app')

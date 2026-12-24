@@ -1,7 +1,7 @@
 // first: a preview sets itself up before anything below reads how Yogurt was started
 import './preview'
 import { appIconOf, type AppIcon } from '../shared/appIcon'
-import { isSpoken } from '../shared/spoken'
+import { isSpoken, whisperLanguage, type Spoken } from '../shared/spoken'
 import { createShareGuard, hiddenWhenSharing, newWindow } from './windows'
 import { watchDisplayNotch } from './displayNotch'
 import type { DisplayNotch } from '../shared/widgetMorph'
@@ -9,10 +9,13 @@ import { createPreCall, preCallIneligible } from './preCall'
 import { createPreCallLog } from './preCallLog'
 import { createPreCallPresence } from './preCallPresence'
 import { createModelStorage, modelsInUse } from './models'
-import { importPhoneRecording } from './companion/phoneImport'
+import { importPhoneRecording, phoneLanguage } from './companion/phoneImport'
 import { loadWindowState, placeWindow, saveWindowState } from './windowState'
 import { trustSystemCertificates } from './systemCerts'
+import { localNotesSpec, speechModelId } from '../shared/modelIdentity'
 import { createSavedTranscriptions } from './savedTranscription'
+import { resolveSpeechModel, SpeechModelError, speechModelFile, speechModels } from './speechModels'
+import type { SpeechModelInfo } from '../shared/cliProtocol'
 import { transcriptionBusy } from '../shared/transcription'
 import { localeTag } from '../shared/dates'
 import { hookAudioUploads } from './audioUploadIpc'
@@ -67,7 +70,7 @@ import { calendarEventUrl, trayWindowEnd } from './trayMenu'
 import { asrFor, SetupController } from './setup'
 import { fakeMeasure, fakeParakeetMeasure, fakeParakeetTry, measureParakeet, measureSpeed, speedClipPath, speedStore, stopTiming } from './asr/speedCheck'
 import { killStale, parakeetServerPath, vadModelPath, whisperServerPath } from './asr/server'
-import { asrKillSwitch, needsWhisper } from './asr/parakeet'
+import { asrKillSwitch, needsWhisper, parakeetCovers } from './asr/parakeet'
 import { createRereads } from './asr/reread'
 import { openStore, type Store } from './store'
 import { calendars, eventIds, linkMissLine, matchesEvent, setCalendarEnabled, setCalendarSelection, setCalendarOwnEmail, calendarStatus, createCalendarWatch, createHelperRunner, helperPath, killAllHelpers, refreshCalendarStatus, requestCalendarAccess, runHelper, setCalendarLinkSource, systemCalendarStatus, setCalendarSupported, setHelper, upcoming, type CalEvent } from './calendar'
@@ -87,7 +90,7 @@ import { isId, text, rewriteNote, notesAiInput } from './ipcArgs'
 import { hookMics } from './mics'
 import { activeCapture, audioHelperPath, hookCapture, joinParts, onCaptureStart, onRecordingEvent, prepareAppend, recordingFinished, recordingPaused, recordingSettled, rejoinInterrupted, setMicMuted, setRecordingPaused, settleRecording, tell, type WarnCode } from './capture'
 import { createWidget } from './widget'
-import { liveSilentMs, hookTranscription, transcribing, transcribeRecorded, onWhisperGpuOff, meetingLanguage, settleTranscription, speechLocaleFor, spokenChanged, transcriptionBacklogMs, stopTranscriptionServer, releaseIdleSpeech, transcriptFinished, cancelTranscript, stopTranscript, transcriptOpen, transcriptPartials, readDictation, warmDictation } from './asr'
+import { activeTranscriptionModel, liveSilentMs, hookTranscription, transcribing, transcribeRecorded, onWhisperGpuOff, meetingLanguage, settleTranscription, speechLocaleFor, spokenChanged, transcriptionBacklogMs, stopTranscriptionServer, releaseIdleSpeech, transcriptFinished, cancelTranscript, stopTranscript, transcriptOpen, transcriptPartials, readDictation, warmDictation } from './asr'
 import { hookCallNames, type Watch } from './callNames'
 import { helperWatch, killAllWatches } from './callNames/watch'
 import { macFullName } from './user'
@@ -102,7 +105,7 @@ import { createKeepAwake } from './keepAwake'
 import { setGenericTitles } from './titles'
 import { hideYogurt, installAppMenu } from './appMenu'
 import { backendOrder, engineShim, SHIM, UtilityEngine } from './engine'
-import { createNotesModel } from './notes/model'
+import { createNotesModel, type NotesModelOptions } from './notes/model'
 import { createNotesRouter, providerLlm, type SavedNotesAi } from './notesAi/router'
 import { createNotesAiSettings } from './notesAi/settings'
 import { detectNotesAi, findCli } from './notesAi/detect'
@@ -136,8 +139,15 @@ import { hookGranola } from './granolaIpc'
 import { garbledPeople, meetingImporter } from './mcp/importMeeting'
 import type { McpApp } from './mcp/server'
 import { hookMcp } from './mcp'
+import { hookCli } from './cli'
+import { createCliApp } from './cli/actions'
+import { CliFailure } from './cli/server'
+import { notesModels, notesModelChoice, resolveNotesModel, NotesModelError } from './notesModels'
 import { createQuietStart } from './quietStart'
-import { startArgs, startReason, type StartReason } from './startReason'
+import { HEADLESS_ARG } from '../shared/appLaunch'
+import { markWindowless, recordLaunch, waitForWindowless, windowlessPid } from './cli/launch'
+import { checkNotesSecret, withNotesSecrets } from './cli/secrets'
+import { startArgs, startReason, stepsAside, type StartReason } from './startReason'
 import { quitCalledOff, quitting, recordingQuitGuard, started as startedAfterQuit } from './quitByUser'
 import { deleteRecording } from './deleteRecording'
 import { lastRecordedAt, AUDIO_SCHEME, audioExts, createAudioHandler, playbackFile, trackFile, hasRecordedAudio, type AudioExt } from './audio'
@@ -176,9 +186,28 @@ const x11 = x11Relaunch(process.platform, process.argv, process.env, process.exe
  * One Yogurt at a time: a second launch hands its arguments to the running one (second-instance) and quits. It does
  * nothing else on the way out (#156: an AI app's --hidden start ran the whole start-up, and wrote its own mcp.pipe).
  */
+const WINDOWLESS = process.platform === 'linux' && process.argv.includes(HEADLESS_ARG)
 const primary = !x11 && app.requestSingleInstanceLock()
+if (primary) {
+  if (WINDOWLESS) app.on('will-quit', markWindowless(userDataDir(), process.pid))
+  try { recordLaunch({ profile: userDataDir(), executable: process.execPath, appImage: process.env.APPIMAGE, packaged: app.isPackaged, appPath: app.getAppPath() }) }
+  catch (error) { console.error('APP could not record how to start Yogurt', error) }
+}
 if (x11) { stripAppImageEnv(); app.relaunch(x11); app.exit(0) }
-else if (!primary) app.quit()
+else if (!primary) {
+  const pid = stepsAside(startReason({ argv: process.argv, env: process.env })) ? windowlessPid(userDataDir()) : undefined
+  void (async () => {
+    if (pid) {
+      if (await waitForWindowless(pid)) { stripAppImageEnv(); app.relaunch({ execPath: process.env.APPIMAGE || process.execPath, args: process.argv.slice(1) }) }
+      else {
+        console.error('APP windowless Yogurt did not stop within 30 seconds', pid, mainLog)
+        await app.whenReady()
+        dialog.showErrorBox(t('Open Yogurt'), t('Yogurt is still stopping. Wait a moment, then open it again.'))
+      }
+    }
+    app.quit()
+  })()
+}
 let win: BrowserWindow | undefined
 /** the iPhone companion once it has started (Settings → iPhone pairs and unpairs through it) */
 let companion: Companion | undefined
@@ -205,11 +234,13 @@ const parentName = () => { if (process.platform !== 'linux') return undefined; t
 // an AI app's yogurt-mcp or the login item starting Yogurt while it was still opening (--hidden) brings no window forward
 app.on('second-instance', (_e, argv) => {
   const link = linkInArgs(argv)
-  if (!app.isReady()) { if (link) openLink(link); return }
   const why: StartReason = startReason({ argv, env: {} })
+  if (WINDOWLESS) { if (stepsAside(why)) app.quit(); return }
+  if (!app.isReady()) { if (link) openLink(link); return }
   console.info('APP', `started again by=${why} args=${startArgs(argv)}`)
+  if (stepsAside(why)) startedAfterQuit(userDataDir(), why)
   if (link) openLink(link)
-  else if (why === 'ai-app' || why === 'login') quietStart?.startedAgain(why)
+  else if (why === 'ai-app' || why === 'cli' || why === 'login') quietStart?.startedAgain(why)
   else showMain()
 })
 /** A yogurt:// link was opened (meetingLink.ts); one that arrives before Yogurt has started waits here until it has */
@@ -240,6 +271,7 @@ function linuxWindowIcon(): string {
 }
 
 function createWindow() {
+  if (WINDOWLESS) return
   // the size and place it was left at (windowState.ts); test runs (fake mode) always start at the default, so one
   // test's resize never carries into the next
   const remember = !isFake()
@@ -391,6 +423,8 @@ const permissions = createPermissions({
 
 /** Reuse the hidden main window, including its route, scroll, drafts and position. */
 function showMain() {
+  if (WINDOWLESS) return
+  if (quietStart?.quiet()) startedAfterQuit(userDataDir(), 'user')
   quietStart?.opened()
   if (!win) { createWindow(); presented++ }
   presentMain(true)
@@ -406,6 +440,7 @@ function askFromMenu() {
   win?.webContents.send('nav:ask')
 }
 function goTo(next: string, resume = false, present = true) {
+  if (WINDOWLESS) return
   quietStart?.opened()
   route = next
   resumeRequested = resume
@@ -483,6 +518,7 @@ let indexerRef: { schedule(): Promise<unknown> } | undefined
 
 /** Notice calls, offer to take notes, stop when the call ends (or ask, with that setting off). Starts nothing without a click. */
 function startDetection(refreshCalendarLinks: () => void, mics: ReturnType<typeof hookMics>, settingsFile: string) {
+  if (WINDOWLESS) return
   if (isFake()) setHelper(fakeHelper, { remember: false })
   // Start the native watcher on the first authorized read, including after a quiet launch or re-enabling detection.
   let micWatch: ReturnType<typeof createMicWatch> | undefined
@@ -806,7 +842,7 @@ app.whenReady().then(() => {
   // Apply the saved icon before startup work or any window can show the bundle icon.
   const iconSettings = loadSettings(join(userDataDir(), 'settings.json'))
   let appIcon = appIconOf(iconSettings.appIcon)
-  const updateAppIcon = hookAppIcon({ show: !BACKGROUND, appIcon: () => appIcon, os: process.platform })
+  const updateAppIcon = hookAppIcon({ show: !BACKGROUND && !WINDOWLESS, appIcon: () => appIcon, os: process.platform })
   appIconChanged = value => { appIcon = value; updateAppIcon() }
   console.info('APP', `trusting ${systemCerts} certificates from the system on top of the built-in ones`)
   // #147: which start this was (login, an AI app, an update, the person), so a log says what opened Yogurt
@@ -817,7 +853,7 @@ app.whenReady().then(() => {
   app.on('will-quit', () => quitting(userDataDir()))
   quietStart = createQuietStart({ reason: started, quit: () => app.quit(), busy: () => busyNow() })
   // GNOME shows the dock icon only from an installed desktop file; an AppImage or pnpm dev has none (test runs leave the home folder alone)
-  if (process.platform === 'linux' && !isFake()) {
+  if (process.platform === 'linux' && !isFake() && !WINDOWLESS) {
     try {
       const dataHome = process.env.XDG_DATA_HOME || join(os.homedir(), '.local', 'share')
       const dataDirs = (process.env.XDG_DATA_DIRS || '/usr/local/share:/usr/share').split(':').filter(Boolean)
@@ -840,7 +876,7 @@ app.whenReady().then(() => {
   const recordingNow = () => shareGuard.recording(!!activeMeeting())
   onMeetingStart(recordingNow); onMeetingStop(recordingNow)
   setLanguage(localeOf(settings, systemLocale()))
-  updateMainMenu = installAppMenu(() => win, showMain, process.platform, () => hideYogurt({
+  if (!WINDOWLESS) updateMainMenu = installAppMenu(() => win, showMain, process.platform, () => hideYogurt({
     pill: () => pillInBackground(), windows: () => BrowserWindow.getAllWindows(), isPill: (w) => isPillWindow(w), appHide: () => app.hide(),
   }), openSettings)
   // the interface language's generic titles, so one Yogurt gave in that language is known as generic
@@ -973,11 +1009,11 @@ app.whenReady().then(() => {
   const asrNow = (language?: string | null) => { const i = setup.installed(); return i && asrFor(i, language === undefined ? spokenSetting(loadSettings(settingsFile)) : language === 'en' ? 'en' : 'multi') }
   // Abort notes before any recording path can warm speech (including capture restarts and Resume).
   onMeetingStart(() => queue.recordingChanged())
-  hookTranscription({ dictionary, store, modelPath: language => asrNow(language)?.path, smallerModels: () => setup.installed()?.smallerAsr ?? [],
+  hookTranscription({ dictionary, store, modelId: path => speechModelId(path, speechCatalog), modelPath: language => asrNow(language)?.path, smallerModels: () => setup.installed()?.smallerAsr ?? [],
     beforeLoad: () => queue.beforeSpeech(),
     // Parakeet for the languages it covers, once it is downloaded and checked (whisper reads everything until then, and with the kill switch)
     parakeet: () => { const i = setup.installed(); return i?.parakeet && i.lid && !parakeetOff() ? { model: i.parakeet, lid: i.lid } : undefined },
-    parakeetOff,
+    parakeetOff, lidModel: () => speechModelFile(speechCatalog.parakeet!.languageId, speechLocation).path,
     // parakeet-server failed in a meeting: whisper reads instead, and the bigger one is fetched where there is only the small one
     wantWhisper: () => setup.wantWhisper(),
     // read by the small whisper because the bigger one is still on its way: read again from the recording once it is in
@@ -1062,7 +1098,7 @@ app.whenReady().then(() => {
   // fake mode: the fixed Mac (a bigger one) unless a test asks for a 16 GB one
   const smallMac = isFake() ? process.env.YOGURT_FAKE_SMALL_MAC === '1' : isSmallMac(os.totalmem())
   const memory = notesMemory(smallMac)
-  const localModel = createNotesModel({ engine, modelPath: () => setup.notesPath(), onLoaded: path => setup.notesModelLoaded(path), contextSize: memory.contextSize, ...(memory.releaseSpeech ? { beforeLoad: releaseIdleSpeech } : {}) })
+  const localModel = createNotesModel({ engine, modelSpec: path => localNotesSpec(path, speechCatalog), modelPath: () => setup.notesPath(), onLoaded: path => setup.notesModelLoaded(path), contextSize: memory.contextSize, ...(memory.releaseSpeech ? { beforeLoad: releaseIdleSpeech } : {}) })
   // the notes model every caller uses: this computer's, or another AI picked in Settings → Models (notesAi/).
   // Test mode never looks in the home folder, so a real Claude Code or Codex is never found there
   const findNotesCli = (kind: 'claude' | 'codex') => findCli(kind, { platform: process.platform, env: process.env, home: os.homedir(), common: !isFake() })
@@ -1230,9 +1266,45 @@ app.whenReady().then(() => {
   }
   let finishing = false, discardUnsaved = false
   // transcribing a saved recording (an upload, a meeting transcribed after the call) counts too: quitting lost it (#241)
-  busyNow = () => !!activeMeeting() || transcribing() || queue.busy() || setup.state.phase === 'checking' || setup.state.phase === 'downloading'
+  const speechCatalog = loadCatalog({ bundled: bundledCatalog, licenses })
+  const speechLocation = { catalog: speechCatalog, dir: modelsFolder() }
+  const speechDownloads = new Set<string>()
+  function speechModelList(): SpeechModelInfo[] {
+    const installed = setup.installed(), spoken = spokenSetting(loadSettings(settingsFile))
+    return speechModels({ ...speechLocation, installed: installed && { ...installed, asr: asrNow()?.path ?? installed.asr, ...(spoken !== 'multi' && !parakeetCovers(spoken) ? { parakeet: undefined } : {}) }, parakeetUnavailable: parakeetOff(), ...(isFake() ? { sha256Override: 'FAKE' } : {}) })
+  }
+  const chosenModelReady = (id: string): boolean => {
+    const model = speechModelList().find(m => m.id === id)
+    const lid = model?.engine === 'parakeet' ? speechModelList().find(m => m.id === speechCatalog.parakeet?.languageId) : undefined
+    if (model?.installed && !model.unavailable && (model.engine !== 'parakeet' || (lid?.installed && setup.installed()?.asr))) return true
+    if (model?.installed && !model.unavailable && lid?.installed && !setup.installed()?.asr) return false
+    if (!speechDownloads.has(id)) {
+      speechDownloads.add(id)
+      void (async () => {
+        if (!model) throw new Error(`Speech model ${id} is missing. Put its file back in the models/asr folder.`)
+        if (model.unavailable) throw new Error(model.unavailable)
+        if (model.engine === 'parakeet' && !lid) throw new Error('The Parakeet language detection model is missing from the catalog.')
+        for (const wanted of [model, ...(lid ? [lid] : [])]) {
+          if (wanted.installed) continue
+          const { item } = speechModelFile(wanted.id, speechLocation)
+          if (!item) throw new Error(`Speech model ${wanted.id} is missing.`)
+          await setup.downloadSpeech(item)
+        }
+      })().catch(error => {
+        console.error('Speech model download failed', id, error)
+        for (const m of store.untranscribedMeetings()) if (m.transcriptionAgain && m.transcriptionModel === id) {
+          store.cancelTranscriptionReplacement(m.id)
+          store.updateMeeting(m.id, { transcriptionState: 'error' })
+          savedTranscriptions.refresh(m.id)
+          win?.webContents.send('transcript:draft', m.id)
+          win?.webContents.send('meetings:changed')
+        }
+      }).finally(() => { speechDownloads.delete(id); void savedTranscriptions.pump() })
+    }
+    return false
+  }
   const savedTranscriptions = createSavedTranscriptions({
-    store, ready: () => !!setup.installed()?.asr, recording: () => !!activeMeeting() || !!resumingId || finishing, live: transcriptOpen,
+    store, ready: () => !!setup.installed()?.asr, modelReady: chosenModelReady, recording: () => !!activeMeeting() || !!resumingId || finishing, live: transcriptOpen,
     tracks: async id => {
       await recordingSettled(id)
       const tracks: Partial<Record<'me'|'them',AsyncIterable<Float32Array>>> = {}
@@ -1245,7 +1317,9 @@ app.whenReady().then(() => {
     },
     transcribe: async (id, tracks, options) => {
       await callNames.finished(id)
-      return transcribeRecorded(id, tracks, undefined, { ...options, nameOf: callNames.savedNames(id) })
+      const model = options.model ? speechModelList().find(m => m.id === options.model) : undefined
+      if (options.model && (!model?.installed || model.unavailable)) throw new Error('The chosen speech model is unavailable. Choose another model.')
+      return transcribeRecorded(id, tracks, undefined, { ...options, model: model ? { engine: model.engine, path: speechModelFile(model.id, speechLocation).path } : undefined, nameOf: callNames.savedNames(id) })
     },
     draft:id=>win?.webContents.send('transcript:draft',id),
     changed: (id,replaced) => {
@@ -1258,6 +1332,7 @@ app.whenReady().then(() => {
     transcribed: id => { if (!finishingPass.transcribed(id)) void voices.run(id) },
     summarize: id => { void voices.forSummary(id).then(() => notes.writeAgain(id)); conversations.refresh() },
   })
+  busyNow = () => !!activeMeeting() || transcribing() || savedTranscriptions.busy() || notes.busy() || queue.busy() || speechDownloads.size > 0 || setup.modelActivity().downloads.size > 0 || setup.state.phase === 'checking' || setup.state.phase === 'downloading'
   // Stop while a meeting is finished off after its recording stops all of it, to be continued by hand (finishingPass.ts)
   const finishingPass = createFinishingPass({
     store, recorded: recordingFinished, named: (id) => callNames.finished(id), voices,
@@ -1294,9 +1369,31 @@ app.whenReady().then(() => {
     const m = store.meeting(id)
     return !!m && m.trashedAt == null && store.segments(id).some(line => line.text.trim()) && hasRecordedAudio(meetingDir(id))
   }
+  async function transcribeAgain(id: string, o: { model?: string; spoken?: Spoken }): Promise<{ ok: true; model: string } | { ok: false; code: 'not-found' | 'busy' | 'unavailable' | 'failed'; message: string }> {
+    const meeting = store.meeting(id)
+    if (!meeting || meeting.trashedAt != null) return { ok: false, code: 'not-found', message: 'This meeting is missing or in the Trash.' }
+    if (meeting.state === 'recording' || meeting.state === 'prepared' || resumingId === id || stopSavePending(id) || transcriptOpen(id) || savedTranscriptions.owns(id) || transcriptionBusy(meeting.transcriptionState)) return { ok: false, code: 'busy', message: 'This meeting is being recorded, saved or transcribed. Wait for it to finish.' }
+    if (!canReread(id)) return { ok: false, code: 'unavailable', message: 'This meeting has no saved recording to transcribe again.' }
+    if ((o.spoken !== undefined && !isSpoken(o.spoken)) || (o.model !== undefined && (typeof o.model !== 'string' || !o.model.trim() || o.model.length > 200))) return { ok: false, code: 'failed', message: 'Choose a valid speech model and spoken language.' }
+    try {
+      const model = o.model === undefined ? undefined : resolveSpeechModel(o.model, speechModelList())
+      if (model?.unavailable) return { ok: false, code: 'unavailable', message: model.unavailable }
+      const spoken = o.spoken ?? meeting.transcriptionSpoken ?? undefined
+      const language = spoken !== undefined ? whisperLanguage(spoken) : phoneLanguage(meeting) ?? whisperLanguage(spokenSetting(loadSettings(settingsFile)))
+      if (model?.engine === 'parakeet' && language && !parakeetCovers(language)) return { ok: false, code: 'unavailable', message: `Parakeet does not transcribe ${language}. Choose a Whisper model or another spoken language.` }
+      if (!await savedTranscriptions.start(id, true, model ? spoken ?? (isSpoken(language) ? language : 'multi') : o.spoken, model?.id)) return { ok: false, code: 'busy', message: 'This meeting is already being transcribed. Wait for it to finish.' }
+      if (model && store.meeting(id)?.transcriptionModel === model.id && !chosenModelReady(model.id)) { store.updateMeeting(id, { transcriptionState: 'waiting-model' }); savedTranscriptions.refresh(id); win?.webContents.send('meetings:changed') }
+      return { ok: true, model: model?.id ?? 'default' }
+    } catch (error) { return { ok: false, code: error instanceof SpeechModelError ? 'not-found' : 'failed', message: error instanceof Error ? error.message : String(error) } }
+  }
+  ipcMain.handle('transcript:models', e => e.sender === win?.webContents ? speechModelList() : [])
   ipcMain.handle('transcript:can-reread', (e,id:unknown) => e.sender===win?.webContents && isId(id) && canReread(id))
-  ipcMain.handle('transcript:run', async (e,id:unknown,again:unknown,spoken:unknown) => {
+  ipcMain.handle('transcript:run', async (e,id:unknown,again:unknown,spoken:unknown,model:unknown) => {
     if(e.sender!==win?.webContents||!isId(id)||typeof again!=='boolean')return false
+    if(model!==undefined) {
+      if(!again||typeof model!=='string'||!model.trim()||model.length>200||(spoken!==undefined&&!isSpoken(spoken)))return false
+      return (await transcribeAgain(id,{model,spoken:spoken as Spoken|undefined})).ok
+    }
     const meeting=store.meeting(id)
     if(!meeting||stopSavePending(id)||transcriptionBusy(meeting.transcriptionState))return false
     if(spoken!==undefined) {
@@ -1566,6 +1663,26 @@ app.whenReady().then(() => {
     audio: recordingFiles,
     send: (clients) => { quietStart?.clients(clients.length); win?.webContents.send('mcp:clients', clients) },
   })
+  const notesModelList = async () => notesModels({ catalog: speechCatalog, dir: modelsFolder(), defaultPath: setup.notesPath(),
+    saved: loadSettings(settingsFile).notesAi, found: await detectNotesAi({ cli: findNotesCli, servers: notesServers }) })
+  // closed with the engines below, so quitting has one listener for both
+  let closeCli = (): void => {}
+  void hookCli({ profile: userDataDir(), primary, version: app.getVersion(), quiet: () => !!quietStart?.quiet(), clients: n => quietStart?.commands(n), stopping: () => finishing, onQuit: close => { closeCli = close },
+    app: withNotesSecrets(createCliApp({ store, notes, models: async () => ({ speech: speechModelList(), notes: await notesModelList() }),
+      transcribeAgain, subscribeTranscript: savedTranscriptions.subscribe,
+      transcriptProgress: savedTranscriptions.progress, transcriptModel: id => activeTranscriptionModel(id) ?? store.meeting(id)?.transcriptionModel ?? speechModelList().find(m => m.default)?.id ?? null,
+      subscribeDownload: listener => setup.onDownload((path, fraction) => {
+        const model = speechModelList().find(m => speechModelFile(m.id, speechLocation).path === path)
+        if (model) listener(model.id, fraction)
+      }),
+      notesReady: model.ready, defaultNotes: async () => (await notesModelList()).find(m => m.default)?.spec ?? 'default',
+      chooseNotes: async spec => {
+        try { return notesModelChoice(resolveNotesModel(spec, await notesModelList()), speechLocation) }
+        catch (error) { if (error instanceof NotesModelError) throw new CliFailure(error.code, error.message); throw error }
+      },
+      writeAgain: (id, instruction, choice) => writeAgain(id, instruction, { model: choice, instructionMax: 4000 }), askOnce: conversations.askOnce,
+    }), () => checkNotesSecret(loadSettings(settingsFile).notesAi, safeStorage)),
+  })
   // notes only for a meeting that exists: saving one for an unknown id would throw (its row must exist)
   const known = (id: unknown): id is string => isId(id) && !!store.meeting(id)
   ipcMain.handle('notes:get', (_e, id: unknown) => (isId(id) ? notes.view(id) : undefined))
@@ -1585,16 +1702,17 @@ app.whenReady().then(() => {
   })
   ipcMain.handle('notes:stop', (_e, id: unknown) => { if (known(id)) return notes.stop(id) })
   // "Write again", from the note or an AI app; false when it can't start now
-  const writeAgain = (id: unknown, note: unknown): boolean => {
-    const instruction = rewriteNote(note)
-    if (!known(id) || instruction === undefined || transcriptionBusy(store.meeting(id)?.transcriptionState)) return false
+  const writeAgain = (id: unknown, note: unknown, options?: NotesModelOptions & { instructionMax?: 4000 }): boolean => {
+    const instruction = options?.instructionMax === 4000 ? text(note, 4000)?.trim() : rewriteNote(note)
+    if (!known(id) || instruction === undefined || store.meeting(id)?.state === 'recording' || resumingId === id || stopSavePending(id) || transcriptionBusy(store.meeting(id)?.transcriptionState) || ['waiting', 'writing'].includes(notes.view(id).status)) return false
     // stopped while it was finished off after its recording: the rest of that first, then the summary
-    if (finishingPass.summarize(id, instruction)) return true
-    void notes.writeAgain(id, instruction, true)
+    if (!notes.retryDrafts(id)) return false
+    if (finishingPass.summarize(id, instruction, options)) return true
+    void notes.writeAgain(id, instruction, true, options)
     return true
   }
   ipcMain.handle('notes:write-again', (_e, id: unknown, note: unknown) => { writeAgain(id, note) })
-  app.on('will-quit', () => { void notes.stopGists(); engine.dispose(); if (searchEngine !== engine) searchEngine.dispose() })
+  app.on('will-quit', () => { closeCli(); void notes.stopGists(); engine.dispose(); if (searchEngine !== engine) searchEngine.dispose() })
   // an earlier quit or crash may have left parts unjoined: try again now
   const rejoined = rejoinInterrupted(join(userDataDir(), 'meetings'), async dir => {
     const id = basename(dir), meeting = store.meeting(id)
@@ -1635,6 +1753,7 @@ app.whenReady().then(() => {
   }
   // The active meeting keeps its id while paused and clears it on stop.
   const waitForRecordingChoice = recordingQuitGuard(() => activeMeeting()?.id, async signal => {
+    if (WINDOWLESS) return true
     showMain()
     const options = { type: 'question' as const, message: t('Stop recording and quit?'),
       buttons: [t('Cancel'), t('Stop and Quit')], defaultId: 0, cancelId: 0, noLink: true, signal }
@@ -1671,6 +1790,7 @@ app.whenReady().then(() => {
     void (async () => {
       const flushed = await flushRenderer()
       const saved = notes.retryDrafts()
+      if ((!flushed || !saved) && WINDOWLESS) { console.error('APP could not save notes while stopping without a display'); return }
       if (!flushed || !saved) {
         const options = { type: 'warning' as const, title: t("Yogurt couldn't finish saving"),
           message: t("Yogurt couldn't finish saving"), detail: t('Return to your notes to try again. Quitting now may discard your latest changes.'),
@@ -1957,7 +2077,7 @@ app.whenReady().then(() => {
   const updatesAvailable = updatesOn({ packaged: app.isPackaged, fake: isFake(), profile: !!process.env.YOGURT_USER_DATA, platform: process.platform, appImage: !!process.env.APPIMAGE,
     feed: app.isPackaged && existsSync(join(process.resourcesPath, 'app-update.yml')),
     preview: app.isPackaged && isPreviewBuild((() => { try { return readFileSync(join(app.getAppPath(), 'package.json'), 'utf8') } catch { return '' } })()) })
-  hookUpdates({ file: join(userDataDir(), 'settings.json'), available: updatesAvailable, recording: () => !!activeMeeting(), quiet: () => !!quietStart?.quiet(),
+  hookUpdates({ file: join(userDataDir(), 'settings.json'), available: updatesAvailable && !WINDOWLESS, recording: () => !!activeMeeting(), quiet: () => !!quietStart?.quiet(),
     // fake mode: a test pretends a version downloaded
     fake: isFake() && process.env.YOGURT_FAKE_UPDATE ? { version: process.env.YOGURT_FAKE_UPDATE, restarted: () => { updateRestarts++ } } : undefined })
     .catch((err) => console.warn("couldn't start looking for new versions", err))

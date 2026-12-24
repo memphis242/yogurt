@@ -1,4 +1,5 @@
 {
+  "Yogurt is still stopping. Wait a moment, then open it again.": "Yogurt এখনও বন্ধ হচ্ছে। একটু অপেক্ষা করে আবার খুলুন।",
   "Add shortcut": "শর্টকাট যোগ করুন",
   "Allow notifications": "নোটিফিকেশনের অনুমতি দিন",
   "Helps Yogurt tell which speaker is you and spell your name right.": "কোন বক্তা আপনি তা চিনতে এবং আপনার নামের বানান ঠিক লিখতে Yogurt-কে সাহায্য করে।",
@@ -1334,5 +1335,12 @@
   "Move to…": "এখানে সরান…",
   "Folders it is in": "যে ফোল্ডারগুলোর ভেতরে আছে",
   "Folders inside": "ভেতরের ফোল্ডার",
-  "New folder “{name}”": "নতুন ফোল্ডার “{name}”"
+  "New folder “{name}”": "নতুন ফোল্ডার “{name}”",
+  "Speech model": "বক্তৃতার মডেল",
+  "On this computer": "এই কম্পিউটারে আছে",
+  "Downloads {size}": "{size} ডাউনলোড হবে",
+  "Unavailable: {reason}": "উপলভ্য নয়: {reason}",
+  "Transcribe again with {model}?": "{model} দিয়ে আবার প্রতিলিপি তৈরি করবেন?",
+  "Yogurt will listen to this recording again with this model and replace the transcript when it is ready, keeping the current transcript until then.": "Yogurt এই মডেল দিয়ে রেকর্ডিংটি আবার শুনবে এবং প্রস্তুত হলে প্রতিলিপি প্রতিস্থাপন করবে; ততক্ষণ বর্তমান প্রতিলিপি থাকবে।",
+  "The model downloads first ({size}).": "প্রথমে মডেলটি ডাউনলোড হবে ({size})।"
 }

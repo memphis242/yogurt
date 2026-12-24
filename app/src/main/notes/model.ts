@@ -3,6 +3,9 @@ import { GraphicsFullError, GraphicsGaveUpError, type Engine } from '../engine'
 import { ModelLoad } from './modelLoad'
 import type { Llm } from './enhance'
 import { readInSteps } from './readAhead'
+import type { NotesChoice } from '../notesModels'
+
+export type NotesModelOptions = { model?: NotesChoice }
 
 /**
  * How much of what the model holds a new prompt still starts with, for the log: a long meeting's notes start within
@@ -31,6 +34,7 @@ const before = (pairs: string[] = []): EngineMessage[] => pairs.map((content, i)
 export function createNotesModel(o: { engine: Engine; modelPath: () => string | undefined; onLoaded?: (path: string) => void
   /** the context to load with (smaller on a Mac with little memory; notes split a long meeting into parts to fit) */
   contextSize?: number
+  modelSpec?: (path: string) => string
   /** let go of what must not sit in memory next to the model (whisper-server on a Mac with little memory) */
   beforeLoad?: () => Promise<void>
 }) {
@@ -40,9 +44,9 @@ export function createNotesModel(o: { engine: Engine; modelPath: () => string | 
   let held = ''
   o.engine.onExit(() => { loaded = undefined; held = '' })
 
-  const ensure = async (signal?: AbortSignal): Promise<{ path: string; contextSize: number }> => {
+  const ensure = async (signal?: AbortSignal, options?: NotesModelOptions): Promise<{ path: string; contextSize: number }> => {
     signal?.throwIfAborted()
-    const path = o.modelPath()
+    const path = options?.model?.path ?? o.modelPath()
     if (!path) throw new Error('No notes model yet')
     if (loaded?.path === path) return loaded
     return loading.run(path, signal, async stop => {
@@ -67,14 +71,15 @@ export function createNotesModel(o: { engine: Engine; modelPath: () => string | 
     if (e instanceof GraphicsFullError && full < FULL_TRIES) return again(run, ok, full + 1)
     return run()
   })
-  const load = (signal?: AbortSignal) => again(() => ensure(signal), () => !signal?.aborted)
+  const load = (signal?: AbortSignal, options?: NotesModelOptions) => again(() => ensure(signal, options), () => !signal?.aborted)
 
   return {
     /** the model, loaded; a stopped job's signal stops what it is writing */
-    async llm(signal?: AbortSignal): Promise<Llm> {
-      const m = await load(signal)
+    async llm(signal?: AbortSignal, options?: NotesModelOptions): Promise<Llm> {
+      const m = await load(signal, options)
       return {
         contextSize: m.contextSize,
+        modelSpec: () => options?.model?.spec ?? o.modelSpec?.(m.path) ?? `local:${m.path.replace(/\\/g, '/').split('/').pop()}`,
         ...(o.engine.agent ? { agent: (request, onToken, stop) => { held = ''; return o.engine.agent!(request, onToken, stop ?? signal) } } : {}),
         count: (texts) => o.engine.count(texts, signal),
         chat: (prompt, onToken, opts) => {
@@ -87,7 +92,7 @@ export function createNotesModel(o: { engine: Engine; modelPath: () => string | 
           const ask = () => o.engine.chat({ messages, ...(opts?.maxTokens ? { maxTokens: opts.maxTokens } : {}), ...(opts?.temperature !== undefined ? { temperature: opts.temperature } : {}) }, (t) => { wrote = true; onToken(t) }, signal)
           // no word came on the graphics card: loaded again without it, and asked again (nothing was shown yet)
           let first = true
-          return again(async () => { if (!first) await ensure(signal); first = false; return ask() }, () => !wrote && !signal?.aborted)
+          return again(async () => { if (!first) await ensure(signal, options); first = false; return ask() }, () => !wrote && !signal?.aborted)
             .then((r) => { if (!signal?.aborted) held = messages[0].content; return r })
         },
         readAhead: async (text, stop) => {
@@ -104,7 +109,7 @@ export function createNotesModel(o: { engine: Engine; modelPath: () => string | 
     },
     loaded: () => loaded?.path,
     /** the next llm() loads the model first (it isn't loaded, or a better one landed) */
-    needsLoad: () => { const path = o.modelPath(); return !!path && loaded?.path !== path },
+    needsLoad: (options?: NotesModelOptions) => { const path = options?.model?.path ?? o.modelPath(); return !!path && loaded?.path !== path },
   }
 }
 export type NotesModel = ReturnType<typeof createNotesModel>

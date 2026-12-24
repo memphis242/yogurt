@@ -94,6 +94,10 @@ Yogurt writes summaries, titles and Ask's answers with its own model on your com
 
 A link only opens a meeting: it can't record, change or delete anything. If the meeting is gone, the link opens your meeting list.
 
+## From a terminal
+
+The `yogurt` command lists, reads and searches your meetings from a terminal, for example over SSH to the computer Yogurt runs on. It is built from the source: see [The `yogurt` command](cli.md).
+
 ## Dictation
 
 Mac and Windows. Turn on **Settings → Dictation**, then press the shortcut (⌘⇧Space on a Mac, Ctrl+Shift+Space on Windows) in any app and hold it while you talk, or tap it to start and again to stop. Yogurt types what you said where you were typing, with the same speech model your meetings use, and keeps a list of what you dictated in Settings. Press Escape twice to cancel. Names and words you added in Language settings are spelled your way. On a Mac, Yogurt needs Accessibility to paste for you; until it has it, you can copy your words from Recent dictations. Nothing you say leaves your computer. Not available on Linux.

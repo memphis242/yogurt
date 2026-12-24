@@ -1,4 +1,5 @@
 {
+  "Yogurt is still stopping. Wait a moment, then open it again.": "Yogurt עדיין נסגר. המתן רגע ואז פתח אותו שוב.",
   "Add shortcut": "הוספת קיצור דרך",
   "Allow notifications": "אפשר עדכונים",
   "Helps Yogurt tell which speaker is you and spell your name right.": "עוזר ל-Yogurt לזהות מי מהדוברים הוא אתה ולאיית את שמך נכון.",
@@ -1388,5 +1389,12 @@
   "Move to…": "העברה אל…",
   "Folders it is in": "התיקיות שהיא נמצאת בהן",
   "Folders inside": "תיקיות בתוכה",
-  "New folder “{name}”": "תיקייה חדשה “{name}”"
+  "New folder “{name}”": "תיקייה חדשה “{name}”",
+  "Speech model": "מודל דיבור",
+  "On this computer": "במחשב הזה",
+  "Downloads {size}": "הורדה של {size}",
+  "Unavailable: {reason}": "לא זמין: {reason}",
+  "Transcribe again with {model}?": "לתמלל שוב עם {model}?",
+  "Yogurt will listen to this recording again with this model and replace the transcript when it is ready, keeping the current transcript until then.": "Yogurt יאזין שוב להקלטה עם המודל הזה ויחליף את התמלול כשהוא יהיה מוכן; התמלול הנוכחי יישאר עד אז.",
+  "The model downloads first ({size}).": "המודל יורד תחילה ({size})."
 }

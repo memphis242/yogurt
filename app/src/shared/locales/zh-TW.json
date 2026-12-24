@@ -1,4 +1,5 @@
 {
+  "Yogurt is still stopping. Wait a moment, then open it again.": "Yogurt 仍在關閉中。請稍候片刻，然後重新開啟。",
   "Add shortcut": "新增快速鍵",
   "Allow notifications": "允許通知",
   "Helps Yogurt tell which speaker is you and spell your name right.": "幫助 Yogurt 辨認哪位發言者是你，並正確拼寫你的名字。",
@@ -1298,5 +1299,12 @@
   "Move to…": "移動到…",
   "Folders it is in": "所在的資料夾",
   "Folders inside": "其中的資料夾",
-  "New folder “{name}”": "新增資料夾「{name}」"
+  "New folder “{name}”": "新增資料夾「{name}」",
+  "Speech model": "語音模型",
+  "On this computer": "已在這部電腦上",
+  "Downloads {size}": "下載 {size}",
+  "Unavailable: {reason}": "無法使用：{reason}",
+  "Transcribe again with {model}?": "使用 {model} 重新轉錄？",
+  "Yogurt will listen to this recording again with this model and replace the transcript when it is ready, keeping the current transcript until then.": "Yogurt 會使用此模型重新聆聽這段錄音，並在轉錄完成後取代目前的轉錄，在此之前目前的轉錄會保留。",
+  "The model downloads first ({size}).": "將先下載模型（{size}）。"
 }

@@ -38,9 +38,9 @@ it('stages a replacement durably and keeps the old transcript and summary throug
  expect(store.notes(id).enhanced).toBe('Edited summary');expect(summarize).not.toHaveBeenCalled()
 })
 it('waits for the model, yields to a recording and resumes without clearing partial lines',async()=>{
- const id=note().id;model=false;await jobs.start(id);expect(store.meeting(id)?.transcriptionState).toBe('waiting-model');expect(transcribe).not.toHaveBeenCalled()
+ const id=note().id;model=false;await jobs.start(id);expect(store.meeting(id)?.transcriptionState).toBe('waiting-model');expect(transcribe).not.toHaveBeenCalled();expect(jobs.busy()).toBe(false)
  transcribe.mockImplementationOnce(async(_id,_tracks,options)=>{store.addSegments([line(id)]);return new Promise(resolve=>options.signal.addEventListener('abort',()=>resolve(false),{once:true}))})
- model=true;jobs.resume();await vi.waitFor(()=>expect(store.segments(id)).toHaveLength(1));recording=true;jobs.pause();await vi.waitFor(()=>expect(jobs.owns(id)).toBe(false))
+ model=true;jobs.resume();await vi.waitFor(()=>expect(store.segments(id)).toHaveLength(1));expect(jobs.busy()).toBe(true);recording=true;jobs.pause();await vi.waitFor(()=>expect(jobs.owns(id)).toBe(false))
  expect(store.meeting(id)?.transcriptionPending).toBe(true);expect(store.segments(id)).toHaveLength(1)
  recording=false;jobs.resume();await vi.waitFor(()=>expect(store.meeting(id)?.transcriptionState).toBe('done'));expect(transcribe.mock.calls.at(-1)?.[2].fromMs).toEqual({them:100})
 })
@@ -227,4 +227,65 @@ it('cancels a queued language replacement without leaving a request to run again
  const id=note().id;store.addSegments([line(id)]);model=false
  await jobs.start(id,true,'ja');jobs.stop(id);model=true;await jobs.pump()
  expect(store.meeting(id)?.transcriptionSpoken).toBeUndefined();expect(transcribe).not.toHaveBeenCalled();expect(store.segments(id)).toHaveLength(1)
+})
+
+it('holds a chosen model across a queue restart and passes its exact id when its file arrives',async()=>{
+ const id=note().id;store.addSegments([line(id,0,100,'Original')])
+ let chosenReady=false
+ const create=()=>createSavedTranscriptions({store,ready:()=>true,modelReady:chosen=>chosen==='file:custom.bin'&&chosenReady,recording:()=>false,
+  tracks:async()=>({them:(async function*(){yield new Float32Array(1600)})()}),transcribe,summarize,changed})
+ jobs=create()
+ expect(await jobs.start(id,false,undefined,'file:custom.bin')).toBe(false)
+ expect(await jobs.start(id,true,undefined,'file:custom.bin')).toBe(true)
+ expect(store.meeting(id)).toMatchObject({transcriptionModel:'file:custom.bin',transcriptionState:'waiting-model'})
+ expect(transcribe).not.toHaveBeenCalled()
+ jobs.shutdown();jobs=create();await jobs.pump();expect(transcribe).not.toHaveBeenCalled()
+ transcribe.mockImplementationOnce(async(_id,_tracks,options)=>{expect(options.model).toBe('file:custom.bin');options.save([line(id,0,100,'Chosen words')]);return true})
+ chosenReady=true;await jobs.pump()
+ expect(store.meeting(id)).toMatchObject({transcriptionState:'done',transcribedWith:'file:custom.bin'})
+ expect(store.meeting(id)?.transcriptionModel).toBeUndefined()
+ expect(store.segments(id).map(s=>s.text)).toEqual(['Chosen words'])
+})
+it('cancels a chosen-model replacement on failure and retains the original transcript model',async()=>{
+ const id=note().id;store.addSegments([line(id,0,100,'Original')]);store.updateMeeting(id,{transcribedWith:'original'})
+ jobs=createSavedTranscriptions({store,ready:()=>true,modelReady:()=>true,recording:()=>false,
+  tracks:async()=>({them:(async function*(){yield new Float32Array(1600)})()}),transcribe,summarize,changed})
+ transcribe.mockImplementationOnce(async(_id,_tracks,options)=>{options.save([line(id,0,100,'Draft')]);throw new Error('Model cannot read the file')})
+ await jobs.start(id,true,undefined,'chosen');await vi.waitFor(()=>expect(store.meeting(id)?.transcriptionState).toBe('error'))
+ expect(store.meeting(id)?.transcriptionModel).toBeUndefined();expect(store.meeting(id)?.transcribedWith).toBe('original')
+ expect(store.transcriptionDraft(id)).toEqual([]);expect(store.segments(id).map(s=>s.text)).toEqual(['Original'])
+})
+
+it('pumps a waiting model that arrives while an earlier recording is still being transcribed',async()=>{
+ let ready=false,release!:()=>void
+ jobs=createSavedTranscriptions({store,ready:()=>true,modelReady:()=>ready,recording:()=>false,
+  tracks:async()=>({them:(async function*(){yield new Float32Array(1600)})()}),transcribe,summarize,changed})
+ const first=note().id
+ transcribe.mockImplementationOnce(()=>new Promise<boolean>(resolve=>{release=()=>resolve(true)}))
+ await jobs.start(first);await vi.waitFor(()=>expect(transcribe).toHaveBeenCalledOnce())
+ const second=note().id;store.addSegments([line(second)])
+ await jobs.start(second,true,undefined,'chosen');store.updateMeeting(second,{transcriptionState:'waiting-model'})
+ transcribe.mockImplementationOnce(async(_id,_tracks,options)=>{options.save([line(second,0,100,'Replacement')]);return true})
+ ready=true;await jobs.pump();release()
+ await vi.waitFor(()=>expect(store.meeting(second)).toMatchObject({transcriptionState:'done',transcribedWith:'chosen'}))
+})
+
+it('shows a failed replacement on a note whose original transcript is still complete',()=>{
+ expect(noteTranscriptNotice({transcriptionState:'error',transcriptionPending:false},{recording:false,hasAudio:true,hasTranscript:true,run:()=>{},upload:()=>{}})).toMatchObject({kind:'transcribe',state:'error',disabled:false})
+})
+
+it('records the actual default reader and completion time for initial and replacement runs',async()=>{
+ const id=note().id
+ transcribe.mockImplementation(async(_id,_tracks,options)=>{
+   const lines=[line(id,0,200,'The actual reading')]
+   if(options.save)options.save(lines);else store.addSegments(lines)
+   options.completed('actual-default',123456)
+   return true
+ })
+ await jobs.start(id)
+ await vi.waitFor(()=>expect(jobs.owns(id)).toBe(false))
+ expect(store.meeting(id)).toMatchObject({transcribedWith:'actual-default',transcribedAt:123456})
+ await jobs.start(id,true,undefined,'requested')
+ await vi.waitFor(()=>expect(jobs.owns(id)).toBe(false))
+ expect(store.meeting(id)).toMatchObject({transcribedWith:'actual-default',transcribedAt:123456,transcriptionState:'done'})
 })

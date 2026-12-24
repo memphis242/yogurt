@@ -1,4 +1,5 @@
 {
+  "Yogurt is still stopping. Wait a moment, then open it again.": "Yogurt håller fortfarande på att stängas. Vänta en stund och öppna det sedan igen.",
   "Add shortcut": "Lägg till kortkommando",
   "Allow notifications": "Tillåt notiser",
   "Helps Yogurt tell which speaker is you and spell your name right.": "Hjälper Yogurt att känna igen dig bland dem som pratar och stava ditt namn rätt.",
@@ -1376,5 +1377,12 @@
   "Move to…": "Flytta till …",
   "Folders it is in": "Mappar den ligger i",
   "Folders inside": "Mappar i den",
-  "New folder “{name}”": "Ny mapp ”{name}”"
+  "New folder “{name}”": "Ny mapp ”{name}”",
+  "Speech model": "Talmodell",
+  "On this computer": "På den här datorn",
+  "Downloads {size}": "Hämtar {size}",
+  "Unavailable: {reason}": "Inte tillgänglig: {reason}",
+  "Transcribe again with {model}?": "Transkribera igen med {model}?",
+  "Yogurt will listen to this recording again with this model and replace the transcript when it is ready, keeping the current transcript until then.": "Yogurt lyssnar på inspelningen igen med den här modellen och ersätter transkriptionen när den är klar; den nuvarande transkriptionen behålls tills dess.",
+  "The model downloads first ({size}).": "Modellen hämtas först ({size})."
 }

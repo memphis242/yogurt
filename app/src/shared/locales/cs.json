@@ -1,4 +1,5 @@
 {
+  "Yogurt is still stopping. Wait a moment, then open it again.": "Yogurt se stále ukončuje. Chvíli počkejte a pak jej znovu otevřete.",
   "Add shortcut": "Přidat zkratku",
   "Allow notifications": "Povolit oznámení",
   "Helps Yogurt tell which speaker is you and spell your name right.": "Pomáhá Yogurtu poznat, který mluvčí jste vy, a správně napsat vaše jméno.",
@@ -1435,5 +1436,12 @@
   "Move to…": "Přesunout do…",
   "Folders it is in": "Složky, ve kterých je",
   "Folders inside": "Složky uvnitř",
-  "New folder “{name}”": "Nová složka „{name}“"
+  "New folder “{name}”": "Nová složka „{name}“",
+  "Speech model": "Model řeči",
+  "On this computer": "V tomto počítači",
+  "Downloads {size}": "Stáhne se {size}",
+  "Unavailable: {reason}": "Nedostupné: {reason}",
+  "Transcribe again with {model}?": "Přepsat znovu pomocí {model}?",
+  "Yogurt will listen to this recording again with this model and replace the transcript when it is ready, keeping the current transcript until then.": "Yogurt si tuto nahrávku znovu poslechne s tímto modelem a po dokončení přepis nahradí; do té doby zůstane současný přepis zachován.",
+  "The model downloads first ({size}).": "Nejprve se stáhne model ({size})."
 }

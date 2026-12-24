@@ -1,8 +1,12 @@
 /** Why this Yogurt is running, so a log says what opened it and an AI app's start can stay out of the way (#147) */
-export type StartReason = 'login' | 'ai-app' | 'update' | 'user'
+export type StartReason = 'login' | 'ai-app' | 'cli' | 'update' | 'user'
 
 /** what yogurt-mcp passes, next to --hidden, when an AI app starts Yogurt */
 export const AI_APP_ARG = '--started-by=ai-app'
+export const CLI_ARG = '--started-by=cli'
+
+/** A desktop start needs its own display, so a windowless Yogurt steps aside for it. */
+export const stepsAside = (reason: StartReason): boolean => reason !== 'ai-app' && reason !== 'cli'
 
 /**
  * argv: Yogurt's own. env: YOGURT_STARTED_BY=ai-app also counts. parent: the program that started it, where the
@@ -10,6 +14,7 @@ export const AI_APP_ARG = '--started-by=ai-app'
  * --hidden alone is the login item (Windows, Linux); a Mac says so itself (openedAtLogin). --updated is the installer.
  */
 export function startReason(o: { argv: string[]; env: Record<string, string | undefined>; parent?: string; openedAtLogin?: boolean }): StartReason {
+  if (o.argv.includes(CLI_ARG) || o.env.YOGURT_STARTED_BY === 'cli') return 'cli'
   if (o.argv.includes(AI_APP_ARG) || o.env.YOGURT_STARTED_BY === 'ai-app') return 'ai-app'
   if (o.argv.includes('--hidden') && /^yogurt-mcp(\.exe)?$/i.test(o.parent ?? '')) return 'ai-app'
   if (o.openedAtLogin || o.argv.includes('--hidden')) return 'login'

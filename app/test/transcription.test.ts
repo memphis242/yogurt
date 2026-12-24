@@ -12,7 +12,7 @@ import { noteTranscriptNotice } from '../src/renderer/src/components/Transcripti
 import type { Spoken } from '../src/shared/spoken'
 import type { TranscriptPartial } from '../src/shared/types'
 import { openStore, type Meeting, type Store } from '../src/main/store'
-import type { Line } from '../src/main/asr/transcribe'
+import { createTranscriber, type Line } from '../src/main/asr/transcribe'
 import { aec3 } from '../src/main/asr/aec3'
 import type { Chunk } from '../src/main/asr/chunker'
 
@@ -505,7 +505,7 @@ describe('when whisper cannot keep up', () => {
     const summarize = vi.fn()
     const jobs = createSavedTranscriptions({ store, ready: () => true, recording: () => !!activeMeeting(),
       tracks: async id => { await recordingFinished(id); return { them: (async function* () { yield tone(1) })() } },
-      transcribe: (id, tracks, options) => transcribeRecorded(id, tracks, undefined, options), summarize, changed: () => {} })
+      transcribe: (id, tracks, options) => transcribeRecorded(id, tracks, undefined, { ...options, model: undefined }), summarize, changed: () => {} })
     disposers.push(onMeetingStopSaved(() => jobs.resume()))
     const m = startMeeting({ title: 'Lunch', app: null, event: null })
     try {
@@ -974,4 +974,13 @@ describe('the Transcript tab from Stop to the summary', () => {
     store.updateMeeting(m.id, { state: 'done' }); open('summarized')
     expect(frames.filter(([, notice]) => notice)).toEqual([])
   })
+})
+
+it('records the known reader and completion time of a live transcript', async () => {
+  const read = createTranscriber({ url: async () => 'http://speech', modelPath: () => '/actual.bin', language: () => 'en',
+    fetchFn: async () => new Response(JSON.stringify({ segments: [{ start: 0, end: 1, text: ' We ship Tuesday.' }] })) })
+  const r = rig('transcription-first', { transcriber: (chunk, _heard, options) => read(chunk, options) }), m = meeting()
+  r.begin(m); r.procs[0].say('them', 0)
+  await r.stop(m)
+  expect(store.meeting(m.id)).toMatchObject({ transcribedWith: 'file:actual.bin', transcribedAt: expect.any(Number) })
 })

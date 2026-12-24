@@ -62,12 +62,14 @@ describe('hookNotes', () => {
     let release!: () => void
     const s = setup({ needsLoad: true, load: new Promise<void>(resolve => { release = resolve }) })
     s.stop()
+    expect(s.notes.busy()).toBe(true)
     expect(s.notes.status(s.m.id)).toBe('transcribing')
     expect(s.changed).toHaveLength(1)
     s.transcribed()
     await until(() => expect(s.notes.status(s.m.id)).toBe('waiting'))
     expect(s.changed).toHaveLength(2)
     release(); await s.notes.written(s.m.id)
+    expect(s.notes.busy()).toBe(false)
     expect(s.notes.status(s.m.id)).toBeUndefined()
     expect(s.changed).toHaveLength(4)
   })
@@ -245,7 +247,7 @@ describe('hookNotes', () => {
     expect(s.sent.filter(v => v.reading).map(v => v.reading)).toEqual(['transcript', reading])
     expect(views.every(v => v.enhanced === saved && !v.draft)).toBe(true)
     expect(s.notes.view(id).reading).toBeUndefined()
-    expect(s.store.notes(id)).toEqual({ mine: '- ship tuesday', edited: true, enhanced: '## Plan\n- Review Monday and ship Tuesday.' })
+    expect(s.store.notes(id)).toEqual({ summaryModel: null, summarizedAt: expect.any(Number), mine: '- ship tuesday', edited: true, enhanced: '## Plan\n- Review Monday and ship Tuesday.' })
   })
 
   it('goes straight to writing when earlier notes already cover every part', async () => {
@@ -281,7 +283,7 @@ describe('hookNotes', () => {
     expect(s.prompts[0]).toContain('Check the final copy.')
     expect(s.prompts[0]).toContain('"Correct the date in Timing"')
     expect(s.prompts[0]).toContain('Keep everything else word for word')
-    expect(s.store.notes(s.m.id)).toEqual({ mine: '- ship tuesday', enhanced: first + '## Timing\n- Ship Tuesday.\n\n' + last, edited: true })
+    expect(s.store.notes(s.m.id)).toEqual({ summaryModel: null, summarizedAt: expect.any(Number), mine: '- ship tuesday', enhanced: first + '## Timing\n- Ship Tuesday.\n\n' + last, edited: true })
     expect(s.store.meeting(s.m.id)?.title).toBe(s.m.title)
     expect(s.notes.view(s.m.id).status).toBe('done')
   })
@@ -1253,7 +1255,7 @@ describe('notes replaced from another app (MCP)', () => {
     expect(s.changed.slice(before)).toEqual([s.m.id])
     expect(s.sent.at(-1)).toMatchObject({ replaced: { side: 'mine', from: 'typed here' }, saves: { mine: { revision: 4 } } })
     expect(s.notes.replace(s.m.id, 'enhanced', '## From Claude')).toBe('saved')
-    expect(s.store.notes(s.m.id)).toEqual({ mine: 'from Claude', enhanced: '## From Claude', edited: true })
+    expect(s.store.notes(s.m.id)).toEqual({ summaryModel: null, summarizedAt: null, mine: 'from Claude', enhanced: '## From Claude', edited: true })
     expect(s.sent.at(-1)).toMatchObject({ mine: 'from Claude', enhanced: '## From Claude', replaced: { side: 'enhanced', from: '' } })
     // the editor's next revision still saves
     expect(s.notes.setMine(s.m.id, 'typed again', 5).status).toBe('saved')

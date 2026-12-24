@@ -251,6 +251,7 @@ Meeting data stays local unless you share a note; Yogurt goes online for model d
 ## Development
 
 - [Build and run locally](docs/building.md)
+- [The `yogurt` command for a terminal](docs/cli.md)
 - [Contributing](CONTRIBUTING.md)
 
 ---

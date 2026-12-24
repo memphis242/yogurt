@@ -901,3 +901,17 @@ describe('optional better notes model', () => {
     expect(c.state.notesUpgradeChanging).toBeUndefined()
   })
 })
+
+it('downloads one chosen speech file once with verification and shared progress, without selecting it', async () => {
+  const rec = recorder(() => true), { c, root } = setup({ download: rec.deps })
+  const item = { url: smallUrl, sha256: catalog.asr[1].sha256, bytes: catalog.asr[1].bytes!, dir: join(root, 'asr'), fileName: name(smallUrl) }
+  const first = c.downloadSpeech(item), second = c.downloadSpeech(item)
+  expect(c.modelActivity().downloads.has(join(item.dir, item.fileName))).toBe(true)
+  await vi.waitFor(() => expect(rec.asked).toEqual([smallUrl]))
+  rec.release()
+  expect(await first).toBe(join(item.dir, item.fileName)); expect(await second).toBe(await first)
+  expect(existsSync(join(item.dir, item.fileName) + '.ok')).toBe(true)
+  expect(c.modelActivity().downloads.size).toBe(0); expect(c.installed()).toBeUndefined()
+  await c.downloadSpeech(item)
+  expect(rec.asked).toEqual([smallUrl])
+})

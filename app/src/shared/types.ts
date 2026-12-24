@@ -172,7 +172,8 @@ export type YogurtApi = {
     onDraft(cb:(meetingId:string)=>void):()=>void
     onReplaced(cb:(meetingId:string)=>void):()=>void
     canReread(meetingId:string):Promise<boolean>
-    run(meetingId:string,again:boolean,spoken?:import('./spoken').Spoken):Promise<boolean>
+    run(meetingId:string,again:boolean,spoken?:import('./spoken').Spoken,model?:string):Promise<boolean>
+    models():Promise<import('./cliProtocol').SpeechModelInfo[]>
     stop(meetingId:string):Promise<void>
     /** the meeting's lines; hidden: the echo lines hidden after the meeting too (each marked hidden); last: only the latest lines */
     get(meetingId: string, o?: { hidden?: boolean; last?: number }): Promise<Segment[]>

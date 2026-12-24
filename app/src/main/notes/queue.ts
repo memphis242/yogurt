@@ -14,7 +14,7 @@ export type JobKind = 'names' | 'enhance' | 'chat' | 'readahead' | 'index' | 'fo
 export type Job = (signal: AbortSignal) => Promise<void>
 
 type Entry = {
-  job: Job; kind: JobKind; meetingId?: string; cancelled?: boolean
+  job: Job; kind: JobKind; modelReady?: boolean; meetingId?: string; cancelled?: boolean
   /** put off (later): after the other work */
   late?: boolean
   /** Why a job is queued or paused, when known. Downloads and dictation are reported separately. */
@@ -97,16 +97,16 @@ export function createQueue(o: {
 
   const backlog = () => o.backlogMs?.() ?? 0
   /** The same gates decide whether a job can run and what to say while it waits. */
-  const heldElsewhere = (kind: JobKind) => {
-    if (kind !== 'voices' && o.modelReady && !o.modelReady()) return 'download'
+  const heldElsewhere = (kind: JobKind, modelReady?: boolean) => {
+    if (!modelReady && kind !== 'voices' && o.modelReady && !o.modelReady()) return 'download'
     if ((o.smallMac || kind === 'index' || kind === 'folder' || kind === 'gist') && o.recording()) return 'recording'
     if (o.smallMac) return
     const ms = backlog()
     if (kind === 'readahead' && ms > READ_BACKLOG_MS) return 'backlog'
     if (ms > BACKLOG_MS || (yielded && ms >= RESUME_MS)) return 'backlog'
   }
-  const allowed = (kind: JobKind) => {
-    if (o.dictating?.() || (o.smallMac && releasing) || heldElsewhere(kind)) return false
+  const allowed = (kind: JobKind, modelReady?: boolean) => {
+    if (o.dictating?.() || (o.smallMac && releasing) || heldElsewhere(kind, modelReady)) return false
     yielded = false
     return true
   }
@@ -124,7 +124,7 @@ export function createQueue(o: {
     const now = new Set<string>()
     if (holding) {
       for (const e of pending) {
-        if (e.meetingId && !heldElsewhere(e.kind)) now.add(`${e.kind} ${e.meetingId}`)
+        if (e.meetingId && !heldElsewhere(e.kind, e.modelReady)) now.add(`${e.kind} ${e.meetingId}`)
       }
     }
     const turned = new Set<string>()
@@ -133,7 +133,7 @@ export function createQueue(o: {
     // A summary can be behind a different task even for the same meeting.
     for (const entry of pending) {
       if (!entry.onWait) continue
-      const reason = heldElsewhere(entry.kind)
+      const reason = heldElsewhere(entry.kind, entry.modelReady)
       const behind = running && !paused
       try { entry.onWait(reason === 'download' ? undefined : reason ?? (behind ? 'queued' : undefined)) }
       catch (e) { console.error('reporting a queued job failed', e) }
@@ -172,12 +172,12 @@ export function createQueue(o: {
     watching()
     if (running) return
     // a question first (someone is waiting on it), reading ahead only once nothing else can run
-    let i = waiting.findIndex((e) => e.kind === 'chat' && allowed(e.kind))
-    if (i === -1) i = waiting.findIndex((e) => !e.late && e.kind !== 'readahead' && e.kind !== 'index' && e.kind !== 'folder' && e.kind !== 'gist' && allowed(e.kind))
-    if (i === -1) i = waiting.findIndex((e) => e.late && e.kind !== 'gist' && allowed(e.kind))
-    if (i === -1) i = waiting.findIndex((e) => e.kind === 'readahead' && allowed(e.kind))
-    if (i === -1) i = waiting.findIndex((e) => (e.kind === 'index' || e.kind === 'folder') && allowed(e.kind))
-    if (i === -1) i = waiting.findIndex((e) => e.kind === 'gist' && allowed(e.kind))
+    let i = waiting.findIndex((e) => e.kind === 'chat' && allowed(e.kind, e.modelReady))
+    if (i === -1) i = waiting.findIndex((e) => !e.late && e.kind !== 'readahead' && e.kind !== 'index' && e.kind !== 'folder' && e.kind !== 'gist' && allowed(e.kind, e.modelReady))
+    if (i === -1) i = waiting.findIndex((e) => e.late && e.kind !== 'gist' && allowed(e.kind, e.modelReady))
+    if (i === -1) i = waiting.findIndex((e) => e.kind === 'readahead' && allowed(e.kind, e.modelReady))
+    if (i === -1) i = waiting.findIndex((e) => (e.kind === 'index' || e.kind === 'folder') && allowed(e.kind, e.modelReady))
+    if (i === -1) i = waiting.findIndex((e) => e.kind === 'gist' && allowed(e.kind, e.modelReady))
     if (i === -1) {
       if (!waiting.length) armIdle()
       else if (o.modelReady && !o.modelReady() && !saidWait) { saidWait = true; console.info('NOTES', 'waiting for the notes model to finish downloading') }
@@ -217,7 +217,7 @@ export function createQueue(o: {
       return speechWait = Promise.race([release(), cap]).finally(() => { clearTimeout(timer); speechWait = undefined })
     },
     /** meetingId: whose job it is, so deleting the meeting can drop it */
-    enqueue(job: Job, kind: JobKind, meetingId?: string, onWait?: Entry['onWait']): Promise<void> {
+    enqueue(job: Job, kind: JobKind, meetingId?: string, onWait?: Entry['onWait'], options?: { modelReady?: boolean }): Promise<void> {
       let resolve!: () => void, reject!: (e: unknown) => void
       const done = new Promise<void>((yes, no) => { resolve = yes; reject = no })
       // Not while a small Mac records; deleted meetings never receive new work.
@@ -230,7 +230,7 @@ export function createQueue(o: {
         const queued = waiting.find((x) => x.kind === 'index')
         if (queued) { resolve(); return queued.done }
       } else if (kind !== 'folder' && kind !== 'gist' && (running?.entry.kind === 'readahead' || running?.entry.kind === 'index' || running?.entry.kind === 'folder' || running?.entry.late)) running.abort.abort()
-      waiting.push({ job, kind, meetingId, done, resolve, reject, onWait })
+      waiting.push({ job, kind, meetingId, done, resolve, reject, onWait, modelReady: options?.modelReady })
       pump()
       return done
     },

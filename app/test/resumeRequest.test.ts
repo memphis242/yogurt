@@ -833,7 +833,7 @@ it('a meeting stopped while it was finished off shows no status, Continue transc
   expect(notice).toContain('Continue transcription')
   ;(transcript.notice as Extract<TranscriptNotice, { kind: 'transcribe' }>).run()
   await render()
-  expect(run).toHaveBeenCalledExactlyOnceWith(meeting.id, false, undefined)
+  expect(run).toHaveBeenCalledExactlyOnceWith(meeting.id, false, undefined, undefined)
   // the summary side, and the menu: Generate summary, not held back by the stopped transcript
   ;(find(tree, 'note-summary-tab')!.props.onClick as (event: { detail: number }) => void)({ detail: 0 })
   await render()
@@ -986,4 +986,27 @@ it('explains a dictation hold after Stop and leaves a separate transcription alo
   meeting = { ...meeting, transcriptionState: undefined }; meetingChanged()
   notesChanged({ ...notes }); await render(); await render()
   transcribing()
+})
+
+it('passes the picked speech model through the note action and marks the transcript model', async () => {
+  meeting = { ...meeting, state: 'done', transcribedWith: 'file:custom.bin' }; notes.status = 'idle'
+  transcriptGet.mockResolvedValue([{ id: 1, meetingId: meeting.id, track: 'them', startMs: 0, endMs: 900, text: 'Saved words', speaker: null }])
+  window.yogurt.audio.tracks = async () => ['them']
+  const run = vi.fn(async () => true); Object.assign(window.yogurt.transcript, { run })
+  await render(); await render()
+  ;(find(tree, 'note-transcript-toggle')!.props.onClick as (e: { detail: number }) => void)({ detail: 0 })
+  await render()
+  const menu = find(tree, 'SpeechModelMenu')!
+  expect(menu.props).toMatchObject({ current: 'file:custom.bin', disabled: false })
+  expect(await (menu.props.transcribe as (model: string) => Promise<boolean>)('whisper-large-v3-turbo-q5_0')).toBe(true)
+  expect(run).toHaveBeenCalledExactlyOnceWith(meeting.id, true, undefined, 'whisper-large-v3-turbo-q5_0')
+})
+it.each(['recording', 'no audio'])('hides the speech model picker with %s', async reason => {
+  meeting.state = reason === 'recording' ? 'recording' : 'done'; notes.status = 'idle'
+  transcriptGet.mockResolvedValue([{ id: 1, meetingId: meeting.id, track: 'them', startMs: 0, endMs: 900, text: 'Saved words', speaker: null }])
+  window.yogurt.audio.tracks = async () => reason === 'recording' ? ['them'] : []
+  await render(); await render()
+  ;(find(tree, 'note-transcript-toggle')!.props.onClick as (e: { detail: number }) => void)({ detail: 0 })
+  await render()
+  expect(find(tree, 'SpeechModelMenu')).toBeUndefined()
 })

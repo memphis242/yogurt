@@ -17,6 +17,8 @@ export { tidyNotes } from './tidy'
  */
 
 export type Llm = {
+  /** the model that wrote the result, read after chat so a fallback is included */
+  modelSpec?(): string | undefined
   /** tokens the loaded model can read at once */
   contextSize: number
   agent?: import('../library/agent').AgentModel['turn']

@@ -1,5 +1,6 @@
+import { notesAiSpec } from '../../shared/modelIdentity'
 import type { Llm } from '../notes/enhance'
-import type { NotesModel } from '../notes/model'
+import type { NotesModelOptions, NotesModel } from '../notes/model'
 import { guessTokens } from '../chat'
 import { CONTEXT } from '../../shared/engine-protocol'
 import { LOCAL_SERVERS, notesAiName, notesAiTool, type NotesAi } from '../../shared/notesAi'
@@ -57,7 +58,9 @@ export function createNotesRouter(o: {
     local: () => !chosen(),
     /** notes can be written: another AI is chosen, or this computer's model is in */
     ready: () => !!chosen() || o.localReady(),
-    async llm(signal?: AbortSignal): Promise<Llm> {
+    async llm(signal?: AbortSignal, options?: NotesModelOptions): Promise<Llm> {
+      if (options?.model?.path) return o.local.llm(signal, options)
+      if (options?.model?.ai) return { ...o.provider(options.model.ai, signal), modelSpec: () => options.model!.spec }
       const ai = chosen()
       if (!ai) return o.local.llm(signal)
       const backup = o.localReady()
@@ -77,6 +80,7 @@ export function createNotesRouter(o: {
         ...llm,
         contextSize: backup && o.backupContext ? Math.min(llm.contextSize, o.backupContext) : llm.contextSize,
         fallback: line,
+        modelSpec: () => local ? local.modelSpec?.() : notesAiSpec(ai),
         chat: async (prompt, onToken, opts) => {
           if (local) return local.chat(prompt, onToken, opts)
           let wrote = false
@@ -92,7 +96,7 @@ export function createNotesRouter(o: {
         },
       }
     },
-    needsLoad: () => !chosen() && !!o.local.needsLoad(),
+    needsLoad: (options?: NotesModelOptions) => options?.model ? !!options.model.path && !!o.local.needsLoad(options) : !chosen() && !!o.local.needsLoad(),
     unload: () => o.local.unload(),
     loaded: () => o.local.loaded(),
     problem: () => { const ai = chosen(); return ai && last?.choice === choiceOf(ai) ? last.message : undefined },

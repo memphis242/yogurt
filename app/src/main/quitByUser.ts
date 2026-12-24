@@ -72,12 +72,13 @@ export function quitting(dir: string) {
 }
 
 /**
- * At start: any start but an AI app's clears the mark. True: an AI app started Yogurt after the person quit it
+ * A command start leaves the mark as it found it. Other desktop starts clear it. True: an AI app started Yogurt after the person quit it
  * (a yogurt-mcp from before the mark), so this Yogurt stops at once.
  */
 export function started(dir: string, reason: StartReason): boolean {
   const file = join(dir, QUIT_MARKER)
   if (reason === 'ai-app') return existsSync(file)
+  if (reason === 'cli') return false
   try { rmSync(file, { force: true }) } catch (e) { console.error('APP could not clear the quit', e) }
   return false
 }

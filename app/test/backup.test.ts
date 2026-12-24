@@ -149,7 +149,7 @@ describe('backup merge', () => {
     // a meeting that was still recording in the backup comes back stopped, like after a crash
     expect(into.meeting('m1')).toMatchObject({ title: 'Old one', language: null, state: 'stopped' })
     expect(into.segments('m1')).toMatchObject([{ text: 'hello from the past', hidden: false }])
-    expect(into.notes('m1')).toEqual({ mine: 'old notes', enhanced: null, edited: false })
+    expect(into.notes('m1')).toEqual({ summaryModel: null, summarizedAt: null, mine: 'old notes', enhanced: null, edited: false })
     expect(into.search('past', 10).map((h) => h.meetingId)).toEqual(['m1'])
   })
 

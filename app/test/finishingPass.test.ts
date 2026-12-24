@@ -37,7 +37,7 @@ const part = (from: string, to: string) => {
   return main.slice(begin, end)
 }
 const HANDLERS = transpileModule(
-  part("  ipcMain.handle('transcript:run',", "  ipcMain.handle('meetings:resume',") + part('  const writeAgain = (id: unknown, note: unknown): boolean => {', "  app.on('will-quit', () => { void notes.stopGists()"),
+  part("  ipcMain.handle('transcript:run',", "  ipcMain.handle('meetings:resume',") + part('  const writeAgain = (', "  app.on('will-quit', () => {"),
   { compilerOptions: { target: ScriptTarget.ES2022, module: ModuleKind.ESNext } }).outputText
 function windowHandlers(deps: Record<string, unknown>) {
   const made = new Map<string, (event: unknown, ...args: unknown[]) => unknown>(), sender = {}
@@ -204,7 +204,7 @@ function app(o: {
 
   const jobs = createSavedTranscriptions({ store, ready: () => true, recording: () => !!activeMeeting(), live: transcriptOpen,
     tracks: async (id) => { await recordingFinished(id); return { me: saved('me'), them: saved('them') } },
-    transcribe: async (id, tracks, options) => { await callNames.finished(id); return transcribeRecorded(id, tracks, undefined, { ...options, nameOf: callNames.savedNames(id) }) },
+    transcribe: async (id, tracks, options) => { await callNames.finished(id); return transcribeRecorded(id, tracks, undefined, { ...options, model: undefined, nameOf: callNames.savedNames(id) }) },
     changed: () => {}, transcribed: (id) => { if (!pass.transcribed(id)) void voices.run(id) },
     summarize: (id) => { void voices.forSummary(id).then(() => notes.writeAgain(id)) } })
   cleanup.push(async () => { tailWaits = false; tail.open(); voicesHeld.open(); summaryHeld.open(); readAheadHeld.open(); const on = activeMeeting(); if (on) { stopMeeting(on.id); await recordingFinished(on.id) } jobs.shutdown(); await until(() => expect(transcribing()).toBe(false)) })
@@ -216,7 +216,7 @@ function app(o: {
     finish: (id, voiced, summary) => notes.finishOff(id, voiced, summary), changed: () => {} })
   cleanup.push(onMeetingStart((m) => pass.forget(m.id)))
 
-  const call = windowHandlers({ store, notes, savedTranscriptions: jobs, finishingPass: pass, uploads: { preparing: () => undefined }, stopSavePending: () => false,
+  const call = windowHandlers({ resumingId: undefined, store, notes, savedTranscriptions: jobs, finishingPass: pass, uploads: { preparing: () => undefined }, stopSavePending: () => false,
     isId: (x: unknown) => typeof x === 'string', known: (x: unknown) => typeof x === 'string' && !!store.meeting(x), canReread: () => true, transcriptionBusy, isSpoken, rewriteNote })
 
   /** a meeting recorded from its first word to its last, the call app read all the way */

@@ -43,6 +43,7 @@ import { People } from '../components/People'
 import { NoteDate } from '../components/NoteDate'
 import { StartRecording } from '../components/StartRecording'
 import { SpokenMenu } from '../components/SpokenMenu'
+import { SpeechModelMenu } from '../components/SpeechModelMenu'
 import type { Spoken } from '../../../shared/spoken'
 import { RecordingHint } from '../components/RecordingHint'
 import { FolderChip, FolderPicker, type FolderSuggestion } from '../components/FolderPicker'
@@ -426,12 +427,12 @@ export function Note({ id, onTitleChange, at, folderSuggestion, onSource, onResu
     void window.yogurt.notes.writeAgain(id, note)
   }
   const hasSummary = !!notes.enhanced?.trim()
-  const runTranscript=async(again=false,spoken?:Spoken)=>{
+  const runTranscript=async(again=false,spoken?:Spoken,model?:string)=>{
     if(!await saveAll())return false
     try {
-      const started=await window.yogurt.transcript.run(id,again,spoken)
+      const started=await window.yogurt.transcript.run(id,again,spoken,model)
       if(started)setPrimary('transcript')
-      else if(spoken!==undefined)toasts.add({ type: 'error',title:t("Yogurt couldn't transcribe this file.")})
+      else if(spoken!==undefined||model!==undefined)toasts.add({ type: 'error',title:t("Yogurt couldn't transcribe this file.")})
       return started
     } catch {toasts.add({ type: 'error',title:t("Yogurt couldn't transcribe this file.")});return false}
   }
@@ -519,7 +520,7 @@ export function Note({ id, onTitleChange, at, folderSuggestion, onSource, onResu
             </div>
             {transcriptWorking && <span id="note-transcript-phase" hidden>{hold ?? t('Transcribing…')}</span>}
             {hasEnhanced && (displayedProcessing || modelWaiting) && <span id="note-summary-phase" hidden>{displayedSummary?.description ?? summaryLabel ?? t('Transcribing…')}</span>}
-            {primary === 'transcript' && <div className="note-primary-tools">{!trashed && <SpokenMenu id={id} recording={recording} transcribe={spoken => runTranscript(true,spoken)} />}<div ref={setTranscriptToolbar} className="note-transcript-tools" /></div>}
+            {primary === 'transcript' && <div className="note-primary-tools">{!trashed && <SpokenMenu id={id} recording={recording} transcribe={spoken => runTranscript(true,spoken)} />}{!trashed && !recording && hasAudio && hasTranscript && <SpeechModelMenu key={id} id={id} current={m.transcribedWith} disabled={!!transcriptReason || transcribing} transcribe={model => runTranscript(true,undefined,model)} />}<div ref={setTranscriptToolbar} className="note-transcript-tools" /></div>}
             <span data-testid="note-tab-indicator" className="note-tab-indicator" aria-hidden="true" />
           </div>
         </div>

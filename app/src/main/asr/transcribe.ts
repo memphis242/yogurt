@@ -13,6 +13,12 @@ export type Line = Omit<Segment, 'id' | 'meetingId' | 'speaker'> & {
   /** whisper's words with their times (live view only, never saved) */
   words?: Array<{ text: string; startMs: number; endMs: number }>
 }
+const readingModels = new WeakMap<Line[], string>()
+export const modelOfReading = (lines: Line[]) => readingModels.get(lines)
+const lineModels = new WeakMap<Line, string>()
+export const modelOfLine = (line: Line) => lineModels.get(line)
+const markModel = (lines: Line[], path?: string) => { if (path) { readingModels.set(lines, path); for (const line of lines) lineModels.set(line, path) } return lines }
+
 /** partial: a quick greedy reading of a chunk still being spoken (shown, never saved); the default is the careful beam search */
 export type Transcribe = (c: Chunk, o?: { partial?: boolean }) => Promise<Line[]>
 
@@ -69,6 +75,7 @@ export function wholeSegments(segments: Heard[]): Heard[] {
 
 /** One speech server: where it is, and what to do when a request to it fails or finishes */
 export type Target = {
+  modelPath?: () => string
   /** where the server is; starts it if need be */
   url: () => Promise<string>
   /** a request failed: bring the server back (true) or give up (false). Asked on each failed call; the server decides how often it agrees. */
@@ -197,6 +204,7 @@ export type ParakeetReading = { lines: Line[]; text: string; /** the server's ow
  */
 export function createParakeetReader(t: Target, o: { signal?: AbortSignal; fetchFn?: typeof fetch } = {}): (c: Chunk, opt?: { partial?: boolean }) => Promise<ParakeetReading> {
   return async (c, opt) => {
+    const path = t.modelPath?.()
     const tokens: ParakeetToken[] = []
     const said: string[] = []
     for (const pass of parakeetPasses(c.samples)) {
@@ -205,7 +213,7 @@ export function createParakeetReader(t: Target, o: { signal?: AbortSignal; fetch
       const at = pass.offset / 16000
       for (const k of body.tokens ?? []) tokens.push({ text: String(k.text ?? ''), start: at + Number(k.start), end: at + Number(k.end), logprob: Number(k.logprob) })
     }
-    const lines = linesOf(c, parakeetSegments(tokens), '')
+    const lines = markModel(linesOf(c, parakeetSegments(tokens), ''), path)
     // tokens a second of clear speech where that is known: a chunk is cut at pauses of 1 s, so a slow talker's shorter pauses are in it
     const spoken = (c.clearMs ?? 0) >= GARBAGE_MIN_CLEAR_MS ? c.clearMs! / 1000 : c.samples.length / 16000
     return { lines, text: joinSaid(lines.map((l) => l.text)), said: joinSaid(said), ...garbageSignal(tokens, spoken) }
@@ -264,8 +272,9 @@ export function createTranscriber(o: Opts): Transcribe {
     // a language guess nobody reads costs a second pass of the encoder, about a third of the request
     if (!guess) fields.no_language_probabilities = 'true'
     if (prompt) fields.prompt = prompt
+    const path = target.modelPath?.()
     const body = (await post(target, c.samples, fields, { signal: o.signal, fetchFn: o.fetchFn, timed: !partial })) as Verbose
-    const lines = linesOf(c, body.segments ?? [], prompt)
+    const lines = markModel(linesOf(c, body.segments ?? [], prompt), path)
     return { lines, text: joinSaid(lines.map((l) => l.text)), language: body.detected_language ?? body.language ?? 'auto', prob: body.detected_language_probability ?? 0 }
   }
 
@@ -442,7 +451,7 @@ export function createTranscriber(o: Opts): Transcribe {
     const language = o.language?.() ?? locked[c.track] ?? evidence[c.track]?.language
     const kept = lines.filter((l) => !isPhantom({ text: l.text, level: lineLevel(levels, c.startMs, l.startMs, l.endMs), language }))
     if (!opt?.partial && kept.length < lines.length) console.info(`ASR ${c.track}: ${lines.length - kept.length} short line(s) with no speech under them dropped`)
-    return kept
+    return markModel(kept, modelOfReading(lines))
   }
 
   /** a track is locked on a language: with Parakeet, that says who reads it from here on */

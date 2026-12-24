@@ -6,7 +6,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { AUDIO_SPEAKER } from '../src/shared/audioUpload'
 import { transcriptSpeaker } from '../src/shared/transcript'
 import { previousSpeaker } from '../src/shared/transcriptReplacement'
-import { openStore, type Store } from '../src/main/store'
+import { openStore, Store } from '../src/main/store'
 
 const dirs: string[] = []
 const stores: Store[] = []
@@ -24,6 +24,16 @@ afterEach(() => {
 const base = { title: 'Standup', endedAt: null, eventId: null, app: null, attendees: [], state: 'recording' as const }
 
 describe('store', () => {
+  it('reads notes from an older profile without changing its schema', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'yogurt-old-notes-')); dirs.push(dir)
+    const file = join(dir, 'db'), db = new DatabaseSync(file)
+    db.exec("CREATE TABLE notes (meeting_id TEXT, mine TEXT, enhanced TEXT, edited INTEGER); INSERT INTO notes VALUES ('meeting', 'Typed notes', 'Saved summary', 0)")
+    db.close()
+    const store = new Store(file, { readOnly: true }); stores.push(store)
+    expect(store.notes('meeting')).toEqual({ mine: 'Typed notes', enhanced: 'Saved summary', edited: false, summaryModel: null, summarizedAt: null })
+    expect(store.db.prepare('PRAGMA table_info(notes)').all().some(row => row.name === 'summary_model')).toBe(false)
+  })
+
   it('creates meetings and lists newest first', () => {
     const s = fresh()
     const a = s.createMeeting({ ...base, title: 'A', startedAt: 1000, attendees: [{ name: 'Ada', email: 'ada@x.io' }] })
@@ -125,7 +135,7 @@ describe('store', () => {
     s.deleteMeeting(m.id)
     expect(s.meeting(m.id)).toBeUndefined()
     expect(s.segments(m.id)).toEqual([])
-    expect(s.notes(m.id)).toEqual({ mine: '', enhanced: null, edited: false })
+    expect(s.notes(m.id)).toEqual({ summaryModel: null, summarizedAt: null, mine: '', enhanced: null, edited: false })
     expect(s.chatTurns(m.id)).toEqual([])
     expect(s.search('pineapple', 10)).toEqual([])
     expect(s.search('budget', 10).map((h) => h.meetingId)).toEqual([keep.id])
@@ -134,13 +144,13 @@ describe('store', () => {
   it('stores notes', () => {
     const s = fresh()
     const m = s.createMeeting({ ...base, startedAt: 1 })
-    expect(s.notes(m.id)).toEqual({ mine: '', enhanced: null, edited: false })
+    expect(s.notes(m.id)).toEqual({ summaryModel: null, summarizedAt: null, mine: '', enhanced: null, edited: false })
     s.setNotes(m.id, { mine: 'hello' })
     s.setNotes(m.id, { enhanced: '# Summary' })
-    expect(s.notes(m.id)).toEqual({ mine: 'hello', enhanced: '# Summary', edited: false })
+    expect(s.notes(m.id)).toEqual({ summaryModel: null, summarizedAt: null, mine: 'hello', enhanced: '# Summary', edited: false })
     // the person changed the enhanced notes: "Write again" asks first
     s.setNotes(m.id, { enhanced: '# Mine now', edited: true })
-    expect(s.notes(m.id)).toEqual({ mine: 'hello', enhanced: '# Mine now', edited: true })
+    expect(s.notes(m.id)).toEqual({ summaryModel: null, summarizedAt: null, mine: 'hello', enhanced: '# Mine now', edited: true })
   })
 
   it('lists stopped meetings whose enhanced notes were never written', () => {
@@ -654,4 +664,47 @@ it.each(['manual', 'queued', 'stopped'] as const)('recording startup clears obso
   expect(s.meeting(m.id)?.transcriptionPending).toBe(true)
   expect(s.transcriptionDraft(m.id)).toEqual([])
   expect(s.segments(m.id)).toMatchObject([line])
+})
+
+it('persists chosen and transcript models across reopen, committing or cancelling them with the draft', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'yogurt-speech-store-')); dirs.push(dir)
+  const path = join(dir, 'yogurt.db'), first = openStore(path)
+  const id = first.createMeeting({ ...base, state: 'done', startedAt: 1 }).id
+  first.updateMeeting(id, { transcriptionModel: 'file:custom.bin', transcribedWith: 'whisper-small-q5_1' })
+  first.beginTranscriptionReplacement(id)
+  first.updateMeeting(id, { transcriptionPending: true, transcriptionState: 'waiting-model' })
+  first.close()
+  const s = openStore(path); stores.push(s)
+  expect(s.meeting(id)).toMatchObject({ transcriptionModel: 'file:custom.bin', transcribedWith: 'whisper-small-q5_1', transcriptionAgain: true, transcriptionState: 'waiting-model' })
+  const line = { meetingId: id, track: 'them' as const, startMs: 0, endMs: 100, text: 'Words', speaker: null }
+  s.addTranscriptionDraft(id, [line]); s.commitTranscriptionDraft(id)
+  expect(s.meeting(id)?.transcribedWith).toBe('file:custom.bin'); expect(s.meeting(id)?.transcriptionModel).toBeUndefined()
+  s.beginTranscriptionReplacement(id); s.updateMeeting(id, { transcriptionModel: 'another', transcriptionSpoken: 'ja' }); s.addTranscriptionDraft(id, [{ ...line, text: 'Draft' }])
+  s.cancelTranscriptionReplacement(id)
+  expect(s.meeting(id)?.transcribedWith).toBe('file:custom.bin'); expect(s.meeting(id)?.transcriptionModel).toBeUndefined(); expect(s.meeting(id)?.transcriptionSpoken).toBeUndefined()
+  expect(s.segments(id).map(s => s.text)).toEqual(['Words'])
+  s.beginTranscriptionReplacement(id); s.addTranscriptionDraft(id, [line]); s.commitTranscriptionDraft(id)
+  expect(s.meeting(id)?.transcribedWith).toBeUndefined()
+  s.updateMeeting(id, { transcriptionModel: 'queued' }); s.clearTranscriptionState(id)
+  expect(s.meeting(id)?.transcriptionModel).toBeUndefined()
+})
+
+it('migrates provenance columns and keeps the last model run through edits', () => {
+  const s = fresh(), file = join(dirs.at(-1)!, 'yogurt.db')
+  const m = s.createMeeting({ ...base, startedAt: 1 })
+  s.db.exec('ALTER TABLE meetings DROP COLUMN transcribed_at; ALTER TABLE meetings DROP COLUMN transcribed_with; ALTER TABLE notes DROP COLUMN summarized_at; ALTER TABLE notes DROP COLUMN summary_model')
+  const reader = new Store(file, { readOnly: true }); stores.push(reader)
+  expect(reader.meeting(m.id)?.transcribedAt ?? null).toBeNull()
+  expect(reader.notes(m.id).summarizedAt).toBeNull()
+  reader.close(); stores.splice(stores.indexOf(reader), 1)
+  s.close(); stores.splice(stores.indexOf(s), 1)
+  const migrated = new Store(file); stores.push(migrated)
+  migrated.updateMeeting(m.id, { transcriptionModel: 'small' })
+  migrated.beginTranscriptionReplacement(m.id)
+  migrated.addTranscriptionDraft(m.id, [{ meetingId: m.id, track: 'them', startMs: 0, endMs: 10, text: 'Hello', speaker: null }])
+  migrated.commitTranscriptionDraft(m.id, 'small', 1234)
+  expect(migrated.meeting(m.id)).toMatchObject({ transcribedWith: 'small', transcribedAt: 1234 })
+  migrated.setNotes(m.id, { enhanced: 'Plan', summaryModel: 'local:usual', summarizedAt: 2345, edited: false })
+  migrated.setNotes(m.id, { enhanced: 'My edit', edited: true })
+  expect(migrated.notes(m.id)).toMatchObject({ summaryModel: 'local:usual', summarizedAt: 2345, edited: true })
 })
